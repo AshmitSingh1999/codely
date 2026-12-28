@@ -1,0 +1,32 @@
+{
+  "fibonacci-number": {
+    "relates": "It is the plainest form: the definition is already the recursion, with two base cases and smaller calls.",
+    "tests": "Whether you see the repeated calls and improve the recursion to two variables in a loop.",
+    "trap": "Calling f(n-1) + f(n-2) without memory: f(30) already makes more than two million calls."
+  },
+  "powx-n": {
+    "relates": "It recurses on a smaller n like Fibonacci Number, but halves it and makes only one call, so the depth is log n.",
+    "tests": "Whether you get O(log n) by storing the half, and handle odd and negative exponents without extra loops.",
+    "trap": "Negating n = -2147483648 as a 32-bit int: the positive value does not fit, so convert to long long first."
+  },
+  "count-good-numbers": {
+    "relates": "It is two calls to the fast power of Pow(x, n) under a modulus: 5 choices at even positions and 4 at odd ones.",
+    "tests": "Whether you reduce a counting story to a product of independent choices before you write any code.",
+    "trap": "Swapping the two halves for odd n: length 3 has two even positions, so the count is 100, not 80."
+  },
+  "super-pow": {
+    "relates": "It uses Pow(x, n) as a helper: for each exponent digit, raise the result to the tenth power and multiply by a^digit.",
+    "tests": "Whether you can split an exponent by its decimal digits, since a^(10q + d) = (a^q)^10 * a^d.",
+    "trap": "Multiplying before reducing a: with a = 2147483647, the first square overflows a 32-bit int in C++."
+  },
+  "k-th-symbol-in-grammar": {
+    "relates": "It steps from row n to n - 1 like Fibonacci Number, but follows one position: the parent's symbol, kept or flipped.",
+    "tests": "Whether you recurse on the structure of the row instead of producing it.",
+    "trap": "Building the string: row 30 has 536,870,912 symbols, while the recursion needs only 30 steps."
+  },
+  "find-the-winner-of-the-circular-game": {
+    "relates": "It solves n - 1 first like Fibonacci Number, then shifts the answer by k because counting restarts after the removed person.",
+    "tests": "Whether you can renumber the smaller circle and map its winner back to the original numbers.",
+    "trap": "Using (winner + k) % n with numbers from 1: n = 2 and k = 1 returns 0 instead of 2."
+  }
+}

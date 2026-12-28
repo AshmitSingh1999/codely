@@ -1,0 +1,52 @@
+{
+  "valid-anagram": {
+    "relates": "It is the plainest form: two strings match exactly if their letter counts are equal.",
+    "tests": "Whether you choose counting over sorting, and can say how the answer changes for Unicode text.",
+    "trap": "Checking only that s fits into t: 'ab' and 'abb' then pass. Compare the lengths first, or all counts."
+  },
+  "group-anagrams": {
+    "relates": "It takes the letter counts of Valid Anagram and uses them as a dictionary key, so words find their group without comparisons.",
+    "tests": "Whether you find a key that is equal exactly for anagrams, and compare a sorted key with a count key.",
+    "trap": "Joining counts into a string without a separator: counts 1, 11 and 11, 1 become the same text."
+  },
+  "ransom-note": {
+    "relates": "It uses the counts of Valid Anagram, but the magazine may have letters left over, so 'at least' replaces 'equal'.",
+    "tests": "Whether you notice that the comparison is one-sided, and can stop as soon as a letter runs out.",
+    "trap": "Using sets instead of counts: 'aa' cannot be built from 'ab', although every letter of the note is present."
+  },
+  "jewels-and-stones": {
+    "relates": "It is weaker than Ransom Note: jewels are never used up, so a set is enough and each matching stone counts.",
+    "tests": "Whether you put the jewels into a set, instead of searching the jewel string for every stone.",
+    "trap": "Ignoring case: 'a' and 'A' are different stones, so lowercasing the input gives a wrong count."
+  },
+  "minimum-number-of-steps-to-make-two-strings-anagram": {
+    "relates": "It subtracts the counts of Valid Anagram and adds up how many letters t is missing.",
+    "tests": "Whether you see that one replacement repairs one missing and one extra letter at the same time.",
+    "trap": "Adding up both missing and extra letters: 'bab' and 'aba' need 1 step, not 2."
+  },
+  "first-unique-character-in-a-string": {
+    "relates": "It uses the counting pass of Valid Anagram on a single string, followed by a second pass that looks for count 1.",
+    "tests": "Whether you see that a letter's count is only known after a full pass, so two passes are the clean answer.",
+    "trap": "Looking through the counts in alphabet order: 'loveleetcode' must give 2 for 'v', not the position of 'c'."
+  },
+  "longest-palindrome": {
+    "relates": "It starts from the counts used in First Unique Character, but takes the pairs from each count and one odd letter for the middle.",
+    "tests": "Whether you see that only pair counts matter, so no string ever has to be built.",
+    "trap": "Dropping letters with an odd count completely: 'cccdd' has length 5, because 'ccc' still gives a pair and the centre."
+  },
+  "isomorphic-strings": {
+    "relates": "It matches by signature like Group Anagrams, but order matters: the key is where each letter first appeared, not how often.",
+    "tests": "Whether you see that the mapping must be one-to-one, and either check both directions or compare first positions.",
+    "trap": "Checking one direction only: 'badc' and 'baba' pass from left to right, although b and d both map to b."
+  },
+  "word-pattern": {
+    "relates": "It is Isomorphic Strings with words on one side, so the text must be split first.",
+    "tests": "Whether the two-way mapping idea survives when the two sides have different types.",
+    "trap": "Looping with zip without comparing lengths: 'aaa' and 'dog dog dog dog' match on the first three and pass wrongly."
+  },
+  "maximum-product-of-word-lengths": {
+    "relates": "It gives each word a signature like Group Anagrams, a 26-bit mask, but it is used to test pairs for overlap, not to group.",
+    "tests": "Whether you reduce a letter comparison to a single AND, and accept that all pairs must still be checked.",
+    "trap": "Writing mask1 & mask2 == 0 in C++: == binds more tightly than &, so the test is wrong without brackets."
+  }
+}

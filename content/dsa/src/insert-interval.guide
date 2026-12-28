@@ -1,0 +1,115 @@
+=== meta
+{"entry": "insert", "sample": [[[1, 3], [5, 6], [8, 10], [13, 15]], [6, 9]]}
+=== summary
+You have a list of ranges that is sorted by start and has no overlaps. Add one more range, joining it with every range it overlaps or touches, and return the list still sorted and without overlaps.
+=== spot
+The list is already sorted and only one range is new. That is a sign that sorting again is wasted work: the ranges split into "completely before", "overlapping" and "completely after", in this order.
+=== hints
+- Compare the new range with each existing one. There are only three possible relations. In which order do they appear as you go through the sorted list?
+- Ranges completely before and completely after stay as they are. All overlapping ones sit next to each other in the middle and collapse into a single range together with the new one.
+- Copy ranges while they end before the new one starts. Then, while a range starts no later than the new one ends, widen the new one to cover it. Add the widened range, and copy whatever is left.
+=== mistakes
+- Adding the new range inside the merging loop. If nothing overlaps, or the list is empty, it never gets added. Add it once, after that loop.
+- Using "ends no later than" in the first loop. A range that touches the new one would be copied instead of joined.
+- Comparing with the original end during the merge. The end may have grown, so use the widened value. It makes no difference with a clean input, but it breaks if touching ranges are present.
+=== followups
+- Find the borders of the overlapping part with two binary searches. The search is O(log n), but building the result still costs O(n).
+- Many insertions: keep the ranges in an ordered map, so each insertion costs O(log n) plus the ranges it swallows (LC 715, Range Module, goes further).
+- The list is not sorted (LC 56): sort first, then merge.
+=== cases
+[[[1, 3], [6, 9]], [2, 5]] => [[1, 5], [6, 9]]
+[[[1, 3], [5, 6], [8, 10], [13, 15]], [6, 9]] => [[1, 3], [5, 10], [13, 15]]
+[[], [5, 7]] => [[5, 7]]
+[[[1, 5]], [2, 3]] => [[1, 5]]
+[[[3, 4]], [1, 2]] => [[1, 2], [3, 4]]
+[[[1, 2]], [3, 4]] => [[1, 2], [3, 4]]
+[[[2, 3], [5, 6]], [1, 9]] => [[1, 9]]
+[[[1, 2], [5, 6]], [2, 5]] => [[1, 6]]
+=== gen
+```python
+def gen(rng):
+    out, at = [], rng.randint(0, 4)
+    for _ in range(rng.randint(0, 7)):
+        end = at + rng.randint(0, 4)
+        out.append([at, end])
+        at = end + rng.randint(1, 5)
+    start = rng.randint(0, 25)
+    return [out, [start, start + rng.randint(0, 9)]]
+```
+=== approach | Add it and merge everything again | O(n log n) | O(n)
+Treat it as Merge Intervals: put the new range into the list, sort by start, and sweep once. Short and safe, but it ignores that the list was already sorted.
+```python
+def insert(intervals, newInterval):
+    order = sorted(intervals + [newInterval])  #@a
+    merged = []  #@b
+    for start, end in order:  #@c
+        if merged and start <= merged[-1][1]:  #@d
+            merged[-1][1] = max(merged[-1][1], end)  #@e
+        else:
+            merged.append([start, end])  #@f
+    return merged  #@g
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> insert(vector<vector<int>>& intervals, vector<int>& newInterval) {
+        vector<vector<int>> order = intervals;  //@a
+        order.push_back(newInterval);  //@a
+        sort(order.begin(), order.end());  //@a
+        vector<vector<int>> merged;  //@b
+        for (auto& interval : order) {  //@c
+            int start = interval[0], end = interval[1];  //@c
+            if (!merged.empty() && start <= merged.back()[1])  //@d
+                merged.back()[1] = max(merged.back()[1], end);  //@e
+            else
+                merged.push_back({start, end});  //@f
+        }
+        return merged;  //@g
+    }
+};
+```
+=== approach | One pass in three parts | O(n) | O(n)
+One index `i` moves through the list once. Part one copies the ranges that end before the new one starts. Part two swallows every range that overlaps, letting `start` and `end` grow. Part three copies the rest. In the sample the new range touches [5, 6], overlaps [8, 10], and becomes [5, 10].
+```python
+def insert(intervals, newInterval):
+    start, end = newInterval  #@a
+    result = []  #@b
+    i, n = 0, len(intervals)  #@c
+    while i < n and intervals[i][1] < start:  #@d
+        result.append(intervals[i])  #@e
+        i += 1  #@f
+    while i < n and intervals[i][0] <= end:  #@g
+        start = min(start, intervals[i][0])  #@h
+        end = max(end, intervals[i][1])  #@i
+        i += 1  #@j
+    result.append([start, end])  #@k
+    while i < n:  #@l
+        result.append(intervals[i])  #@m
+        i += 1  #@n
+    return result  #@o
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> insert(vector<vector<int>>& intervals, vector<int>& newInterval) {
+        int start = newInterval[0], end = newInterval[1];  //@a
+        vector<vector<int>> result;  //@b
+        int i = 0, n = intervals.size();  //@c
+        while (i < n && intervals[i][1] < start) {  //@d
+            result.push_back(intervals[i]);  //@e
+            i++;  //@f
+        }
+        while (i < n && intervals[i][0] <= end) {  //@g
+            start = min(start, intervals[i][0]);  //@h
+            end = max(end, intervals[i][1]);  //@i
+            i++;  //@j
+        }
+        result.push_back({start, end});  //@k
+        while (i < n) {  //@l
+            result.push_back(intervals[i]);  //@m
+            i++;  //@n
+        }
+        return result;  //@o
+    }
+};
+```

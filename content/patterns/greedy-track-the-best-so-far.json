@@ -1,0 +1,50 @@
+{
+  "id": "greedy-track-the-best-so-far",
+  "idea": "In one left-to-right pass, everything behind you can often be reduced to one or two numbers. For a single trade, if you sell today, the best buy is the lowest price so far; no other earlier day can beat it, so all others can be forgotten. That is the exchange argument: replace the buy day in any plan by the cheapest earlier day, and the plan never gets worse. Then try every day as the selling day and keep the best result. The skill is to ask, at each position, which one fact about the past the best answer ending here needs.",
+  "signals": [
+    "The best pair (i, j) with i before j, such as buy then sell",
+    "One pass with O(1) space is asked for",
+    "Only the smallest or largest earlier value can matter",
+    "Does a pattern of fixed small length exist, such as three increasing values?"
+  ],
+  "not_when": [
+    "The best sum of a contiguous block: Kadane, where the running value can restart.",
+    "Trades have a limit, a cooldown or a fee: DP with a holding and a not-holding state.",
+    "The increasing subsequence can have any length: LIS with binary search. The triplet question is the case of length 3.",
+    "You need the nearest earlier smaller value, not the smallest: monotonic stack."
+  ],
+  "template": {
+    "python": "def max_profit(prices):\n    low = inf                       # cheapest day so far\n    best = 0\n    for p in prices:\n        best = max(best, p - low)   # best trade that sells today\n        low = min(low, p)           # today can be the buy day for later\n    return best\n\ndef increasing_triplet(nums):\n    first = second = inf            # second: smallest end of an increasing pair\n    for x in nums:\n        if x <= first:\n            first = x               # better start; the pair behind second still exists\n        elif x <= second:\n            second = x              # some earlier value is smaller than x\n        else:\n            return True             # x > second > something before it\n    return False\n",
+    "cpp": "int maxProfit(vector<int>& prices) {\n    int low = prices.empty() ? 0 : prices[0];  // cheapest day so far\n    int best = 0;\n    for (int p : prices) {\n        best = max(best, p - low);  // best trade that sells today\n        low = min(low, p);          // today can be the buy day for later\n    }\n    return best;\n}\n\nbool increasingTriplet(vector<int>& nums) {\n    long long first = LLONG_MAX, second = LLONG_MAX;  // second: smallest end of an increasing pair\n    for (int x : nums) {\n        if (x <= first)\n            first = x;              // better start; the pair behind second still exists\n        else if (x <= second)\n            second = x;             // some earlier value is smaller than x\n        else\n            return true;            // x > second > something before it\n    }\n    return false;\n}\n"
+  },
+  "template_notes": "What varies: the fact you carry (a minimum, two thresholds, the last direction, three separate maxima) and whether you take one best result or add up many gains. With unlimited trades, any climb equals the sum of its daily rises, so add every positive difference. What never varies: one pass, constant memory, and a clear sentence that says what each variable means after index i. In the triplet question that sentence is essential: first may move to a position after second, yet second still proves that an increasing pair exists.",
+  "pitfalls": [
+    "Subtracting the smallest price from the largest without checking which comes first.",
+    "Starting best at minus infinity when doing nothing is allowed and the profit should be 0.",
+    "Using < instead of <= in the triplet: equal values would then count as increasing.",
+    "Reading first and second as the actual answer triple. They only prove that one exists."
+  ],
+  "base": "best-time-to-buy-and-sell-stock",
+  "relations": [
+    {
+      "from": "best-time-to-buy-and-sell-stock",
+      "to": "best-time-to-buy-and-sell-stock-ii",
+      "change": "many trades: add every daily rise"
+    },
+    {
+      "from": "best-time-to-buy-and-sell-stock-ii",
+      "to": "wiggle-subsequence",
+      "change": "count direction changes instead of adding rises"
+    },
+    {
+      "from": "best-time-to-buy-and-sell-stock",
+      "to": "increasing-triplet-subsequence",
+      "change": "carry two minima: best single, best pair end"
+    },
+    {
+      "from": "best-time-to-buy-and-sell-stock",
+      "to": "merge-triplets-to-form-target-triplet",
+      "change": "carry three maxima; skip triplets exceeding target"
+    }
+  ]
+}

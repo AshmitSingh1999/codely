@@ -1,0 +1,52 @@
+{
+  "course-schedule": {
+    "relates": "It is the plainest form: run Kahn's algorithm and only ask whether all n courses were popped.",
+    "tests": "Whether you translate 'can finish' into 'has no directed cycle', and can explain why a cycle never reaches in-degree 0.",
+    "trap": "DFS with a single visited flag: two paths that meet at the same course look like a cycle. Mark 'in progress' separately."
+  },
+  "course-schedule-ii": {
+    "relates": "It is the same Kahn loop as Course Schedule, but the order in which courses are popped is returned.",
+    "tests": "Whether you know that the queue order is already a valid answer, and return an empty list when it comes out short.",
+    "trap": "Reading [1,0] as an edge from 1 to 0: the order comes out reversed, because 0 is the prerequisite."
+  },
+  "find-eventual-safe-states": {
+    "relates": "It runs Course Schedule on reversed edges: terminal nodes are peeled first, and a node is safe once all its exits are safe.",
+    "tests": "Whether you see that 'every path ends' is a property you can propagate backwards from the terminal nodes.",
+    "trap": "Rejecting only nodes that lie on a cycle: in 0 -> 1 -> 2 -> 1, node 0 is on no cycle but is still unsafe."
+  },
+  "minimum-height-trees": {
+    "relates": "It peels layers like Find Eventual Safe States, but on an undirected tree: remove leaves of degree 1 until at most two nodes remain.",
+    "tests": "Whether you find the centre of the longest path by trimming, instead of measuring the height from every root.",
+    "trap": "The single-node tree: with n = 1 the degree is 0, no leaf is ever queued, and [0] must still be returned."
+  },
+  "alien-dictionary": {
+    "relates": "It is Course Schedule II after an extra step: each pair of neighbouring words gives one edge, from their first different letter.",
+    "tests": "Whether you extract only the rules that the data really proves, and include letters that appear in no rule.",
+    "trap": "Accepting ['abc','ab']: no letters differ, but a longer word before its own prefix is invalid, so the answer is ''."
+  },
+  "sequence-reconstruction": {
+    "relates": "It is Course Schedule II with a uniqueness check: if the queue ever holds two nodes, more than one order exists.",
+    "tests": "Whether you know what makes a topological order unique: at every step there is exactly one possible choice.",
+    "trap": "Checking only that nums respects the sequences: [1,2,3] fits [[1,2],[1,3]], but [1,3,2] fits too, so the answer is false."
+  },
+  "build-a-matrix-with-conditions": {
+    "relates": "It runs Course Schedule II twice, once for rows and once for columns, and places each number where its two positions cross.",
+    "tests": "Whether you notice that the row rules and the column rules are independent, so one hard question becomes two known ones.",
+    "trap": "Storing neighbours in a set but counting repeated conditions in the in-degree: that count never reaches 0, and a false cycle appears."
+  },
+  "strange-printer-ii": {
+    "relates": "It is Course Schedule after deriving edges: every other colour inside a colour's bounding box must have been printed later.",
+    "tests": "Whether you can find the hidden dependency graph and reduce 'is this print possible' to 'is there a cycle'.",
+    "trap": "Adding an edge when the cell has the box's own colour: this self-loop makes every grid look impossible."
+  },
+  "longest-path-in-a-dag": {
+    "relates": "It takes the order from Course Schedule II and relaxes each node's outgoing edges in that order, keeping the largest distance.",
+    "tests": "Whether you know that longest path is easy without cycles, because a node's value is final when its turn comes.",
+    "trap": "Starting every distance at 0 when a source is given: nodes it cannot reach then get real-looking values. Use minus infinity."
+  },
+  "course-schedule-iv": {
+    "relates": "It passes values along the order like Longest Path in a DAG, but each node carries its full set of prerequisites instead of a distance.",
+    "tests": "Whether you prepare reachability once, so that thousands of queries become simple lookups.",
+    "trap": "Passing on only the course itself: for 0 -> 1 -> 2, course 2 must also receive everything in the set of course 1."
+  }
+}

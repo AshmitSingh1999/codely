@@ -1,0 +1,35 @@
+{
+  "id": "greedy-group-by-count-or-last-position",
+  "idea": "Before you form groups, make one pass to learn the facts that force your decisions: how many copies of each item there are, or where each item appears for the last time. Then each step has only one legal move. A block that contains a letter must stretch to that letter's last position, so the block can close exactly when you reach the furthest last position seen in it. The smallest card left can only be the start of a run, since nothing smaller is there to come before it. Greedy is correct here because the choice is forced, not because it only looks good.",
+  "signals": [
+    "Split a string into the most parts so that each letter is in one part only",
+    "Divide cards or numbers into runs or groups of equal size",
+    "All copies of an item must end up together",
+    "Knowing counts or last positions in advance removes the guessing"
+  ],
+  "not_when": [
+    "The parts must satisfy a condition and several cuts are possible: DP over the cut position, or backtracking if all splits are wanted.",
+    "You look for one longest or shortest block: sliding window.",
+    "The blocks are given as intervals already: sort by start and merge. Partition Labels is that problem in disguise.",
+    "Equal items must be kept apart, not together: a heap of counts."
+  ],
+  "template": {
+    "python": "def partition_labels(s):\n    last = {ch: i for i, ch in enumerate(s)}   # later positions overwrite\n    sizes = []\n    start = end = 0\n    for i, ch in enumerate(s):\n        end = max(end, last[ch])        # the block must reach this far\n        if i == end:                    # nothing inside appears later\n            sizes.append(end - start + 1)\n            start = i + 1\n    return sizes\n\ndef can_form_runs(cards, size):\n    if len(cards) % size:\n        return False\n    count = Counter(cards)\n    for x in sorted(count):             # smallest first\n        need = count[x]                 # every x left must start a run\n        if need == 0:\n            continue\n        for y in range(x, x + size):\n            if count[y] < need:\n                return False\n            count[y] -= need\n    return True\n",
+    "cpp": "vector<int> partitionLabels(string s) {\n    unordered_map<char, int> last;\n    for (int i = 0; i < (int)s.size(); i++)\n        last[s[i]] = i;                 // later positions overwrite\n    vector<int> sizes;\n    int start = 0, end = 0;\n    for (int i = 0; i < (int)s.size(); i++) {\n        end = max(end, last[s[i]]);     // the block must reach this far\n        if (i == end) {                 // nothing inside appears later\n            sizes.push_back(end - start + 1);\n            start = i + 1;\n        }\n    }\n    return sizes;\n}\n\nbool canFormRuns(vector<int>& cards, int size) {\n    if (cards.size() % size)\n        return false;\n    map<int, int> count;                // sorted by card\n    for (int x : cards)\n        count[x]++;\n    for (auto& [x, c] : count) {        // smallest first\n        int need = c;                   // every x left must start a run\n        if (need == 0)\n            continue;\n        for (int y = x; y < x + size; y++) {\n            auto it = count.find(y);\n            if (it == count.end() || it->second < need)\n                return false;\n            it->second -= need;\n        }\n    }\n    return true;\n}\n"
+  },
+  "template_notes": "What varies: the fact you collect first and the event that closes a group. With last positions, a block closes when i reaches the furthest one, in O(n). With counts, you take the smallest remaining value and use up its whole run, in O(n log n) because of the sort. What never varies: two phases, facts first and forced moves second. To prove a greedy like this, name the item that has no choice, such as the first letter of the block or the smallest card, and show what that forces.",
+  "pitfalls": [
+    "Closing the block at the last position of its first letter only. Letters inside can push the end further.",
+    "Starting runs in input order instead of from the smallest value.",
+    "In C++, reading count[y] inside the loop over the map: [] inserts missing keys. Use find.",
+    "Removing one run at a time when a card has many copies. It works, but taking `need` copies at once is simpler and faster."
+  ],
+  "base": "partition-labels",
+  "relations": [
+    {
+      "from": "partition-labels",
+      "to": "hand-of-straights",
+      "change": "counts, not last positions; smallest starts a run"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "maximum-xor-of-two-numbers-in-an-array": {
+    "relates": "It is the plain bitwise trie: insert every number at a fixed width, then walk each one down, taking the opposite bit when it exists.",
+    "tests": "Whether you can argue that greedy from the top bit is safe, because one higher bit outweighs all the lower bits together.",
+    "trap": "Inserting without leading zeros: for [8, 1], both paths then start with a 1 bit, so different place values are compared on one level."
+  },
+  "maximum-xor-with-an-element-from-array": {
+    "relates": "It keeps the insert and greedy walk of Maximum XOR of Two Numbers, but sorts queries by limit so that only allowed numbers are in the trie.",
+    "tests": "Whether you think of answering queries offline, in an order that turns the limit into a simple insertion pointer.",
+    "trap": "Forgetting the empty trie: for nums [5, 2, 4], the query [8, 1] must return -1, because no number is at most 1."
+  }
+}

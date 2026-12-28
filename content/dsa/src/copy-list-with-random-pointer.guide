@@ -1,0 +1,212 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [[[4, 2], [9, -1], [6, 2]]]}
+=== summary
+Each node of a linked list has a `next` pointer and a `random` pointer that may lead to any node in the list, to itself, or nowhere. Build an independent copy with the same shape that shares no node with the original. Here the list is written as `[value, index of the random target]` pairs, with -1 for no target.
+=== spot
+You are copying a structure whose pointers can lead ahead to nodes you have not copied yet, or back to earlier ones. You need a way to get from any original node to its copy. That lookup is the whole problem, as it is when cloning a graph.
+=== hints
+- Copying the values and `next` links is easy. When you want to set a copy's `random`, you know the original target. What do you need to find?
+- You need a link from every original node to its copy. A hash map does it. If extra memory is not allowed, where in the list could you put each copy so that it can be found from its original?
+- With a map: first create a copy of every node, then set both pointers by looking up the targets' copies. Without one: insert each copy right after its original, set each copy's random to the node after the original's random target, and finally separate the two lists.
+=== mistakes
+- Pointing a copy's `random` at the original node. The result looks right when printed, but it is tied to the old list.
+- Using values as map keys. Values can repeat, so the key must be the node itself.
+- Setting random pointers and separating the lists in the same pass. A `random` that leads back to an earlier node then goes wrong: that node's `next` has been restored and no longer leads to its copy.
+- Leaving the original list changed. After the interleaving approach, every original `next` must be restored.
+=== followups
+- Clone a graph (LC 133): the same map from original to copy, filled during BFS or DFS.
+- Copy a binary tree with random pointers (LC 1485): the map approach carries over unchanged.
+- When is interleaving a bad idea? When other threads read the list, or when it is read-only: the original is changed for a while.
+=== cases
+[[[7, -1], [13, 0], [11, 4], [10, 2], [1, 0]]] => [[7, -1], [13, 0], [11, 4], [10, 2], [1, 0]]
+[[[1, 1], [2, 1]]] => [[1, 1], [2, 1]]
+[[[3, -1], [3, 0], [3, -1]]] => [[3, -1], [3, 0], [3, -1]]
+[[[5, 0]]] => [[5, 0]]
+[[]] => []
+=== gen
+```python
+def gen(rng):
+    size = rng.randint(0, 7)
+    return [[[rng.randint(-3, 3), rng.randint(-1, size - 1)] for _ in range(size)]]
+```
+=== driver
+```python
+def run(pairs):
+    bad = [[-999, -999, -999]]
+    nodes = [Node(value) for value, _ in pairs]
+    for i, (_, target) in enumerate(pairs):
+        nodes[i].next = nodes[i + 1] if i + 1 < len(nodes) else None
+        nodes[i].random = nodes[target] if target >= 0 else None
+    node = copyRandomList(nodes[0] if nodes else None)
+    originals = {id(n) for n in nodes}
+    copies = []
+    while node is not None:
+        if id(node) in originals or len(copies) == len(nodes):
+            return bad
+        copies.append(node)
+        node = node.next
+    index = {id(n): i for i, n in enumerate(copies)}
+    result = []
+    for n in copies:
+        if n.random is not None and id(n.random) not in index:
+            return bad
+        result.append([n.val, -1 if n.random is None else index[id(n.random)]])
+    for i, (value, target) in enumerate(pairs):
+        after = nodes[i + 1] if i + 1 < len(nodes) else None
+        if nodes[i].val != value or nodes[i].next is not after:
+            return bad
+        if nodes[i].random is not (nodes[target] if target >= 0 else None):
+            return bad
+    return result
+```
+```cpp
+class Driver {
+public:
+    vector<vector<int>> run(vector<vector<int>> pairs) {
+        const vector<vector<int>> bad = {{-999, -999, -999}};
+        int n = (int)pairs.size();
+        vector<Node*> nodes;
+        for (auto& p : pairs) nodes.push_back(new Node(p[0]));
+        auto nextOf = [&](int i) { return i + 1 < n ? nodes[i + 1] : nullptr; };
+        auto randomOf = [&](int i) { return pairs[i][1] >= 0 ? nodes[pairs[i][1]] : nullptr; };
+        for (int i = 0; i < n; i++) {
+            nodes[i]->next = nextOf(i);
+            nodes[i]->random = randomOf(i);
+        }
+        Solution solution;
+        Node* node = solution.copyRandomList(n ? nodes[0] : nullptr);
+        set<Node*> originals(nodes.begin(), nodes.end());
+        vector<Node*> copies;
+        map<Node*, int> index;
+        for (; node; node = node->next) {
+            if (originals.count(node) || (int)copies.size() == n) return bad;
+            index[node] = (int)copies.size();
+            copies.push_back(node);
+        }
+        vector<vector<int>> result;
+        for (Node* c : copies) {
+            if (c->random && !index.count(c->random)) return bad;
+            result.push_back({c->val, c->random ? index[c->random] : -1});
+        }
+        for (int i = 0; i < n; i++)
+            if (nodes[i]->val != pairs[i][0] || nodes[i]->next != nextOf(i) || nodes[i]->random != randomOf(i)) return bad;
+        return result;
+    }
+};
+```
+=== approach | Hash map from original to copy | O(n) | O(n)
+Not a slow answer: it is already linear, and it is the one to present first. The first pass creates every copy, so in the second pass the copy of any target already exists. Mapping "no node" to "no node" removes the special cases at the ends. In the Python code, `Node` extends `ListNode` only so the dry run can draw the chain; the drawing shows `next` links, not `random` ones.
+```python
+class Node(ListNode):
+    random = None
+
+
+def copyRandomList(head):
+    copies = {None: None}  #@a
+    node = head  #@b
+    while node:  #@c
+        copies[node] = Node(node.val)  #@d
+        node = node.next  #@e
+    node = head  #@f
+    while node:  #@g
+        copies[node].next = copies[node.next]  #@h
+        copies[node].random = copies[node.random]  #@i
+        node = node.next  #@j
+    return copies[head]  #@k
+```
+```cpp
+struct Node {
+    int val;
+    Node *next = nullptr, *random = nullptr;
+    Node(int v) : val(v) {}
+};
+
+class Solution {
+public:
+    Node* copyRandomList(Node* head) {
+        unordered_map<Node*, Node*> copies;  //@a
+        copies[nullptr] = nullptr;  //@a
+        Node* node = head;  //@b
+        while (node) {  //@c
+            copies[node] = new Node(node->val);  //@d
+            node = node->next;  //@e
+        }
+        node = head;  //@f
+        while (node) {  //@g
+            copies[node]->next = copies[node->next];  //@h
+            copies[node]->random = copies[node->random];  //@i
+            node = node->next;  //@j
+        }
+        return copies[head];  //@k
+    }
+};
+```
+=== approach | Interleave the copies with the originals | O(n) | O(1) besides the copy
+Put each copy directly behind its original: A, A', B, B'. Now `node.next` is the copy of `node`, so the list itself does the map's job. Three passes: insert the copies, set the random pointers, then separate the lists and restore the original. The dry run draws `next` links only.
+```python
+class Node(ListNode):
+    random = None
+
+
+def copyRandomList(head):
+    if head is None:  #@a
+        return None  #@b
+    node = head  #@c
+    while node:  #@d
+        copy = Node(node.val)  #@e
+        copy.next = node.next  #@f
+        node.next = copy  #@g
+        node = copy.next  #@h
+    node = head  #@i
+    while node:  #@j
+        if node.random:  #@k
+            node.next.random = node.random.next  #@l
+        node = node.next.next  #@m
+    copy_head = head.next  #@n
+    node = head  #@o
+    while node:  #@p
+        copy = node.next  #@q
+        node.next = copy.next  #@r
+        if copy.next:  #@s
+            copy.next = copy.next.next  #@t
+        node = node.next  #@u
+    return copy_head  #@v
+```
+```cpp
+struct Node {
+    int val;
+    Node *next = nullptr, *random = nullptr;
+    Node(int v) : val(v) {}
+};
+
+class Solution {
+public:
+    Node* copyRandomList(Node* head) {
+        if (!head)  //@a
+            return nullptr;  //@b
+        Node* node = head;  //@c
+        while (node) {  //@d
+            Node* copy = new Node(node->val);  //@e
+            copy->next = node->next;  //@f
+            node->next = copy;  //@g
+            node = copy->next;  //@h
+        }
+        node = head;  //@i
+        while (node) {  //@j
+            if (node->random)  //@k
+                node->next->random = node->random->next;  //@l
+            node = node->next->next;  //@m
+        }
+        Node* copyHead = head->next;  //@n
+        node = head;  //@o
+        while (node) {  //@p
+            Node* copy = node->next;  //@q
+            node->next = copy->next;  //@r
+            if (copy->next)  //@s
+                copy->next = copy->next->next;  //@t
+            node = node->next;  //@u
+        }
+        return copyHead;  //@v
+    }
+};
+```

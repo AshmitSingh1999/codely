@@ -1,0 +1,26 @@
+{
+  "id": "trees-binary-lifting",
+  "idea": "Climbing one parent at a time costs O(k) for each query, and storing every ancestor of every node costs O(n^2) memory. Store only the ancestors at distances 1, 2, 4, 8 and so on. The 2^j-th ancestor is the 2^(j-1)-th ancestor of the 2^(j-1)-th ancestor, so each row of the table comes from the row before it. Every k is a sum of different powers of two, its set bits, so at most log2(k) + 1 jumps climb exactly k steps. The jumps can be taken in any order, because climbing a and then b steps is the same as climbing a + b.",
+  "signals": [
+    "Many k-th ancestor queries on a tree that does not change",
+    "Many lowest common ancestor queries",
+    "Each item points to one next item, and you must follow k pointers with k up to 10^9 or more"
+  ],
+  "not_when": [
+    "There is only one query, or very few: walk up the parents directly.",
+    "There is one LCA query on a binary tree: use the simple recursive LCA.",
+    "All queries are known in advance: a DFS that keeps the current root path in a list answers each one in O(1)."
+  ],
+  "template": {
+    "python": "class Ancestors:\n    def __init__(self, parent):            # parent[root] == -1\n        n = len(parent)\n        self.up = [parent[:]]              # up[j][v]: the 2^j-th ancestor of v, or -1\n        for j in range(1, n.bit_length()):\n            prev = self.up[j - 1]\n            row = [-1] * n\n            for v in range(n):\n                if prev[v] != -1:\n                    row[v] = prev[prev[v]]     # two jumps of 2^(j-1)\n            self.up.append(row)\n\n    def kth(self, v, k):\n        for j in range(len(self.up)):\n            if v == -1:                    # already above the root\n                break\n            if k >> j & 1:                 # this power of two is part of k\n                v = self.up[j][v]\n        return v                           # valid for k <= n\n",
+    "cpp": "class Ancestors {\n    vector<vector<int>> up;                // up[j][v]: the 2^j-th ancestor of v, or -1\n\npublic:\n    Ancestors(vector<int>& parent) {       // parent[root] == -1\n        int n = parent.size();\n        up.push_back(parent);\n        for (int j = 1; (n >> j) > 0; j++) {\n            vector<int>& prev = up[j - 1];\n            vector<int> row(n, -1);\n            for (int v = 0; v < n; v++)\n                if (prev[v] != -1)\n                    row[v] = prev[prev[v]];    // two jumps of 2^(j-1)\n            up.push_back(row);\n        }\n    }\n\n    int kth(int v, int k) {\n        for (int j = 0; j < (int)up.size(); j++) {\n            if (v == -1) break;            // already above the root\n            if (k >> j & 1)                // this power of two is part of k\n                v = up[j][v];\n        }\n        return v;                          // valid for k <= n\n    }\n};\n"
+  },
+  "template_notes": "Worked example: a path 0 - 1 - 2 - 3 - 4 - 5 - 6 rooted at 0, and the 5th ancestor of 6. 5 is binary 101, so jump 1 step (6 to 5), skip the 2-step row, then jump 4 steps (5 to 1). The answer is 1. What never varies: up[j][v] = up[j-1][up[j-1][v]], and one jump for each set bit. What varies: the jumps can also carry a value, such as a sum or the largest edge on the stretch, combined in the same way. For LCA, lift the deeper node to the same depth. Then, from the largest jump to the smallest, move both nodes whenever their ancestors differ; the parent of where they stop is the LCA.",
+  "pitfalls": [
+    "Going above the root: use -1 for a missing ancestor, and check for it both while building and while jumping. In Python, up[j][-1] silently reads the last node.",
+    "Too few rows: the table needs a row for every bit of the largest k, which for a tree is at most n.",
+    "Building node by node when a parent can have a larger number than its child. Building row by row is always safe."
+  ],
+  "base": "kth-ancestor-of-a-tree-node",
+  "relations": []
+}

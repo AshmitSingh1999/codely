@@ -1,0 +1,152 @@
+=== meta
+{"entry": "ladderLength", "sample": ["hot", "dog", ["lot", "dot", "dog"]], "view": {"word": ["i"]}}
+=== summary
+Change one word into another by replacing one letter at a time. Every word after the first must be in the given list, and all words have the same length. Return the number of words in the shortest chain, counting both ends, or 0 if there is none.
+=== spot
+Shortest chain of single, equal changes between two known states is BFS on an implicit graph: words are nodes, and an edge joins words that differ in one position. The real problem is finding a word's neighbours without comparing it with the whole list.
+=== hints
+- Draw the words as points and join those that differ in one letter. What are you being asked about that drawing?
+- BFS gives the shortest chain. To find neighbours quickly, note that "hot" and "dot" become equal when their first letter is hidden: both read "*ot".
+- Before searching, group the words under each of their patterns with one letter hidden. Run a BFS from the first word. For each word taken out, look up its patterns, and add every unseen word in those groups with a chain length one higher. Empty a group after using it, since all its words are now seen.
+=== mistakes
+- Counting changes instead of words. A chain with four changes contains five words.
+- Not checking that the last word is in the list. If it is missing, the answer is 0.
+- Expecting the first word to be in the list. It may be absent and is still a valid start.
+- Marking a word as seen only when it leaves the queue, so the same word is added many times within a level.
+=== followups
+- List every shortest chain (LC 126): record all previous words on the level before, then walk back from the end.
+- Search from both ends: far fewer words are reached when the graph branches a lot.
+- The alphabet is small and the list is very large: try all 26 letters in each position and check a set, instead of building groups.
+- Many queries on the same list: keep the pattern groups and build them once.
+=== cases
+["hot", "dog", ["lot", "dot", "dog"]] => 3
+["hit", "cog", ["hot", "dot", "dog", "cog"]] => 5
+["hit", "cog", ["hot", "dot", "dog", "lot", "log", "cog"]] => 5
+["hit", "cog", ["hot", "dot", "dog", "lot", "log"]] => 0
+["a", "c", ["a", "b", "c"]] => 2
+["ab", "cd", ["cd"]] => 0
+["ab", "cd", ["ad", "cd"]] => 3
+["aa", "bb", ["aa", "ab", "ba", "bb"]] => 3
+=== gen
+```python
+def gen(rng):
+    size, letters = rng.randint(1, 3), rng.choice(["abc", "abcd"])
+    make = lambda: "".join(rng.choice(letters) for _ in range(size))
+    begin = end = make()
+    while end == begin:
+        end = make()
+    words = {make() for _ in range(rng.randint(1, 14))}
+    if rng.random() < 0.8:
+        words.add(end)
+    words = sorted(words)
+    rng.shuffle(words)
+    return [begin, end, words]
+```
+=== approach | BFS, comparing with every remaining word | O(n²·L) | O(n·L)
+Run the BFS directly. For each word taken from the queue, compare it with all words not yet used and take those that differ in exactly one letter. With n words of length L there can be n such scans. This is fine for short lists and too slow for thousands of words.
+```python
+def ladderLength(beginWord, endWord, wordList):
+    remaining = list(wordList)  #@a
+    queue = deque([(beginWord, 1)])  #@b
+    while queue:  #@c
+        word, length = queue.popleft()  #@d
+        if word == endWord:  #@e
+            return length  #@f
+        unused = []  #@g
+        for other in remaining:  #@h
+            changes = 0  #@i
+            for i in range(len(word)):  #@j
+                if word[i] != other[i]:  #@k
+                    changes += 1  #@l
+            if changes == 1:  #@m
+                queue.append((other, length + 1))  #@n
+            else:
+                unused.append(other)  #@o
+        remaining = unused  #@p
+    return 0  #@q
+```
+```cpp
+class Solution {
+public:
+    int ladderLength(string beginWord, string endWord, vector<string>& wordList) {
+        vector<string> remaining = wordList;  //@a
+        queue<pair<string, int>> q;  //@b
+        q.push({beginWord, 1});  //@b
+        while (!q.empty()) {  //@c
+            auto [word, length] = q.front();  //@d
+            q.pop();  //@d
+            if (word == endWord)  //@e
+                return length;  //@f
+            vector<string> unused;  //@g
+            for (const string& other : remaining) {  //@h
+                int changes = 0;  //@i
+                for (int i = 0; i < (int)word.size(); i++) {  //@j
+                    if (word[i] != other[i])  //@k
+                        changes++;  //@l
+                }
+                if (changes == 1)  //@m
+                    q.push({other, length + 1});  //@n
+                else
+                    unused.push_back(other);  //@o
+            }
+            remaining = unused;  //@p
+        }
+        return 0;  //@q
+    }
+};
+```
+=== approach | BFS with hidden-letter groups | O(n·L²) | O(n·L²)
+Each word is stored under L patterns, one for each hidden letter. All neighbours of a word are then found with L lookups. Clearing a group after its first use matters: every stored entry is read at most once, so the whole search is linear in the total size of the groups. One factor L comes from building and hashing a pattern.
+```python
+def ladderLength(beginWord, endWord, wordList):
+    groups = defaultdict(list)  #@a
+    for word in wordList:  #@b
+        for i in range(len(word)):  #@c
+            groups[word[:i] + "*" + word[i + 1:]].append(word)  #@d
+    queue = deque([(beginWord, 1)])  #@e
+    seen = {beginWord}  #@f
+    while queue:  #@g
+        word, length = queue.popleft()  #@h
+        if word == endWord:  #@i
+            return length  #@j
+        for i in range(len(word)):  #@k
+            pattern = word[:i] + "*" + word[i + 1:]  #@l
+            for other in groups[pattern]:  #@m
+                if other not in seen:  #@n
+                    seen.add(other)  #@o
+                    queue.append((other, length + 1))  #@p
+            groups[pattern] = []  #@q
+    return 0  #@r
+```
+```cpp
+class Solution {
+public:
+    int ladderLength(string beginWord, string endWord, vector<string>& wordList) {
+        unordered_map<string, vector<string>> groups;  //@a
+        for (const string& word : wordList) {  //@b
+            for (int i = 0; i < (int)word.size(); i++)  //@c
+                groups[word.substr(0, i) + "*" + word.substr(i + 1)].push_back(word);  //@d
+        }
+        queue<pair<string, int>> q;  //@e
+        q.push({beginWord, 1});  //@e
+        unordered_set<string> seen = {beginWord};  //@f
+        while (!q.empty()) {  //@g
+            auto [word, length] = q.front();  //@h
+            q.pop();  //@h
+            if (word == endWord)  //@i
+                return length;  //@j
+            for (int i = 0; i < (int)word.size(); i++) {  //@k
+                string pattern = word.substr(0, i) + "*" + word.substr(i + 1);  //@l
+                for (const string& other : groups[pattern]) {  //@m
+                    if (!seen.count(other)) {  //@n
+                        seen.insert(other);  //@o
+                        q.push({other, length + 1});  //@p
+                    }
+                }
+                groups[pattern].clear();  //@q
+            }
+        }
+        return 0;  //@r
+    }
+};
+```

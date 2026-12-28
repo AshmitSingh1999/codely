@@ -1,0 +1,112 @@
+=== meta
+{"entry": "inorderTraversal", "types": ["tree"], "sample": [[6, 2, 8, null, 4, 7]]}
+=== summary
+Return the values of a binary tree in inorder: everything in the left subtree, then the node, then everything in the right subtree.
+=== spot
+The order is stated by name, and the recursive version is three lines. The real question is usually the follow-up: do it without recursion. That means keeping the stack of "nodes I still have to come back to" yourself.
+=== hints
+- In what situation does the recursive version pause at a node and return to it later? What is it waiting for?
+- Going left postpones a node: it is visited once its left side is finished. The most recently postponed node comes back first, which is what a stack does.
+- From the current node, push nodes while moving left until you fall off. Pop one, record its value, then make its right child the current node and repeat. Stop when there is no current node and the stack is empty.
+=== mistakes
+- Looping only while the stack is non-empty. It is empty at the start, and again whenever the right side of the root is about to be explored.
+- Going back to the left child after popping a node, which loops forever. After a pop, only the right side is left to do.
+- Recording a node when it is pushed. That gives preorder.
+=== followups
+- Use O(1) extra space: Morris traversal temporarily points the rightmost node of each left subtree back to its ancestor, then removes the link.
+- Return the values one at a time (LC 173, BST Iterator): keep the same stack between calls.
+- Do preorder and postorder iteratively, and explain why postorder is harder: a node must wait for both children.
+=== cases
+[[1, null, 2, 3]] => [1, 3, 2]
+[[]] => []
+[[1]] => [1]
+[[4, 2, 6, 1, 3, 5, 7]] => [1, 2, 3, 4, 5, 6, 7]
+[[3, 2, null, 1]] => [1, 2, 3]
+[[1, null, 2, null, 3]] => [1, 2, 3]
+=== gen
+```python
+def gen(rng):
+    size = rng.randint(0, 12)
+    if size == 0:
+        return [[]]
+    level_order, placed, slots = [rng.randint(-9, 9)], 1, 2
+    while slots and placed < size:
+        if rng.random() < 0.65:
+            level_order.append(rng.randint(-9, 9))
+            placed, slots = placed + 1, slots + 1
+        else:
+            level_order.append(None)
+            slots -= 1
+    return [level_order]
+```
+=== approach | Recursion | O(n) | O(h) call stack
+The definition written as code. It has the same cost as the iterative version, not a worse one, so start here and offer the other. `h` is the height of the tree, up to `n` for a chain, where deep recursion can fail (Python's default limit is about 1000 calls).
+```python
+def inorderTraversal(root):
+    values = []  #@a
+
+    def visit(node):  #@b
+        if node is None:  #@c
+            return  #@d
+        visit(node.left)  #@e
+        values.append(node.val)  #@f
+        visit(node.right)  #@g
+
+    visit(root)  #@h
+    return values  #@i
+```
+```cpp
+class Solution {
+    vector<int> values;  //@a
+
+    void visit(TreeNode* node) {  //@b
+        if (!node)  //@c
+            return;  //@d
+        visit(node->left);  //@e
+        values.push_back(node->val);  //@f
+        visit(node->right);  //@g
+    }
+public:
+    vector<int> inorderTraversal(TreeNode* root) {
+        visit(root);  //@h
+        return values;  //@i
+    }
+};
+```
+=== approach | Iterative with an explicit stack | O(n) | O(h)
+The stack holds exactly the nodes whose left side is in progress. When there is nothing further left, the top of the stack is next in order, and its right subtree is handled by the same loop. The stack lives on the heap, so a deep tree does not overflow the call stack.
+```python
+def inorderTraversal(root):
+    values = []  #@a
+    stack = []  #@b
+    node = root  #@c
+    while node or stack:  #@d
+        while node:  #@e
+            stack.append(node)  #@f
+            node = node.left  #@g
+        node = stack.pop()  #@h
+        values.append(node.val)  #@i
+        node = node.right  #@j
+    return values  #@k
+```
+```cpp
+class Solution {
+public:
+    vector<int> inorderTraversal(TreeNode* root) {
+        vector<int> values;  //@a
+        vector<TreeNode*> stack;  //@b
+        TreeNode* node = root;  //@c
+        while (node || !stack.empty()) {  //@d
+            while (node) {  //@e
+                stack.push_back(node);  //@f
+                node = node->left;  //@g
+            }
+            node = stack.back();  //@h
+            stack.pop_back();  //@h
+            values.push_back(node->val);  //@i
+            node = node->right;  //@j
+        }
+        return values;  //@k
+    }
+};
+```

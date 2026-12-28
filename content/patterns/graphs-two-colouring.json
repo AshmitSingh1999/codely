@@ -1,0 +1,35 @@
+{
+  "id": "graphs-two-colouring",
+  "idea": "Give the first node colour 0. Then every neighbour must have colour 1, their neighbours colour 0, and so on: after the first choice nothing is free. So there is no guessing and no undo. Walk the graph once, and if an edge joins two nodes of the same colour, no valid split exists. That conclusion is safe because the colours were forced; starting with 1 instead of 0 only swaps all colours in that part. A clash always means a cycle of odd length, and a graph can be split into two groups exactly when it has none.",
+  "signals": [
+    "Split people or nodes into two groups with no conflict inside a group",
+    "Pairs that must not be together: dislikes, enemies, opposite teams",
+    "'Bipartite', or a question about odd cycles",
+    "Every relation means 'different from'"
+  ],
+  "not_when": [
+    "Relations mean 'same group': connected components or union-find.",
+    "Three or more groups: general colouring needs backtracking.",
+    "The two groups must have equal or limited sizes: colour first, then a subset-sum DP over the parts.",
+    "You must pair items from two known groups: bipartite matching."
+  ],
+  "template": {
+    "python": "def two_colour(g):                      # g[u]: neighbours; works for many parts\n    colour = [-1] * len(g)              # -1: not reached yet\n    for start in range(len(g)):\n        if colour[start] != -1:\n            continue\n        colour[start] = 0               # free choice, once per part\n        q = deque([start])\n        while q:\n            u = q.popleft()\n            for v in g[u]:\n                if colour[v] == -1:\n                    colour[v] = 1 - colour[u]   # forced\n                    q.append(v)\n                elif colour[v] == colour[u]:\n                    return False        # an odd cycle\n    return True\n\ndef can_split(n, pairs):                # people 1..n, pairs that must be apart\n    g = [[] for _ in range(n + 1)]\n    for a, b in pairs:\n        g[a].append(b)                  # the relation goes both ways\n        g[b].append(a)\n    return two_colour(g)\n",
+    "cpp": "bool twoColour(vector<vector<int>>& g) {  // g[u]: neighbours; works for many parts\n    vector<int> colour(g.size(), -1);   // -1: not reached yet\n    for (int start = 0; start < (int)g.size(); start++) {\n        if (colour[start] != -1)\n            continue;\n        colour[start] = 0;              // free choice, once per part\n        queue<int> q;\n        q.push(start);\n        while (!q.empty()) {\n            int u = q.front(); q.pop();\n            for (int v : g[u]) {\n                if (colour[v] == -1) {\n                    colour[v] = 1 - colour[u];  // forced\n                    q.push(v);\n                } else if (colour[v] == colour[u]) {\n                    return false;       // an odd cycle\n                }\n            }\n        }\n    }\n    return true;\n}\n\nbool canSplit(int n, vector<vector<int>>& pairs) {  // people 1..n, pairs that must be apart\n    vector<vector<int>> g(n + 1);\n    for (auto& p : pairs) {\n        g[p[0]].push_back(p[1]);        // the relation goes both ways\n        g[p[1]].push_back(p[0]);\n    }\n    return twoColour(g);\n}\n"
+  },
+  "template_notes": "What varies: how you build the graph from the input. In Is Graph Bipartite it is given; in Possible Bipartition you build it from the pairs. DFS and BFS both work, since the visiting order does not affect the result. What never varies: the colour array is also the visited set, colour on discovery, compare on every edge that leads to a coloured node, and start again for each separate part. Union-find is the other standard answer: join all neighbours of u with each other, and fail if u is ever in the same set as a neighbour.",
+  "pitfalls": [
+    "Starting only from node 0. A clash in another part is never seen.",
+    "Skipping coloured neighbours without comparing colours. That comparison is the whole test.",
+    "Building the edges in one direction only.",
+    "Off by one when people are numbered from 1. An unused node 0 does no harm, because it has no edges."
+  ],
+  "base": "is-graph-bipartite",
+  "relations": [
+    {
+      "from": "is-graph-bipartite",
+      "to": "possible-bipartition",
+      "change": "build the graph from dislike pairs first"
+    }
+  ]
+}

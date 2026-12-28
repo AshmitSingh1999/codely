@@ -1,0 +1,65 @@
+{
+  "id": "dynamic-programming-lis-best-chain-ending-here",
+  "idea": "A chain can be extended if you know its last item, and nothing before that item matters. So let dp[i] be the best chain that ends exactly at item i: it is 1 plus the best dp[j] over earlier items j that may come before i. Every chain ending at i has some previous item or none, so all cases are covered, and the answer is the largest dp[i]. This takes O(n^2). For a plain increasing order there is an O(n log n) version: for each length keep only the smallest possible last value, because a smaller last value can be extended by everything a larger one can. Those values are sorted, so binary search finds which one the new item improves.",
+  "signals": [
+    "Longest increasing subsequence, or the fewest removals that leave a sorted order",
+    "Nesting or stacking: envelopes, boxes, words that grow by one letter",
+    "The largest subset where every pair is compatible, and compatibility passes along the chain (divisibility)",
+    "You may reorder the items first, and then look for the longest chain"
+  ],
+  "not_when": [
+    "The run must be contiguous: a single scan with a counter is enough.",
+    "Intervals where you only want the most that do not overlap: sort by end and be greedy, O(n log n).",
+    "Intervals with weights or profits: use weighted interval scheduling, with a binary search for the last compatible one.",
+    "Two sequences are compared: use two-string DP."
+  ],
+  "template": {
+    "python": "def longest_chain(nums):                   # O(n^2), works for any \"may follow\" rule\n    dp = [1] * len(nums)                         # dp[i]: longest chain ending at i\n    for i in range(len(nums)):\n        for j in range(i):\n            if nums[j] < nums[i]:                # the rule: may i come right after j?\n                dp[i] = max(dp[i], dp[j] + 1)\n    return max(dp, default=0)\n\ndef lis_fast(nums):                        # O(n log n), only for a plain increasing order\n    tails = []                                   # tails[k]: smallest end of a chain of length k + 1\n    for x in nums:\n        k = bisect_left(tails, x)                # first tail >= x; use bisect_right if equal is allowed\n        if k == len(tails):\n            tails.append(x)                      # x extends the longest chain\n        else:\n            tails[k] = x                         # same length, smaller end\n    return len(tails)\n",
+    "cpp": "int longestChain(vector<int>& nums) {      // O(n^2), works for any \"may follow\" rule\n    int n = nums.size(), best = 0;\n    vector<int> dp(n, 1);                        // dp[i]: longest chain ending at i\n    for (int i = 0; i < n; i++) {\n        for (int j = 0; j < i; j++)\n            if (nums[j] < nums[i])               // the rule: may i come right after j?\n                dp[i] = max(dp[i], dp[j] + 1);\n        best = max(best, dp[i]);\n    }\n    return best;\n}\n\nint lisFast(vector<int>& nums) {           // O(n log n), only for a plain increasing order\n    vector<int> tails;                           // tails[k]: smallest end of a chain of length k + 1\n    for (int x : nums) {\n        auto it = lower_bound(tails.begin(), tails.end(), x);  // first tail >= x; upper_bound if equal is allowed\n        if (it == tails.end())\n            tails.push_back(x);                  // x extends the longest chain\n        else\n            *it = x;                             // same length, smaller end\n    }\n    return tails.size();\n}\n"
+  },
+  "template_notes": "What varies: the order in which items are processed (given, or sorted first), the rule for 'may follow', and what is stored next to the length (a count, a parent index, a difference). What never varies: dp[i] must include item i, and the answer is the best over all i, not dp[n - 1]. If you sort, choose an order where every valid predecessor comes earlier. If predecessors can be generated directly, as in Longest String Chain, look them up in a map instead of scanning all j.",
+  "pitfalls": [
+    "Returning dp[n - 1]: the longest chain can end anywhere.",
+    "Reading tails as the subsequence itself. Its length is right, but its values may come from different chains. Store parent indices to rebuild the answer.",
+    "bisect_left and bisect_right swapped: left gives strictly increasing, right gives non-decreasing.",
+    "Russian Doll Envelopes with heights sorted upwards for equal widths: two envelopes of the same width would then nest. Sort equal widths by height descending."
+  ],
+  "base": "longest-increasing-subsequence",
+  "relations": [
+    {
+      "from": "longest-increasing-subsequence",
+      "to": "number-of-longest-increasing-subsequence",
+      "change": "also store a count; add on equal length"
+    },
+    {
+      "from": "longest-increasing-subsequence",
+      "to": "russian-doll-envelopes",
+      "change": "sort width up, height down; LIS on heights"
+    },
+    {
+      "from": "longest-increasing-subsequence",
+      "to": "maximum-length-of-pair-chain",
+      "change": "sort pairs; link when previous end < start"
+    },
+    {
+      "from": "longest-increasing-subsequence",
+      "to": "longest-string-chain",
+      "change": "sort by length; find predecessors by deleting letters"
+    },
+    {
+      "from": "longest-increasing-subsequence",
+      "to": "largest-divisible-subset",
+      "change": "sort; link when divisible; walk parents back"
+    },
+    {
+      "from": "longest-increasing-subsequence",
+      "to": "longest-arithmetic-subsequence",
+      "change": "state adds difference: dp[i][d] = dp[j][d] + 1"
+    },
+    {
+      "from": "longest-increasing-subsequence",
+      "to": "delete-columns-to-make-sorted-iii",
+      "change": "columns are items; every row must stay sorted"
+    }
+  ]
+}

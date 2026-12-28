@@ -1,0 +1,129 @@
+=== meta
+{"entry": "groupAnagrams", "sample": [["tea", "tan", "eat", "nat", "bat"]], "compare": "sorted2"}
+=== summary
+Split a list of lowercase words into groups, where two words belong together if one is a rearrangement of the other's letters. Groups and the words inside them may come in any order.
+=== spot
+You must group items by a property that ignores order. If every member of a group can be turned into the same value (a signature), grouping becomes one hash map pass: signature to members.
+=== hints
+- What do "eat", "tea" and "ate" have in common that "tan" does not? Try to state it as a value you could compute from one word alone.
+- If you compute the same value for all anagrams and different values for everything else, you never need to compare two words. Which structure collects items by such a value?
+- For each word, compute its signature (the letters in sorted order, or the count of each letter) and append the word to that signature's list in a hash map. The answer is all the lists.
+=== mistakes
+- Using the set of letters as the signature. "aab" and "abb" have the same set but are not anagrams.
+- Building a count key without separators in C++. The counts 1, 11 and 11, 1 both turn into "111".
+- Using a Python list as a dictionary key. Lists cannot be hashed, so convert the counts to a tuple.
+=== followups
+- Words may contain any Unicode text: a fixed array of 26 no longer works, so use sorted letters or a sorted list of (letter, count) pairs.
+- The word list does not fit in memory: compute the signature per word, partition by its hash, and group each partition separately. This is a natural map-reduce job.
+- Only find the positions where an anagram of one pattern occurs in a long text (LC 438): keep the letter counts in a sliding window.
+=== cases
+[["eat", "tea", "tan", "ate", "nat", "bat"]] => [["ate", "eat", "tea"], ["nat", "tan"], ["bat"]]
+[[""]] => [[""]]
+[["a"]] => [["a"]]
+[["aab", "abb", "bba", "aba"]] => [["aab", "aba"], ["abb", "bba"]]
+[["", "x", "", "x"]] => [["", ""], ["x", "x"]]
+=== gen
+```python
+def gen(rng):
+    return [["".join(rng.choice("abc") for _ in range(rng.randint(0, 4))) for _ in range(rng.randint(1, 12))]]
+```
+=== approach | Brute force: compare with each group | O(n² · k log k) | O(n) references plus O(k) for sorting
+Compare each word with one representative of every existing group and join the first match. n is the number of words and k the longest length. If no two words match, there are n groups to look through.
+```python
+def groupAnagrams(strs):
+    groups = []  #@a
+    for word in strs:  #@b
+        placed = False  #@c
+        for group in groups:  #@d
+            if sorted(group[0]) == sorted(word):  #@e
+                group.append(word)  #@f
+                placed = True  #@g
+                break  #@h
+        if not placed:  #@i
+            groups.append([word])  #@j
+    return groups  #@k
+```
+```cpp
+class Solution {
+public:
+    vector<vector<string>> groupAnagrams(vector<string>& strs) {
+        vector<vector<string>> groups;  //@a
+        for (auto& word : strs) {  //@b
+            bool placed = false;  //@c
+            for (auto& group : groups) {  //@d
+                string first = group[0], second = word;  //@e
+                sort(first.begin(), first.end());  //@e
+                sort(second.begin(), second.end());  //@e
+                if (first == second) {  //@e
+                    group.push_back(word);  //@f
+                    placed = true;  //@g
+                    break;  //@h
+                }
+            }
+            if (!placed)  //@i
+                groups.push_back({word});  //@j
+        }
+        return groups;  //@k
+    }
+};
+```
+=== approach | Hash map keyed by sorted letters | O(n · k log k) | O(n · k)
+Anagrams become identical once their letters are sorted, so the sorted word is a ready-made key and no two words are ever compared. This is the version to write first in an interview: it is short, and for ordinary word lengths the log factor hardly matters.
+```python
+def groupAnagrams(strs):
+    groups = defaultdict(list)  #@a
+    for word in strs:  #@b
+        key = "".join(sorted(word))  #@c
+        groups[key].append(word)  #@d
+    return list(groups.values())  #@e
+```
+```cpp
+class Solution {
+public:
+    vector<vector<string>> groupAnagrams(vector<string>& strs) {
+        unordered_map<string, vector<string>> groups;  //@a
+        for (auto& word : strs) {  //@b
+            string key = word;  //@c
+            sort(key.begin(), key.end());  //@c
+            groups[key].push_back(word);  //@d
+        }
+        vector<vector<string>> result;  //@e
+        for (auto& [key, group] : groups)  //@e
+            result.push_back(group);  //@e
+        return result;  //@e
+    }
+};
+```
+=== approach | Hash map keyed by letter counts | O(n · (k + 26)) | O(n · (k + 26))
+Counting letters gives a signature without sorting, so the cost per word is linear in its length. With only 26 possible letters the key has a fixed size. It beats sorting for long words; for very short ones, building a 26-entry key can cost more.
+```python
+def groupAnagrams(strs):
+    groups = defaultdict(list)  #@a
+    for word in strs:  #@b
+        counts = [0] * 26  #@c
+        for ch in word:  #@d
+            counts[ord(ch) - ord("a")] += 1  #@e
+        groups[tuple(counts)].append(word)  #@f
+    return list(groups.values())  #@g
+```
+```cpp
+class Solution {
+public:
+    vector<vector<string>> groupAnagrams(vector<string>& strs) {
+        unordered_map<string, vector<string>> groups;  //@a
+        for (auto& word : strs) {  //@b
+            vector<int> counts(26, 0);  //@c
+            for (char ch : word)  //@d
+                counts[ch - 'a']++;  //@e
+            string key;  //@f
+            for (int count : counts)  //@f
+                key += to_string(count) + "#";  //@f
+            groups[key].push_back(word);  //@f
+        }
+        vector<vector<string>> result;  //@g
+        for (auto& [key, group] : groups)  //@g
+            result.push_back(group);  //@g
+        return result;  //@g
+    }
+};
+```

@@ -1,0 +1,131 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [["MyCalendar", "book", "book", "book", "book", "book", "book"], [[], [20, 30], [30, 35], [10, 15], [14, 18], [16, 22], [15, 20]]], "view": {"starts": ["pos"], "ends": ["pos"]}}
+=== summary
+Build a calendar that takes bookings one at a time. A booking covers the time from `start` up to, but not including, `end`. `book` stores it and returns true if it does not overlap any earlier booking; otherwise it returns false and changes nothing.
+=== spot
+Ranges arrive one by one and each needs an immediate yes or no, so you cannot sort once at the end. Stored bookings never overlap, which means that in sorted order only the two direct neighbours of a new one can be in its way. Keep a sorted structure.
+=== hints
+- Two bookings [a, b) and [c, d) overlap exactly when each one starts before the other ends. What does this give for bookings that only touch?
+- The accepted bookings never overlap each other. If they are kept in order of start time, how many of them do you really have to compare with a new one?
+- Use binary search to find the first booking that starts at or after the new start. Reject if that one starts before the new end, or if the booking just before it ends after the new start. Otherwise insert the new booking at the position found.
+=== mistakes
+- Using "less than or equal" in the overlap test. The end is not included, so [20, 30) and [30, 35) are both fine.
+- Checking only the next booking. An earlier one that is still running, such as [10, 15) for a request [14, 18), blocks as well.
+- Storing a booking that was refused. It would then block later requests that should succeed.
+- Looking at the neighbours without checking that they exist: before the first booking and after the last one there is nothing to compare.
+=== followups
+- Allow two bookings at once but not three (LC 731): also keep a list of the parts that are booked twice, and refuse anything that overlaps one of them.
+- Return the largest number of simultaneous bookings after each call (LC 732): add +1 at each start and -1 at each end in an ordered map and sweep.
+- Support cancelling: remove by start time, at the same cost as inserting.
+- True O(log n) insertion in Python: a balanced tree or `SortedList` from the third-party package sortedcontainers. Say this in the interview instead of claiming that `insert` on a list is fast.
+=== cases
+[["MyCalendar", "book", "book", "book"], [[], [10, 20], [15, 25], [20, 30]]] => [null, true, false, true]
+[["MyCalendar", "book", "book", "book", "book", "book", "book"], [[], [20, 30], [30, 35], [10, 15], [14, 18], [16, 22], [15, 20]]] => [null, true, true, true, false, false, true]
+[["MyCalendar", "book"], [[], [0, 1]]] => [null, true]
+[["MyCalendar", "book", "book"], [[], [5, 9], [5, 9]]] => [null, true, false]
+[["MyCalendar", "book", "book", "book"], [[], [5, 6], [1, 10], [6, 7]]] => [null, true, false, true]
+[["MyCalendar", "book", "book"], [[], [1, 10], [4, 5]]] => [null, true, false]
+=== gen
+```python
+def gen(rng):
+    ops, args = ["MyCalendar"], [[]]
+    for _ in range(rng.randint(1, 15)):
+        start = rng.randint(0, 40)
+        ops.append("book")
+        args.append([start, start + rng.randint(1, 8)])
+    return [ops, args]
+```
+=== driver
+```python
+def run(ops, args):
+    obj, results = None, []
+    for op, a in zip(ops, args):
+        if op == "MyCalendar":
+            obj = MyCalendar()
+            results.append(None)
+        else:
+            results.append(obj.book(*a))
+    return results
+```
+```cpp
+struct Out { bool isNull; bool value; };
+void put(ostream& o, const Out& x) { if (x.isNull) o << "null"; else o << (x.value ? "true" : "false"); }
+class Driver {
+public:
+    vector<Out> run(vector<string> ops, vector<vector<int>> args) {
+        MyCalendar obj;
+        vector<Out> results;
+        for (size_t i = 0; i < ops.size(); i++) {
+            Out r{true, false};
+            if (ops[i] == "book") r = {false, obj.book(args[i][0], args[i][1])};
+            results.push_back(r);
+        }
+        return results;
+    }
+};
+```
+=== approach | Brute force: compare with every booking | O(n) per booking | O(n)
+Keep the accepted bookings in a list and test the new one against each. Two half-open ranges overlap when each starts before the other ends. With n bookings in total this is O(n²), which is acceptable for a thousand calls and a good first answer.
+```python
+class MyCalendar:
+    def __init__(self):
+        self.bookings = []  #@a
+
+    def book(self, start, end):
+        for booked_start, booked_end in self.bookings:  #@b
+            if start < booked_end and booked_start < end:  #@c
+                return False  #@d
+        self.bookings.append([start, end])  #@e
+        return True  #@f
+```
+```cpp
+class MyCalendar {
+    vector<pair<int, int>> bookings;  //@a
+public:
+    MyCalendar() {}
+    bool book(int start, int end) {
+        for (auto [bookedStart, bookedEnd] : bookings) {  //@b
+            if (start < bookedEnd && bookedStart < end)  //@c
+                return false;  //@d
+        }
+        bookings.push_back({start, end});  //@e
+        return true;  //@f
+    }
+};
+```
+=== approach | Sorted bookings, check two neighbours | O(log n) search per booking | O(n)
+Keep the bookings sorted by start. Since they do not overlap, their ends are sorted too. Let `pos` be the first booking that starts at or after the new start. If that one does not begin before the new end, none of the later ones do. If the one before it has ended by the new start, all earlier ones have as well. Two checks are therefore enough.
+
+The Python version keeps two parallel lists. Finding the position is O(log n), but `insert` still shifts elements, which is O(n) in the worst case, though a very fast memory move. C++ has an ordered tree in the standard library: `map` finds and inserts in O(log n), and `lower_bound` plays the role of `bisect_left`.
+```python
+class MyCalendar:
+    def __init__(self):
+        self.starts = []  #@a
+        self.ends = []  #@b
+
+    def book(self, start, end):
+        pos = bisect_left(self.starts, start)  #@c
+        if pos < len(self.starts) and self.starts[pos] < end:  #@d
+            return False  #@e
+        if pos > 0 and self.ends[pos - 1] > start:  #@f
+            return False  #@g
+        self.starts.insert(pos, start)  #@h
+        self.ends.insert(pos, end)  #@i
+        return True  #@j
+```
+```cpp
+class MyCalendar {
+    map<int, int> bookings;  // start -> end  //@a,b
+public:
+    MyCalendar() {}
+    bool book(int start, int end) {
+        auto next = bookings.lower_bound(start);  //@c
+        if (next != bookings.end() && next->first < end)  //@d
+            return false;  //@e
+        if (next != bookings.begin() && prev(next)->second > start)  //@f
+            return false;  //@g
+        bookings.emplace_hint(next, start, end);  //@h,i
+        return true;  //@j
+    }
+};
+```

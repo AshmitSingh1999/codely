@@ -1,0 +1,69 @@
+{
+  "id": "strings-parse-and-format-to-exact-rules",
+  "idea": "These questions need no clever algorithm. They test whether you can turn a list of rules into code without missing a case. For reading, keep one index and let each rule consume its part and move the index forward: spaces, then sign, then digits. After each rule, everything before the index has been dealt with, so the next rule can ignore it. For writing, split the value into parts that all follow the same rule, give that rule one helper, and join the results.",
+  "signals": [
+    "A long description with a numbered list of rules or many examples",
+    "Convert between text and a number, or check that text has a valid format",
+    "Words like 'ignore', 'at most one', 'must not have leading zeros', 'clamp'",
+    "The input is short or the algorithm is obvious, but the question is still rated Hard"
+  ],
+  "not_when": [
+    "The structure is nested, such as brackets inside brackets: use a stack or recursion.",
+    "The rules form a small language with operator priorities: use a calculator-style stack.",
+    "There is only one simple rule for each group: a plain scan and rebuild is enough."
+  ],
+  "template": {
+    "python": "def parse_int(s):                          # reading: one index, one step per rule\n    i, n = 0, len(s)\n    while i < n and s[i] == \" \":           # rule 1: skip leading spaces\n        i += 1\n    sign = 1\n    if i < n and s[i] in \"+-\":             # rule 2: at most one sign\n        sign = -1 if s[i] == \"-\" else 1\n        i += 1\n    value = 0\n    while i < n and \"0\" <= s[i] <= \"9\":    # rule 3: digits, then stop at anything else\n        value = value * 10 + int(s[i])\n        i += 1\n        if value > 2**31:                  # rule 4: clamp; more digits cannot help\n            break\n    return max(-2**31, min(2**31 - 1, sign * value))\n\nONES = (\"Zero One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen \"\n        \"Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen\").split()\nTENS = \"- - Twenty Thirty Forty Fifty Sixty Seventy Eighty Ninety\".split()\n\ndef under_thousand(n):                     # writing: one helper for the repeated rule\n    if n == 0:\n        return []                          # say nothing for an empty part\n    if n < 20:\n        return [ONES[n]]\n    if n < 100:\n        return [TENS[n // 10]] + under_thousand(n % 10)\n    return [ONES[n // 100], \"Hundred\"] + under_thousand(n % 100)\n\ndef number_to_words(n):\n    if n == 0:                             # the only case where zero is spoken\n        return \"Zero\"\n    words = []\n    for size, name in ((10**9, \"Billion\"), (10**6, \"Million\"), (1000, \"Thousand\"), (1, \"\")):\n        if n >= size:                      # skip parts that are zero\n            words += under_thousand(n // size)\n            if name:\n                words.append(name)\n            n %= size\n    return \" \".join(words)\n",
+    "cpp": "int parseInt(const string& s) {            // reading: one index, one step per rule\n    size_t i = 0, n = s.size();\n    while (i < n && s[i] == ' ')           // rule 1: skip leading spaces\n        i++;\n    long long sign = 1;\n    if (i < n && (s[i] == '+' || s[i] == '-')) {  // rule 2: at most one sign\n        sign = s[i] == '-' ? -1 : 1;\n        i++;\n    }\n    long long value = 0;\n    while (i < n && s[i] >= '0' && s[i] <= '9') { // rule 3: digits, then stop at anything else\n        value = value * 10 + (s[i] - '0');\n        i++;\n        if (value > (1LL << 31))           // rule 4: clamp; more digits cannot help\n            break;\n    }\n    return (int)max(-(1LL << 31), min((1LL << 31) - 1, sign * value));\n}\n\nconst vector<string> ONES = {\"Zero\", \"One\", \"Two\", \"Three\", \"Four\", \"Five\", \"Six\", \"Seven\", \"Eight\", \"Nine\",\n    \"Ten\", \"Eleven\", \"Twelve\", \"Thirteen\", \"Fourteen\", \"Fifteen\", \"Sixteen\", \"Seventeen\", \"Eighteen\", \"Nineteen\"};\nconst vector<string> TENS = {\"-\", \"-\", \"Twenty\", \"Thirty\", \"Forty\", \"Fifty\", \"Sixty\", \"Seventy\", \"Eighty\", \"Ninety\"};\n\nvoid underThousand(int n, vector<string>& words) {  // writing: one helper for the repeated rule\n    if (n == 0) return;                    // say nothing for an empty part\n    if (n < 20) {\n        words.push_back(ONES[n]);\n    } else if (n < 100) {\n        words.push_back(TENS[n / 10]);\n        underThousand(n % 10, words);\n    } else {\n        words.push_back(ONES[n / 100]);\n        words.push_back(\"Hundred\");\n        underThousand(n % 100, words);\n    }\n}\n\nstring numberToWords(int n) {\n    if (n == 0) return \"Zero\";             // the only case where zero is spoken\n    vector<string> words;\n    const vector<pair<int, string>> parts = {{1000000000, \"Billion\"}, {1000000, \"Million\"}, {1000, \"Thousand\"}, {1, \"\"}};\n    for (auto& [size, name] : parts) {\n        if (n >= size) {                   // skip parts that are zero\n            underThousand(n / size, words);\n            if (!name.empty()) words.push_back(name);\n            n %= size;\n        }\n    }\n    string out;\n    for (size_t w = 0; w < words.size(); w++)\n        out += (w ? \" \" : \"\") + words[w];\n    return out;\n}\n"
+  },
+  "template_notes": "Small example for reading: '  -042x7'. The spaces move the index to 2, the sign moves it to 3, the digits 0, 4, 2 move it to 6, and x ends the number. The result is -42. Each rule may consume nothing, so an empty string or a lone '-' gives 0 with no special case. Small example for writing: 1,000,010 has the parts 1 million, 0 thousand and 10, which gives 'One Million Ten'. The thousand part is skipped completely. What varies: the rules, and whether you return a value, a yes or no, or new text. To validate, replace 'consume and store' with flags such as 'digit seen', 'dot seen' and 'exponent seen', and reject at the first broken rule. When you design the format yourself, as in Encode and Decode Strings, write the length before each string ('5#hello'). The reader then knows where the data ends whatever it contains, so nothing needs escaping. What never varies: say the rules and edge cases aloud before coding, keep one helper per rule, and test the empty, smallest and largest inputs.",
+  "pitfalls": [
+    "Starting to code before listing the edge cases: empty input, only a sign, leading zeros, zero itself, the largest value.",
+    "Python's isdigit() accepts characters such as '²', and int() accepts spaces and underscores. Compare with '0' and '9' when the rules are strict.",
+    "In C++, multiplying by 10 in an int before checking the limit, which overflows.",
+    "Joining optional parts with fixed spaces, which leaves double or trailing spaces. Collect the words and join once."
+  ],
+  "base": "string-to-integer-atoi",
+  "relations": [
+    {
+      "from": "string-to-integer-atoi",
+      "to": "valid-number",
+      "change": "yes or no; flags for dot and exponent"
+    },
+    {
+      "from": "valid-number",
+      "to": "detect-capital",
+      "change": "one rule: match one of three shapes"
+    },
+    {
+      "from": "detect-capital",
+      "to": "strong-password-checker",
+      "change": "fewest edits to satisfy all rules together"
+    },
+    {
+      "from": "string-to-integer-atoi",
+      "to": "validate-ip-address",
+      "change": "split into fields; check each field's rules"
+    },
+    {
+      "from": "validate-ip-address",
+      "to": "utf-8-validation",
+      "change": "first byte says how long the field is"
+    },
+    {
+      "from": "string-to-integer-atoi",
+      "to": "encode-and-decode-strings",
+      "change": "design the format: length before each string"
+    },
+    {
+      "from": "string-to-integer-atoi",
+      "to": "integer-to-english-words",
+      "change": "opposite direction: number to text, by thousands"
+    },
+    {
+      "from": "integer-to-english-words",
+      "to": "text-justification",
+      "change": "format words into lines of exact width"
+    }
+  ]
+}

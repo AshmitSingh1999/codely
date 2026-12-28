@@ -1,0 +1,27 @@
+{
+ "coin-change": {
+  "relates": "Plainest form: any coin may be the last one, so an amount needs one coin more than the best smaller amount.",
+  "tests": "Whether you reject the greedy choice with a counterexample and build a table over amounts instead.",
+  "trap": "Always taking the largest coin: for coins 1, 3, 4 and amount 6 that uses 4 + 1 + 1, but 3 + 3 needs only two."
+ },
+ "coin-change-ii": {
+  "relates": "Keeps the table over amounts from Coin Change, but adds up counts instead of taking the minimum, with the coins in the outer loop.",
+  "tests": "Whether you know what loop order means: finishing one coin before the next counts each combination once.",
+  "trap": "Putting amounts outside: for coins 1, 2 and amount 3 you get 3 instead of 2, because 1 + 2 and 2 + 1 both count."
+ },
+ "combination-sum-iv": {
+  "relates": "Swaps the two loops of Coin Change II: totals are outside, so every number can be the last one and different orders count separately.",
+  "tests": "Whether you notice that \"combination\" is misleading here: sequences are counted, as in climbing stairs with custom step sizes.",
+  "trap": "Leaving the numbers in the outer loop: for [1, 2, 3] and target 4 you get 4 instead of 7."
+ },
+ "perfect-squares": {
+  "relates": "Is Coin Change where the coins are not given: they are 1, 4, 9 and so on up to n.",
+  "tests": "Whether you recognise a coin problem without coins, and see that 1 makes every total reachable.",
+  "trap": "Subtracting the largest square first: 12 becomes 9 + 1 + 1 + 1, four squares, but 4 + 4 + 4 needs only three."
+ },
+ "integer-break": {
+  "relates": "Builds n from reusable parts like Coin Change, but multiplies the parts, maximises, and must use at least two of them.",
+  "tests": "Whether you handle the rule that the full number may not stay whole, but a part inside a split may.",
+  "trap": "Multiplying j only by dp[i - j]: for n = 5 this misses 2 * 3 = 6, because dp[3] is 2; also try i - j unsplit."
+ }
+}

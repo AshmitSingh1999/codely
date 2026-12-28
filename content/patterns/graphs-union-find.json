@@ -1,0 +1,74 @@
+{
+  "id": "graphs-union-find",
+  "idea": "Give every group one representative, the root of a small tree. Two items are in the same group exactly when their roots are equal, and joining groups means pointing one root at the other. If an edge joins two items that already share a root, a route between them existed before, so that edge closes a cycle. Hanging the smaller tree under the larger keeps trees shallow, and path compression flattens them further, which makes each operation almost constant.",
+  "signals": [
+    "Connections arrive one at a time and you answer questions in between",
+    "How many groups, or are these two in the same group",
+    "Which edge is redundant, or is this graph a tree",
+    "Things are equal or linked through a chain: emails, equations, swappable indexes"
+  ],
+  "not_when": [
+    "Edges are removed over time: Union-Find cannot split groups. Process the events backwards, or search again.",
+    "You need distances or the actual path: use BFS.",
+    "Direction matters, such as prerequisites or directed cycles: use topological sort or DFS."
+  ],
+  "template": {
+    "python": "class UnionFind:\n    def __init__(self, n):\n        self.parent = list(range(n))\n        self.size = [1] * n\n        self.groups = n\n\n    def find(self, x):\n        while self.parent[x] != x:\n            self.parent[x] = self.parent[self.parent[x]]  # skip a level as we climb\n            x = self.parent[x]\n        return x\n\n    def union(self, a, b):\n        a, b = self.find(a), self.find(b)\n        if a == b:\n            return False                   # already connected: a cycle\n        if self.size[a] < self.size[b]:\n            a, b = b, a\n        self.parent[b] = a                 # small root under large root\n        self.size[a] += self.size[b]\n        self.groups -= 1\n        return True\n\ndef redundant_edge(n, edges):              # first edge that closes a cycle\n    uf = UnionFind(n)\n    for a, b in edges:\n        if not uf.union(a, b):\n            return [a, b]\n    return []\n",
+    "cpp": "class UnionFind {\npublic:\n    vector<int> parent, size;\n    int groups;\n\n    UnionFind(int n) : parent(n), size(n, 1), groups(n) {\n        iota(parent.begin(), parent.end(), 0);\n    }\n\n    int find(int x) {\n        while (parent[x] != x) {\n            parent[x] = parent[parent[x]];  // skip a level as we climb\n            x = parent[x];\n        }\n        return x;\n    }\n\n    bool unite(int a, int b) {             // union is a reserved word in C++\n        a = find(a); b = find(b);\n        if (a == b)\n            return false;                  // already connected: a cycle\n        if (size[a] < size[b])\n            swap(a, b);\n        parent[b] = a;                     // small root under large root\n        size[a] += size[b];\n        groups--;\n        return true;\n    }\n};\n\nvector<int> redundantEdge(int n, const vector<vector<int>>& edges) {\n    UnionFind uf(n);                       // first edge that closes a cycle\n    for (auto& e : edges)\n        if (!uf.unite(e[0], e[1]))\n            return e;\n    return {};\n}\n"
+  },
+  "template_notes": "The class never changes; the questions differ in what they call a node (city, cell, email, letter, index) and in what they do with union's result. False means a cycle; true lowers the group count. Often there is a second pass that reads the finished groups: collect members by find(x), then sort or check each group. Map strings to indexes first. For a grid, use r * cols + c.",
+  "pitfalls": [
+    "Joining a and b instead of their roots: parent[a] = b cuts a away from its old group.",
+    "Comparing parent[a] with parent[b]. Only find() gives the root.",
+    "Lowering the group count even when the roots were already equal.",
+    "Number of Islands II: the same cell can be added twice. Ignore the repeat, or the count goes up wrongly."
+  ],
+  "base": "number-of-provinces",
+  "relations": [
+    {
+      "from": "number-of-provinces",
+      "to": "number-of-connected-components-in-an-undirected-graph",
+      "change": "edge list instead of an adjacency matrix"
+    },
+    {
+      "from": "number-of-connected-components-in-an-undirected-graph",
+      "to": "graph-valid-tree",
+      "change": "one group, and no union may fail"
+    },
+    {
+      "from": "graph-valid-tree",
+      "to": "redundant-connection",
+      "change": "return the edge whose union fails"
+    },
+    {
+      "from": "redundant-connection",
+      "to": "redundant-connection-ii",
+      "change": "directed: also resolve a node with two parents"
+    },
+    {
+      "from": "number-of-connected-components-in-an-undirected-graph",
+      "to": "number-of-operations-to-make-network-connected",
+      "change": "answer is groups minus one, if cables suffice"
+    },
+    {
+      "from": "number-of-connected-components-in-an-undirected-graph",
+      "to": "number-of-islands-ii",
+      "change": "cells switch on over time; report every count"
+    },
+    {
+      "from": "number-of-connected-components-in-an-undirected-graph",
+      "to": "satisfiability-of-equality-equations",
+      "change": "union every ==, then test every !="
+    },
+    {
+      "from": "number-of-connected-components-in-an-undirected-graph",
+      "to": "accounts-merge",
+      "change": "shared emails create the edges; output the groups"
+    },
+    {
+      "from": "accounts-merge",
+      "to": "smallest-string-with-swaps",
+      "change": "groups hold indexes; sort letters inside each"
+    }
+  ]
+}

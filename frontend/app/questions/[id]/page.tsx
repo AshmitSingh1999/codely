@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Player } from "@/components/player";
 import { useLang, useSettings } from "@/components/shell";
-import { Code, Diff, Load, Md, Note } from "@/components/ui";
+import { Code, Diff, Load, Md, Note, Points } from "@/components/ui";
 import { call, day, Guide, Q, useApi } from "@/lib/api";
 
 type Attempt = { id: number; date: string; minutes: number; outcome: string; mistake: string | null; note: string };
@@ -69,6 +69,7 @@ function Practice({ q, onLogged }: { q: Full; onLogged: () => void }) {
       {g && !g.verified && <p className="warn">This guide failed its automated checks, so its solution is hidden. {g.problem}</p>}
       {g?.verified && open && <>
         <h2>Why this pattern</h2><p><Link href={`/patterns/${q.pattern_id}`}>{q.pattern}</Link></p><Md>{g.spot}</Md>
+        {q.card && <div className="panel"><h2>Where it fits</h2><Points card={q.card} /><Link className="btn" href={`/canvas/pattern/${q.pattern_id}`}>See it on the map</Link></div>}
         <h2>Solutions</h2>
         <div className="tabs" role="tablist">{g.approaches.map((a, i) => <button key={a.name} role="tab" aria-selected={idx === i} className={idx === i ? "on" : ""} onClick={() => setTab(i)}>{a.name}</button>)}</div>
         <Md>{g.approaches[idx].idea}</Md><p>Time <strong>{g.approaches[idx].time}</strong>, space <strong>{g.approaches[idx].space}</strong></p>
@@ -87,7 +88,7 @@ export default function QuestionPage() {
   if (!q || q.id !== id) return <Load error={error} />;
   return (
     <>
-      <header className="head"><p className="dim">{q.topic}{q.lc !== "-" && `, LeetCode ${q.lc}`}</p><h1>{q.title} <Diff d={q.difficulty} /></h1>
+      <header className="head"><p className="eyebrow">{q.topic}{q.lc !== "-" && `, LeetCode ${q.lc}`}</p><h1>{q.title} <Diff d={q.difficulty} /></h1>
         {q.content?.verified && <p>{q.content.summary}</p>}
         {q.review && <p className="dim">Next review {day(q.review.due)}.</p>}</header>
       <Practice key={q.id} q={q} onLogged={reload} />

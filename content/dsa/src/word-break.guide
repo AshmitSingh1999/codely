@@ -1,0 +1,106 @@
+=== meta
+{"entry": "wordBreak", "sample": ["catsan", ["cats", "cat", "san"]], "view": {"s": ["start", "end"], "dp": ["start", "end"]}}
+=== summary
+Given a string and a list of words, decide whether the string can be cut into pieces that are all in the list. Words may be used more than once.
+=== spot
+Yes or no for a whole string, built from pieces of varying length. The first word you pick can lead to a dead end, so greedy fails, and different choices arrive at the same leftover text. That is linear DP over prefixes.
+=== hints
+- If the string can be cut up, some dictionary word is its last piece. What must be true of the text before that piece?
+- The question for the whole string depends on the same question for shorter prefixes, and each prefix has only one answer. How many different prefixes are there?
+- Answer it for every prefix, shortest first, counting the empty prefix as possible. A prefix works if some word matches its end and the shorter prefix before that word also works.
+=== mistakes
+- Always taking the longest (or shortest) matching word. For "catsan" with cats, cat and san, taking "cats" first leaves "an" and fails, although cat + san works.
+- Recursing without storing results. A string like "aaaa...b" with words a and aa takes exponential time.
+- Leaving out the empty prefix. `dp[0]` must be true or no word can ever start.
+- Mixing up positions and lengths. `dp` has one more entry than the string, and `dp[end]` covers the characters before index `end`.
+=== followups
+- Return every possible sentence (LC 140): backtrack, and store results per starting position. The output can be exponential.
+- Very large dictionary: put the words in a trie, or loop over split points and look pieces up in a hash set, limited to the longest word length.
+- Fewest leftover characters (LC 2707): the same prefixes, but minimise a count instead of storing true or false.
+=== cases
+["leetcode", ["leet", "code"]] => true
+["applepenapple", ["apple", "pen"]] => true
+["catsandog", ["cats", "dog", "sand", "and", "cat"]] => false
+["a", ["b"]] => false
+["aaaaaaa", ["aaaa", "aaa"]] => true
+["ab", ["abc"]] => false
+["catsan", ["cats", "cat", "san"]] => true
+=== gen
+```python
+def gen(rng):
+    words = set()
+    for _ in range(rng.randint(1, 4)):
+        words.add("".join(rng.choice("ab") for _ in range(rng.randint(1, 4))))
+    words = sorted(words)
+    rng.shuffle(words)
+    if rng.random() < 0.6:
+        s = "".join(rng.choice(words) for _ in range(rng.randint(1, 4)))
+    else:
+        s = "".join(rng.choice("ab") for _ in range(rng.randint(1, 10)))
+    return [s, words]
+```
+=== approach | Plain recursion: try every first word | O(Wⁿ·L) | O(n)
+From each position, try all the words that match there and solve the rest. W is the number of words, L the longest word length and n the string length. When many words match, the same position is solved again and again.
+```python
+def wordBreak(s, wordDict):
+    def can_split(start):  #@a
+        if start == len(s):  #@b
+            return True  #@c
+        for word in wordDict:  #@d
+            if s.startswith(word, start) and can_split(start + len(word)):  #@e
+                return True  #@f
+        return False  #@g
+
+    return can_split(0)  #@h
+```
+```cpp
+class Solution {
+    bool canSplit(int start, const string& s, const vector<string>& wordDict) {  //@a
+        if (start == (int)s.size())  //@b
+            return true;  //@c
+        for (const string& word : wordDict) {  //@d
+            if (s.compare(start, word.size(), word) == 0 && canSplit(start + (int)word.size(), s, wordDict))  //@e
+                return true;  //@f
+        }
+        return false;  //@g
+    }
+
+public:
+    bool wordBreak(string s, vector<string>& wordDict) {
+        return canSplit(0, s, wordDict);  //@h
+    }
+};
+```
+=== approach | Table over prefixes | O(n·T) | O(n)
+`dp[end]` says whether the first `end` characters can be cut into words. To fill it, try each word as the last piece: the text before it must already work, and the word must match. T is the total length of all the words, since each prefix compares against each word at most once. Checking `dp[start]` first skips most of the text comparisons.
+```python
+def wordBreak(s, wordDict):
+    dp = [False] * (len(s) + 1)  #@a
+    dp[0] = True  #@b
+    for end in range(1, len(s) + 1):  #@c
+        for word in wordDict:  #@d
+            start = end - len(word)  #@e
+            if start >= 0 and dp[start] and s[start:end] == word:  #@f
+                dp[end] = True  #@g
+                break  #@h
+    return dp[len(s)]  #@i
+```
+```cpp
+class Solution {
+public:
+    bool wordBreak(string s, vector<string>& wordDict) {
+        vector<bool> dp(s.size() + 1, false);  //@a
+        dp[0] = true;  //@b
+        for (int end = 1; end <= (int)s.size(); end++) {  //@c
+            for (const string& word : wordDict) {  //@d
+                int start = end - (int)word.size();  //@e
+                if (start >= 0 && dp[start] && s.compare(start, word.size(), word) == 0) {  //@f
+                    dp[end] = true;  //@g
+                    break;  //@h
+                }
+            }
+        }
+        return dp[s.size()];  //@i
+    }
+};
+```

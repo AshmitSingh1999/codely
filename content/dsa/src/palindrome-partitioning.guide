@@ -1,0 +1,121 @@
+=== meta
+{"entry": "partition", "compare": "sorted", "sample": ["aab"], "view": {"s": ["start", "end", "i"]}}
+=== summary
+Cut a string into pieces so that every piece reads the same forwards and backwards. Return all ways to do it, each as the list of pieces from left to right.
+=== spot
+"All ways to split a string so that every part meets a condition" is backtracking over cut positions: choose where the next piece ends, then solve the rest. Because a bad piece can never be fixed later, test it before going deeper.
+=== hints
+- Every split has a first piece. For "aab", which first pieces are allowed, and what is left over after each?
+- After choosing the first piece, the remaining text is the same question on a shorter string. What single number describes how far you have got?
+- From the current start, try every end position. If the piece in between is a palindrome, add it to the shared path, continue right after it, then remove it. When the start reaches the end of the string, save a copy of the path.
+=== mistakes
+- Mixing inclusive and exclusive ends. Decide on one, and check that the last piece can reach the end of the string.
+- Stopping the loop at the first piece that is not a palindrome. A longer piece may be one again: "ab" is not, but "aba" is.
+- Sorting the pieces or treating splits as sets. The order of the pieces is part of the answer.
+- Saving the path without a copy.
+=== followups
+- Only the fewest cuts (LC 132): dynamic programming, O(n²).
+- Many repeated palindrome tests: fill a table of all palindromic substrings in O(n²) first, so each test is O(1). The total stays exponential, as the output is.
+- Split into dictionary words (LC 140): the same cuts with a different test.
+- Only the number of ways: one-dimensional dynamic programming over the start position.
+=== cases
+["aab"] => [["a", "a", "b"], ["aa", "b"]]
+["a"] => [["a"]]
+["abc"] => [["a", "b", "c"]]
+["aba"] => [["a", "b", "a"], ["aba"]]
+["aaa"] => [["a", "a", "a"], ["a", "aa"], ["aa", "a"], ["aaa"]]
+["abba"] => [["a", "b", "b", "a"], ["a", "bb", "a"], ["abba"]]
+=== gen
+```python
+def gen(rng):
+    letters = "abc"[:rng.randint(1, 3)]
+    return ["".join(rng.choice(letters) for _ in range(rng.randint(1, 8)))]
+```
+=== approach | Try every set of cuts, then filter | O(n·2^n) | O(n) besides the output
+A string of length n has n - 1 gaps, each cut or not. Bit i of the mask says whether to cut after character i. Build all pieces for each mask and keep the split if every piece is a palindrome. All 2^(n-1) splits are built even when the first piece is already wrong.
+```python
+def partition(s):
+    found = []  #@a
+    for cuts in range(1 << (len(s) - 1)):  #@b
+        pieces = []  #@c
+        start = 0  #@d
+        for i in range(len(s)):  #@e
+            if i == len(s) - 1 or cuts >> i & 1:  #@f
+                pieces.append(s[start:i + 1])  #@g
+                start = i + 1  #@h
+        if all(piece == piece[::-1] for piece in pieces):  #@i
+            found.append(pieces)  #@j
+    return found  #@k
+```
+```cpp
+class Solution {
+public:
+    vector<vector<string>> partition(string s) {
+        int n = s.size();
+        vector<vector<string>> found;  //@a
+        for (int cuts = 0; cuts < (1 << (n - 1)); cuts++) {  //@b
+            vector<string> pieces;  //@c
+            int start = 0;  //@d
+            for (int i = 0; i < n; i++) {  //@e
+                if (i == n - 1 || (cuts >> i & 1)) {  //@f
+                    pieces.push_back(s.substr(start, i + 1 - start));  //@g
+                    start = i + 1;  //@h
+                }
+            }
+            bool valid = true;  //@i
+            for (string& piece : pieces)  //@i
+                valid = valid && piece == string(piece.rbegin(), piece.rend());  //@i
+            if (valid)  //@i
+                found.push_back(pieces);  //@j
+        }
+        return found;  //@k
+    }
+};
+```
+=== approach | Backtracking, test each piece before going on | O(n·2^n) | O(n) besides the output
+The path always consists of palindromes only. In the worst case, a string of equal letters, all 2^(n-1) splits are answers and each costs O(n) to copy, so the bound cannot be better. On ordinary text most pieces fail the test and whole branches vanish.
+```python
+def partition(s):
+    found = []  #@a
+    path = []  #@b
+
+    def split(start):  #@c
+        if start == len(s):  #@d
+            found.append(path[:])  #@e
+            return  #@f
+        for end in range(start + 1, len(s) + 1):  #@g
+            piece = s[start:end]  #@h
+            if piece == piece[::-1]:  #@i
+                path.append(piece)  #@j
+                split(end)  #@k
+                path.pop()  #@l
+
+    split(0)  #@m
+    return found  #@n
+```
+```cpp
+class Solution {
+    vector<vector<string>> found;  //@a
+    vector<string> path;  //@b
+
+    void split(string& s, int start) {  //@c
+        if (start == (int)s.size()) {  //@d
+            found.push_back(path);  //@e
+            return;  //@f
+        }
+        for (int end = start + 1; end <= (int)s.size(); end++) {  //@g
+            string piece = s.substr(start, end - start);  //@h
+            if (piece == string(piece.rbegin(), piece.rend())) {  //@i
+                path.push_back(piece);  //@j
+                split(s, end);  //@k
+                path.pop_back();  //@l
+            }
+        }
+    }
+public:
+    vector<vector<string>> partition(string s) {
+        split(s, 0);  //@m
+        return found;  //@n
+    }
+};
+```

@@ -1,0 +1,109 @@
+=== meta
+{"entry": "findAnagrams", "sample": ["abaacba", "aab"], "view": {"s": ["start", "right"]}}
+=== summary
+Return every index in `s` where a block of `len(p)` letters uses exactly the letters of `p`, in any order.
+=== spot
+Every candidate block has the same length, and order inside it does not matter, only letter counts. Neighbouring blocks share all but two letters. That is a fixed-size sliding window over counts.
+=== hints
+- An anagram is defined by how many of each letter it has. What changes in those counts when a block moves one step to the right?
+- Only one letter enters and one leaves, so update the counts instead of recounting. Can a single number tell you whether the block matches, so you do not compare all the counts each time?
+- Track how many of each letter are still needed, plus the total still missing. An entering letter lowers the total only if it was needed; a leaving letter raises it only if it is now needed again. Record the block's start whenever the total is zero.
+=== mistakes
+- Lowering the missing total for every entering letter. A surplus letter fills no gap, so check that its need was positive first.
+- Treating a negative need as an error. It means the window has more of that letter than `p` does, and the letters leaving later will bring it back up.
+- Testing for a match before the old letter has left, which judges a window one letter too long.
+=== followups
+- Return only whether any anagram occurs (LC 567, Permutation in String): stop at the first match.
+- Find the shortest block that contains all letters of `p` (LC 76, Minimum Window Substring): the same counts, but a window whose size varies.
+- Very large alphabets: a hash map of counts keeps memory proportional to the distinct letters actually seen.
+=== cases
+["abab", "ab"] => [0, 1, 2]
+["xyzyx", "zyx"] => [0, 2]
+["aaaa", "aa"] => [0, 1, 2]
+["a", "ab"] => []
+["abc", "cab"] => [0]
+["abbb", "aab"] => []
+=== gen
+```python
+def gen(rng):
+    letters = "abc"[:rng.randint(1, 3)]
+    s = "".join(rng.choice(letters) for _ in range(rng.randint(1, 14)))
+    p = "".join(rng.choice(letters) for _ in range(rng.randint(1, 4)))
+    return [s, p]
+```
+=== approach | Brute force: sort every block | O(n · m log m) | O(m)
+Two strings are anagrams when their sorted letters are equal. Sort each block of length `m = len(p)` and compare. It ignores that neighbouring blocks are almost the same.
+```python
+def findAnagrams(s, p):
+    target = sorted(p)  #@a
+    starts = []  #@b
+    for start in range(len(s) - len(p) + 1):  #@c
+        block = sorted(s[start:start + len(p)])  #@d
+        if block == target:  #@e
+            starts.append(start)  #@f
+    return starts  #@g
+```
+```cpp
+class Solution {
+public:
+    vector<int> findAnagrams(string s, string p) {
+        string target = p;  //@a
+        sort(target.begin(), target.end());  //@a
+        vector<int> starts;  //@b
+        for (int start = 0; start + (int)p.size() <= (int)s.size(); start++) {  //@c
+            string block = s.substr(start, p.size());  //@d
+            sort(block.begin(), block.end());  //@d
+            if (block == target)  //@e
+                starts.push_back(start);  //@f
+        }
+        return starts;  //@g
+    }
+};
+```
+=== approach | Sliding window with a missing count | O(n + m) | O(1) for a fixed alphabet
+`need[c]` is how many more of letter `c` the window requires, and goes negative when there are too many. `missing` is the sum of the positive needs. Once the window holds `m` letters and nothing is missing, there is no room for a wrong letter either, so it is an anagram.
+```python
+def findAnagrams(s, p):
+    need = Counter(p)  #@a
+    missing = len(p)  #@b
+    starts = []  #@c
+    for right in range(len(s)):  #@d
+        if need[s[right]] > 0:  #@e
+            missing -= 1  #@f
+        need[s[right]] -= 1  #@g
+        start = right - len(p) + 1  #@h
+        if start > 0:  #@i
+            gone = s[start - 1]  #@j
+            need[gone] += 1  #@k
+            if need[gone] > 0:  #@l
+                missing += 1  #@m
+        if missing == 0:  #@n
+            starts.append(start)  #@o
+    return starts  #@p
+```
+```cpp
+class Solution {
+public:
+    vector<int> findAnagrams(string s, string p) {
+        unordered_map<char, int> need;  //@a
+        for (char c : p) need[c]++;  //@a
+        int missing = (int)p.size();  //@b
+        vector<int> starts;  //@c
+        for (int right = 0; right < (int)s.size(); right++) {  //@d
+            if (need[s[right]] > 0)  //@e
+                missing--;  //@f
+            need[s[right]]--;  //@g
+            int start = right - (int)p.size() + 1;  //@h
+            if (start > 0) {  //@i
+                char gone = s[start - 1];  //@j
+                need[gone]++;  //@k
+                if (need[gone] > 0)  //@l
+                    missing++;  //@m
+            }
+            if (missing == 0)  //@n
+                starts.push_back(start);  //@o
+        }
+        return starts;  //@p
+    }
+};
+```

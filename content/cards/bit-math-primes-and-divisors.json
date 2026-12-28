@@ -1,0 +1,47 @@
+{
+  "count-primes": {
+    "relates": "It is the plain sieve: cross out the multiples of each prime and count what is left below n.",
+    "tests": "Whether you can explain why crossing out starts at p * p, and why the total work is about n log log n.",
+    "trap": "Including n itself: the question asks for primes strictly less than n, so n = 2 gives 0."
+  },
+  "closest-prime-numbers-in-range": {
+    "relates": "It runs the sieve of Count Primes up to right, then scans the primes inside the range and compares only neighbouring ones.",
+    "tests": "Whether you see that the closest pair must be adjacent in the sorted list of primes, so one scan is enough.",
+    "trap": "Updating on equal gaps: for 10 to 19, both (11, 13) and (17, 19) have gap 2, and the first pair must be returned."
+  },
+  "prime-arrangements": {
+    "relates": "It needs only the number from Count Primes, with n included, and then multiplies the orders of the primes by the orders of the rest.",
+    "tests": "Whether you see that primes and other numbers are arranged independently, so the answer is a product of two factorials.",
+    "trap": "Counting 1 as a prime: for n = 5 there are 3 primes and 2 others, so the answer is 3! * 2! = 12, not 24."
+  },
+  "ugly-number": {
+    "relates": "It turns from the sieve of Count Primes to a single number: divide out 2, 3 and 5 completely and check that 1 is left.",
+    "tests": "Whether you use the factorisation directly, instead of listing all factors and testing each for being prime.",
+    "trap": "The input 0: 0 % 2 is always 0, so the dividing loop never ends unless n < 1 returns false first."
+  },
+  "factorial-trailing-zeroes": {
+    "relates": "Ugly Number divides out three primes; this counts only the factor 5, across all of n!, as n//5 + n//25 and so on.",
+    "tests": "Whether you see that a zero needs one 2 and one 5, and that there are always more 2s than 5s.",
+    "trap": "Counting only the multiples of 5: 25! has 6 trailing zeros, not 5, because 25 gives two factors of 5."
+  },
+  "find-greatest-common-divisor-of-array": {
+    "relates": "It shares only the divisor theme with Count Primes: no sieve, just Euclid's algorithm on the smallest and largest numbers.",
+    "tests": "Whether you can state Euclid's step and why replacing (a, b) with (b, a % b) keeps the common divisors.",
+    "trap": "Taking the gcd of every element: [2, 5, 6, 9, 10] asks only about 2 and 10, so the answer is 2, not 1."
+  },
+  "greatest-common-divisor-of-strings": {
+    "relates": "It uses Euclid as in Find Greatest Common Divisor of Array, but on the two lengths, after checking that str1 + str2 equals str2 + str1.",
+    "tests": "Whether you can justify the order check: two strings give the same result in both orders only when they repeat one common piece.",
+    "trap": "Skipping that check: 'ABCDEF' and 'ABC' have lengths with gcd 3, but the correct answer is the empty string."
+  },
+  "ugly-number-iii": {
+    "relates": "It uses gcd from Find Greatest Common Divisor of Array to build lcms, counts multiples by inclusion-exclusion, then binary searches; it shares little with Ugly Number.",
+    "tests": "Whether you turn 'find the n-th' into 'how many are at most x', a count that never decreases.",
+    "trap": "Subtracting x // (a * b) instead of x // lcm(a, b): for a = 2, b = 4, shared multiples come every 4, not 8."
+  },
+  "counting-necklaces-burnside": {
+    "relates": "It uses gcd from Find Greatest Common Divisor of Array to count cycles: rotation by i fixes m^gcd(i, n) colourings, and Burnside averages them over n rotations.",
+    "tests": "Whether you can count the colourings that each rotation leaves unchanged, instead of trying to remove duplicates directly.",
+    "trap": "Dividing by n after reducing modulo 10^9 + 7: use the modular inverse of n, because ordinary division of a remainder is wrong."
+  }
+}

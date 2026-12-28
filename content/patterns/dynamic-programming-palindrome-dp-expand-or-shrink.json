@@ -1,0 +1,44 @@
+{
+  "id": "dynamic-programming-palindrome-dp-expand-or-shrink",
+  "idea": "A palindrome stays a palindrome when you remove its two outer letters. So every palindromic substring grows from its middle: start at each of the 2n-1 centres and expand while the outer letters match. Once a pair differs, no wider substring with that centre can be a palindrome, so stopping is safe. A subsequence may skip letters, so it has no fixed centre. Shrink the range instead: if the two ends match, use both; if not, at least one of them is unused, so drop one end or the other and take the better result.",
+  "signals": [
+    "The question says palindromic substring: the letters are contiguous, so expand from centres",
+    "The question says palindromic subsequence: letters may be skipped, so use dp[i][j] on both ends",
+    "Fewest insertions or deletions to make a string a palindrome (n minus the longest subsequence)",
+    "n is up to about 1000 to 2000, so O(n^2) is acceptable"
+  ],
+  "not_when": [
+    "You only check whether one given string is a palindrome: use two pointers from both ends.",
+    "You cut the string into palindromes: that is partition DP, with a palindrome table as a helper.",
+    "You may reorder the letters freely: only the letter counts matter, so use a counter."
+  ],
+  "template": {
+    "python": "def expand(s, left, right):                # widest palindrome around this centre: [start, end)\n    while left >= 0 and right < len(s) and s[left] == s[right]:\n        left -= 1\n        right += 1\n    return left + 1, right                 # the last step went one too far on both sides\n\ndef longest_substring(s):\n    start = end = 0\n    for i in range(len(s)):\n        for right in (i, i + 1):           # odd centre (i, i), even centre (i, i + 1)\n            a, b = expand(s, i, right)\n            # to count palindromes instead: total += (b - a + 1) // 2\n            if b - a > end - start:\n                start, end = a, b\n    return s[start:end]\n\ndef longest_subsequence(s):\n    n = len(s)\n    dp = [[0] * n for _ in range(n)]       # dp[i][j]: longest inside s[i..j]; 0 when i > j\n    for i in range(n - 1, -1, -1):         # i goes down, so row i + 1 is ready\n        dp[i][i] = 1\n        for j in range(i + 1, n):\n            if s[i] == s[j]:\n                dp[i][j] = dp[i + 1][j - 1] + 2            # use both ends\n            else:\n                dp[i][j] = max(dp[i + 1][j], dp[i][j - 1]) # drop one end\n    return dp[0][n - 1] if n else 0\n",
+    "cpp": "pair<int, int> expand(const string& s, int left, int right) {  // widest palindrome around this centre: [start, end)\n    while (left >= 0 && right < (int)s.size() && s[left] == s[right]) {\n        left--;\n        right++;\n    }\n    return {left + 1, right};              // the last step went one too far on both sides\n}\n\nstring longestSubstring(const string& s) {\n    int start = 0, end = 0;\n    for (int i = 0; i < (int)s.size(); i++) {\n        for (int right : {i, i + 1}) {     // odd centre (i, i), even centre (i, i + 1)\n            auto [a, b] = expand(s, i, right);\n            // to count palindromes instead: total += (b - a + 1) / 2\n            if (b - a > end - start) {\n                start = a;\n                end = b;\n            }\n        }\n    }\n    return s.substr(start, end - start);\n}\n\nint longestSubsequence(const string& s) {\n    int n = s.size();\n    vector<vector<int>> dp(n, vector<int>(n, 0));  // dp[i][j]: longest inside s[i..j]; 0 when i > j\n    for (int i = n - 1; i >= 0; i--) {     // i goes down, so row i + 1 is ready\n        dp[i][i] = 1;\n        for (int j = i + 1; j < n; j++) {\n            if (s[i] == s[j])\n                dp[i][j] = dp[i + 1][j - 1] + 2;            // use both ends\n            else\n                dp[i][j] = max(dp[i + 1][j], dp[i][j - 1]); // drop one end\n        }\n    }\n    return n ? dp[0][n - 1] : 0;\n}\n"
+  },
+  "template_notes": "Small example for substrings: in 'cabba', the even centre between the two b's expands to 'bb' and then 'abba', and stops at the edge of the string. That one centre holds 2 palindromes, one for each successful step. Small example for subsequences: in 'bbbab', dp[0][4] has matching ends b and b, so it is 2 + dp[1][3], the best inside 'bba', which is 2. The answer is 4, for 'bbbb'. Why matching ends are always worth using: take any best subsequence that does not use both ends. If it uses one of them, move its partner letter to the other end. If it uses neither, swap its outer pair for the two ends. Either way it does not get shorter. What varies: longest or count, and contiguous or not. What never varies: the inside is solved before the outside. Counting different subsequences is the hard version: both ends can now create the same string twice, so you subtract the overlap dp[i+1][j-1] and handle repeats of the end letter inside the range.",
+  "pitfalls": [
+    "Using only n centres: palindromes of even length, such as 'abba', have their centre between two letters.",
+    "Filling dp with i going up: dp[i+1][...] has not been computed yet. Loop i down, or loop by length.",
+    "Mixing up substring and subsequence. For 'bbbab' the longest substring is 'bbb' (3) but the longest subsequence is 'bbbb' (4).",
+    "Forgetting that expand stops one step after the last match, which makes the slice two letters too long."
+  ],
+  "base": "longest-palindromic-substring",
+  "relations": [
+    {
+      "from": "longest-palindromic-substring",
+      "to": "palindromic-substrings",
+      "change": "count every successful expansion, not the longest"
+    },
+    {
+      "from": "longest-palindromic-substring",
+      "to": "longest-palindromic-subsequence",
+      "change": "letters may be skipped: shrink both ends"
+    },
+    {
+      "from": "longest-palindromic-subsequence",
+      "to": "count-different-palindromic-subsequences",
+      "change": "count distinct ones; subtract overlaps and repeated ends"
+    }
+  ]
+}

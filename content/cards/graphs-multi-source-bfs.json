@@ -1,0 +1,32 @@
+{
+  "rotting-oranges": {
+    "relates": "It is the plainest form: every rotten orange enters the queue at minute 0, one BFS runs, and the last distance is the answer.",
+    "tests": "Whether you see simultaneous spreading as one BFS from many starts, and keep a fresh count to detect oranges that are never reached.",
+    "trap": "Counting a minute after the last round, which adds nothing: [[2,1]] then gives 2 instead of 1, and a grid without fresh oranges must give 0."
+  },
+  "01-matrix": {
+    "relates": "It runs the BFS of Rotting Oranges with zeros as sources, but keeps every cell's distance instead of only the largest one.",
+    "tests": "Whether you turn the question around and search from the zeros, instead of looking for the nearest zero from each 1.",
+    "trap": "Starting a separate BFS at every 1: a 100 x 100 grid with a single 0 then costs about 10^8 steps instead of 10^4."
+  },
+  "as-far-from-land-as-possible": {
+    "relates": "Like Rotting Oranges it returns the largest BFS distance, but nothing blocks the spread, so any land at all reaches every water cell.",
+    "tests": "Whether you notice that 'the water cell whose nearest land is farthest' is just the last cell reached from all land together.",
+    "trap": "Missing the two grids with no answer: all land and all water must both return -1, not 0."
+  },
+  "walls-and-gates": {
+    "relates": "It is 01 Matrix with gates as sources and walls that block, and the distances are written straight into the rooms.",
+    "tests": "Whether you use the INF value itself as the 'not visited' mark, so that no second grid is needed.",
+    "trap": "Overwriting a room that already has a smaller distance: only rooms still equal to 2147483647 may be written and queued."
+  },
+  "find-the-safest-path-in-a-grid": {
+    "relates": "It computes the same distance grid as 01 Matrix from all thieves, then needs a second search for the path whose lowest value is highest.",
+    "tests": "Whether you can split a hard question into a BFS that prepares the data and a max-min path search that uses it.",
+    "trap": "Adding up safeness along the path, or leaving out the start and end cells: only the lowest cell on the whole path counts."
+  },
+  "shortest-distance-from-all-buildings": {
+    "relates": "Unlike 01 Matrix it needs the sum over all buildings, not the nearest one, so sources cannot share a queue: one BFS per building.",
+    "tests": "Whether you recognise that multi-source BFS does not fit here, and start from buildings because there are usually fewer of them than empty cells.",
+    "trap": "Choosing the smallest sum without counting visits: a cell cut off from one building has a small sum but is not a valid answer."
+  }
+}

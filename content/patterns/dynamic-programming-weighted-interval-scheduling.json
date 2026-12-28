@@ -1,0 +1,28 @@
+{
+  "id": "dynamic-programming-weighted-interval-scheduling",
+  "idea": "Sort the jobs by end time and decide about them in that order. For the latest-ending job there are two options. Skip it, and the answer is the best of the jobs before it. Or take it, and every other chosen job must end by the time it starts. Because the jobs are sorted by end, those compatible jobs form a prefix of the list, so their best profit is already in dp and binary search finds where the prefix ends. This turns 'which subset?' into one comparison per job.",
+  "signals": [
+    "Choose jobs or intervals that do not overlap, each with its own profit",
+    "Maximise total value, not the number of intervals",
+    "Times are large (up to 10^9), so you cannot loop over every moment",
+    "n is around 50,000, so O(n^2) over pairs is too slow"
+  ],
+  "not_when": [
+    "All intervals are worth the same: be greedy and always take the one that ends first.",
+    "You ask how many run at the same time: sort the start and end events, or use a heap of end times.",
+    "You may attend at most k events: add a second dimension for the number used."
+  ],
+  "template": {
+    "python": "from bisect import bisect_right\n\ndef best_profit(start, end, profit):\n    jobs = sorted(zip(end, start, profit))     # by end time\n    ends = [e for e, s, p in jobs]\n    dp = [0] * (len(jobs) + 1)                 # dp[i]: best profit from the first i jobs\n    for i, (e, s, p) in enumerate(jobs, 1):\n        before = bisect_right(ends, s)         # how many jobs end at or before s\n        dp[i] = max(dp[i - 1], dp[before] + p) # skip, or take\n    return dp[-1]\n",
+    "cpp": "int bestProfit(vector<int>& start, vector<int>& end, vector<int>& profit) {\n    int n = start.size();\n    vector<array<int, 3>> jobs;                // {end, start, profit}\n    for (int i = 0; i < n; i++)\n        jobs.push_back({end[i], start[i], profit[i]});\n    sort(jobs.begin(), jobs.end());            // by end time\n    vector<int> ends;\n    for (auto& job : jobs)\n        ends.push_back(job[0]);\n    vector<int> dp(n + 1, 0);                  // dp[i]: best profit from the first i jobs\n    for (int i = 1; i <= n; i++) {\n        int s = jobs[i - 1][1], p = jobs[i - 1][2];\n        int before = upper_bound(ends.begin(), ends.end(), s) - ends.begin();  // how many jobs end at or before s\n        dp[i] = max(dp[i - 1], dp[before] + p);   // skip, or take\n    }\n    return dp[n];\n}\n"
+  },
+  "template_notes": "Small example: the jobs (start, end, profit) are (1, 3, 50), (2, 4, 10), (3, 5, 40), (3, 6, 70), already sorted by end. The ends are 3, 4, 5, 6. Job 1: max(0, 0 + 50) = 50. Job 2 starts at 2 and nothing ends by then: max(50, 0 + 10) = 50. Job 3 starts at 3 and one job ends by then: max(50, 50 + 40) = 90. Job 4 is the same: max(90, 50 + 70) = 120. The answer is 120. What varies: whether touching intervals are compatible. If one job may start exactly when another ends, use bisect_right; if not, use bisect_left. What never varies: sort by one side, take or skip, and jump by binary search to the compatible prefix. Compare it with House Robber: there, taking a house jumps back exactly 2 places. Here the jump length differs for each job, and binary search finds it. Sorting by start and asking for the best from job i onwards works equally well; then you search for the first job that starts at or after this job's end.",
+  "pitfalls": [
+    "Searching on the wrong side: with ends sorted, look for ends <= start, not for starts.",
+    "Defining dp[i] as 'best plan that uses job i' and then reading only the last cell of the prefix. Here dp[i] is the best of the first i jobs, whether or not job i is used.",
+    "Mixing indexes: 'before' is a count of jobs, so it is used directly as an index into dp, which has one extra cell in front.",
+    "Greedy by profit, or by profit per hour. One large job can block two medium ones that are worth more together."
+  ],
+  "base": "maximum-profit-in-job-scheduling",
+  "relations": []
+}

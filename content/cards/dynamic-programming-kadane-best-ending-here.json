@@ -1,0 +1,22 @@
+{
+ "maximum-subarray": {
+  "relates": "Plainest form: one running value, the best sum ending here, and one choice per element: extend the run or start again.",
+  "tests": "Whether you can define \"best ending exactly at i\" and keep it apart from \"best seen anywhere so far\".",
+  "trap": "Restarting whenever the number is negative: [3, -1, 5] then gives 5 instead of 7; only a negative running sum justifies a restart."
+ },
+ "maximum-product-subarray": {
+  "relates": "Keeps the extend-or-restart choice of Maximum Subarray, but carries the smallest product too, since a negative number can make it the largest.",
+  "tests": "Whether you notice when one value per position is not enough, and add exactly the state that is missing.",
+  "trap": "Tracking only the maximum: for [-2, 3, -4] the running -6 is thrown away and the answer 24 is never found."
+ },
+ "maximum-sum-circular-subarray": {
+  "relates": "Runs Maximum Subarray once for the maximum and once for the minimum: a wrapping run is the total minus a middle run.",
+  "tests": "Whether you look at what a wrapping run leaves out, instead of trying to handle the wrap itself.",
+  "trap": "Ignoring the all-negative case: for [-3, -2], total minus the minimum run is 0, an empty run, but the answer is -2."
+ },
+ "longest-turbulent-subarray": {
+  "relates": "Keeps the extend-or-restart choice of Maximum Subarray, but tracks a length, which grows only when the comparison sign flips.",
+  "tests": "Whether you can apply \"best ending here\" to a rule about neighbours, with no sum involved.",
+  "trap": "Restarting at length 2 when neighbours are equal: [9, 9] has answer 1, because an equal pair is not turbulent."
+ }
+}

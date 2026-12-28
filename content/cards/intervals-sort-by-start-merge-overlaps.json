@@ -1,0 +1,32 @@
+{
+  "merge-intervals": {
+    "relates": "The plainest form: sort by start, compare with the last merged range, and either extend it or open a new one.",
+    "tests": "Whether you can explain why sorting by start makes one comparison with the last merged range enough.",
+    "trap": "Setting the end to the newer end: [1,10] followed by [2,3] shrinks to [1,3] unless you take the maximum."
+  },
+  "insert-interval": {
+    "relates": "Uses the overlap rule of Merge Intervals without sorting: the list is already ordered, and only the new range can cause overlaps.",
+    "tests": "Whether you use the given order for O(n) in three parts, before, overlapping and after, instead of sorting again.",
+    "trap": "Adding the new range only when a later one appears: with [[1,2]] and [5,6] the loop ends and it is lost."
+  },
+  "my-calendar-i": {
+    "relates": "Finds the place of the new range as in Insert Interval, but rejects it on any overlap instead of absorbing neighbours.",
+    "tests": "Whether you keep bookings ordered and check just two neighbours, giving an O(log n) search instead of a full scan.",
+    "trap": "Counting touching bookings as a clash: ranges are half-open, so [20,30) is allowed after [10,20)."
+  },
+  "my-calendar-ii": {
+    "relates": "Uses the overlap test of My Calendar I twice: a second list holds double-booked parts, and only hitting that list rejects.",
+    "tests": "Whether you see that a triple booking is an overlap with an existing double booking, so parts can be stored directly.",
+    "trap": "Saving the new double-booked parts before the check is complete: a rejected booking then leaves false entries behind."
+  },
+  "interval-list-intersections": {
+    "relates": "Uses the overlap test of Merge Intervals on two sorted lists, but outputs the common part: larger start to smaller end.",
+    "tests": "Whether you can justify advancing the range that ends first: nothing later in the other list can meet it.",
+    "trap": "Requiring start < end: the ranges are closed, so [1,5] and [5,10] meet in [5,5], which must be returned."
+  },
+  "employee-free-time": {
+    "relates": "Flattens all schedules and runs Merge Intervals, but returns the gaps between merged ranges instead of the ranges themselves.",
+    "tests": "Whether you see that who is working does not matter, and can then offer a heap over the already sorted schedules.",
+    "trap": "Measuring the gap from the previous shift, not the furthest end: [1,10], [2,3], [12,13] has gap [10,12], not [3,12]."
+  }
+}

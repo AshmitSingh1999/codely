@@ -1,0 +1,104 @@
+=== meta
+{"entry": "maxProfit", "sample": [[1, 4, 2, 6, 3, 8]], "view": {"prices": ["day"]}}
+=== summary
+Given daily prices, make as many trades as you like, holding at most one share at a time. After selling you must wait one full day before buying again. Return the largest total profit.
+=== spot
+You act once a day, and what you may do today depends on a small situation: whether you hold a share, and whether you sold yesterday. A few named situations with fixed moves between them is a state machine DP.
+=== hints
+- At the end of any day, what do you need to know about the past to decide what is allowed tomorrow? The full trading history is more than you need.
+- Three situations cover everything: you hold a share, you sold today, or you hold nothing and are free to buy tomorrow. For each, ask which of yesterday's situations could have led to it.
+- Keep the best profit for each situation and update all three once per day from yesterday's values. Holding comes from holding, or from being free and buying. Sold comes from holding. Free comes from being free, or from having sold yesterday. The answer is the better of the last two at the end.
+=== mistakes
+- Updating the states one at a time and reading a value that was already changed today. That lets you sell and buy without the cooldown. Save the old value first.
+- Allowing a purchase straight from "sold today". Leaving that move out is the whole rule.
+- Returning only the "sold" value. If prices fall, or the last sale was earlier, the best final state is "free".
+- Starting "holding" at 0. Before any purchase it must be impossible, or equal to minus the first price after day 0.
+=== followups
+- A fee per sale instead of a cooldown (LC 714): two states are enough; subtract the fee when selling.
+- At most k trades (LC 188): add the number of trades used to the state.
+- A cooldown of c days: look back at the free value from c days earlier with a small queue, or add one state per waiting day.
+=== cases
+[[1, 2, 3, 0, 2]] => 3
+[[1]] => 0
+[[5, 4, 3]] => 0
+[[1, 2, 4]] => 3
+[[2, 1, 4]] => 3
+[[6, 1, 3, 2, 4, 7]] => 6
+[[1, 4, 2, 6, 3, 8]] => 8
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(0, 12) for _ in range(rng.randint(1, 10))]]
+```
+=== approach | Plain recursion: act or wait each day | O(2ⁿ) | O(n)
+Each day, either wait or make the one move that is possible: sell if holding, buy if not. Selling jumps two days ahead, and that is the cooldown. There are only 2n different (day, holding) pairs, but they are solved many times over.
+```python
+def maxProfit(prices):
+    def decide(day, holding):  #@a
+        if day >= len(prices):  #@b
+            return 0  #@c
+        best = decide(day + 1, holding)  #@d
+        if holding:  #@e
+            best = max(best, prices[day] + decide(day + 2, False))  #@f
+        else:
+            best = max(best, decide(day + 1, True) - prices[day])  #@g
+        return best  #@h
+
+    return decide(0, False)  #@i
+```
+```cpp
+class Solution {
+    int decide(int day, bool holding, const vector<int>& prices) {  //@a
+        if (day >= (int)prices.size())  //@b
+            return 0;  //@c
+        int best = decide(day + 1, holding, prices);  //@d
+        if (holding)  //@e
+            best = max(best, prices[day] + decide(day + 2, false, prices));  //@f
+        else
+            best = max(best, decide(day + 1, true, prices) - prices[day]);  //@g
+        return best;  //@h
+    }
+
+public:
+    int maxProfit(vector<int>& prices) {
+        return decide(0, false, prices);  //@i
+    }
+};
+```
+=== approach | State machine with three states | O(n) | O(1)
+Each variable is the best profit if the day ends in that state:
+
+- `hold`: you own a share. You owned it yesterday, or you were free yesterday and bought today.
+- `sold`: you sold today, so tomorrow is the cooldown. You owned a share yesterday.
+- `free`: you own nothing and may buy tomorrow. You were free yesterday, or you sold yesterday and today was the cooldown.
+
+There is no move from `sold` to `hold`, so the cooldown cannot be broken. Yesterday's `sold` is saved before it is overwritten, because `free` still needs it. On day 0 no sale is possible; starting `sold` at 0 is harmless, because it equals doing nothing.
+```python
+def maxProfit(prices):
+    hold = -prices[0]  #@a
+    sold = 0  #@b
+    free = 0  #@c
+    for day in range(1, len(prices)):  #@d
+        sold_yesterday = sold  #@e
+        sold = hold + prices[day]  #@f
+        hold = max(hold, free - prices[day])  #@g
+        free = max(free, sold_yesterday)  #@h
+    return max(sold, free)  #@i
+```
+```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        int hold = -prices[0];  //@a
+        int sold = 0;  //@b
+        int free = 0;  //@c
+        for (int day = 1; day < (int)prices.size(); day++) {  //@d
+            int soldYesterday = sold;  //@e
+            sold = hold + prices[day];  //@f
+            hold = max(hold, free - prices[day]);  //@g
+            free = max(free, soldYesterday);  //@h
+        }
+        return max(sold, free);  //@i
+    }
+};
+```

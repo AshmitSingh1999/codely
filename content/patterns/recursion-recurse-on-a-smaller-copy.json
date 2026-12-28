@@ -1,0 +1,54 @@
+{
+  "id": "recursion-recurse-on-a-smaller-copy",
+  "idea": "Look for a smaller version of the same question inside the question. If someone gave you the answer for n - 1 or n // 2, how would you turn it into the answer for n? That one line plus a base case is the whole solution, and it is correct by induction: the base case is right, and each step turns a right answer into a right one. The size of the step decides the cost. Going from n to n - 1 makes n calls; going to n // 2 makes about log n, but only if you compute the half once and use it twice.",
+  "signals": [
+    "The answer for n has a simple relation to the answer for n - 1 or n // 2",
+    "The exponent or n is huge, such as 10^15, so a loop is too slow",
+    "A sequence or figure is defined from its own previous version",
+    "Removing one item leaves the same problem with new numbering"
+  ],
+  "not_when": [
+    "The same smaller problems come back many times: add memoisation, or a bottom-up loop (DP). Plain Fibonacci is the warning example.",
+    "You must split a list and combine both halves: divide and conquer, as in merge sort.",
+    "You must try several choices and undo them: backtracking."
+  ],
+  "template": {
+    "python": "def power(x, n):                        # halve: O(log n)\n    if n < 0:\n        return 1 / power(x, -n)\n    if n == 0:\n        return 1.0\n    half = power(x, n // 2)             # one call, used twice\n    return half * half * (x if n % 2 else 1)\n\ndef mod_power(x, n, mod):               # same shape for counting questions\n    if n == 0:\n        return 1 % mod\n    half = mod_power(x, n // 2, mod)\n    return half * half % mod * (x % mod if n % 2 else 1) % mod\n\ndef last_standing(n, k):                # step down by one: O(n); people are 0..n-1\n    if n == 1:\n        return 0\n    smaller = last_standing(n - 1, k)   # numbered from the person after the removed one\n    return (smaller + k) % n            # translate back to the old numbers\n",
+    "cpp": "double power(double x, long long n) {   // halve: O(log n)\n    if (n < 0)\n        return 1 / power(x, -n);        // n is long long: -INT_MIN fits\n    if (n == 0)\n        return 1.0;\n    double half = power(x, n / 2);      // one call, used twice\n    return half * half * (n % 2 ? x : 1);\n}\n\nlong long modPower(long long x, long long n, long long mod) {  // same shape for counting questions\n    if (n == 0)\n        return 1 % mod;\n    long long half = modPower(x, n / 2, mod);\n    return half * half % mod * (n % 2 ? x % mod : 1) % mod;\n}\n\nint lastStanding(int n, int k) {        // step down by one: O(n); people are 0..n-1\n    if (n == 1)\n        return 0;\n    int smaller = lastStanding(n - 1, k);  // numbered from the person after the removed one\n    return (smaller + k) % n;           // translate back to the old numbers\n}\n"
+  },
+  "template_notes": "What varies: how the problem shrinks (by one, by half, or to the parent position k // 2) and the line that turns the smaller answer into yours. What never varies: base case first, one call on a strictly smaller input, then the translation. Trust the call; do not trace it in your head. For the circular game, write down how the numbering changes after one removal: person 0 of the smaller game is person k mod n of the bigger one, and that shift is the entire solution. Deep n - 1 recursion can overflow the stack, so be ready to turn it into a loop; Python stops near 1000 calls.",
+  "pitfalls": [
+    "Calling power(x, n // 2) twice. The cost goes back to O(n).",
+    "Negating n = -2^31 as a 32-bit int in C++. Convert to long long first.",
+    "Multiplying before taking the modulo in 32 bits. Use long long, and take the modulo after every product.",
+    "Mixing 0-based and 1-based numbering in the circular game. Solve it with 0-based numbers and add 1 at the end."
+  ],
+  "base": "fibonacci-number",
+  "relations": [
+    {
+      "from": "fibonacci-number",
+      "to": "powx-n",
+      "change": "one call on n/2, squared"
+    },
+    {
+      "from": "powx-n",
+      "to": "count-good-numbers",
+      "change": "modular power of 5s times power of 4s"
+    },
+    {
+      "from": "powx-n",
+      "to": "super-pow",
+      "change": "exponent comes in digits: tenth power each"
+    },
+    {
+      "from": "fibonacci-number",
+      "to": "k-th-symbol-in-grammar",
+      "change": "one call: parent at k/2, flipped or not"
+    },
+    {
+      "from": "fibonacci-number",
+      "to": "find-the-winner-of-the-circular-game",
+      "change": "one call on n-1; shift answer by k"
+    }
+  ]
+}

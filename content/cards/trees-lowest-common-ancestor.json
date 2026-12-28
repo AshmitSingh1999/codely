@@ -1,0 +1,17 @@
+{
+ "lowest-common-ancestor-of-a-binary-tree": {
+  "relates": "The plainest form: search both subtrees, and the first node that receives a target from each side is the ancestor.",
+  "tests": "Whether you can define a return value, 'a target or the ancestor found below', that makes one postorder pass enough.",
+  "trap": "Assuming both targets exist: the search stops at p, so if q is missing it still returns p as the answer."
+ },
+ "lowest-common-ancestor-of-a-binary-search-tree": {
+  "relates": "Finds the same split point as Lowest Common Ancestor of a Binary Tree, but values say which side both targets are on, so nothing is searched.",
+  "tests": "Using the ordering to get O(h) time and O(1) space instead of reusing the general O(n) solution.",
+  "trap": "Moving on when the node equals p or q: with p = 2 and q = 4 below it, the answer is 2 itself."
+ },
+ "step-by-step-directions-from-a-binary-tree-node-to-another": {
+  "relates": "Needs the meeting point of Lowest Common Ancestor of a Binary Tree, but keeps both root paths and drops their shared prefix.",
+  "tests": "Seeing that a tree route is only up moves to the ancestor and then the remaining path down to the destination.",
+  "trap": "Copying a path string at every node: a chain makes that O(n^2), so append and pop on one shared list."
+ }
+}

@@ -1,0 +1,74 @@
+{
+  "id": "graphs-weighted-shortest-path",
+  "idea": "Dijkstra always finalises the closest node not yet finalised. That is safe because every other route still has to leave through a node at least as far away, and with no negative edges it can only grow from there. When the number of edges is limited, the cheapest way to a node may use too many stops, so the greedy choice fails; Bellman-Ford rounds fix this, since round i knows the best cost using at most i edges. For every pair at once on a small graph, Floyd-Warshall allows one more middle node at a time.",
+  "signals": [
+    "Cheapest, fastest or most reliable route where edges have different costs",
+    "Minimise the largest step or the highest cell on a path",
+    "A cheapest route with at most k stops, or within a time limit",
+    "Distances between all pairs, with a few hundred nodes at most"
+  ],
+  "not_when": [
+    "Every edge costs the same: plain BFS, with no heap.",
+    "Costs are only 0 or 1: a deque does the heap's job in O(V + E). Push 0-edges in front.",
+    "There are negative edges: Bellman-Ford. Dijkstra may finalise a node too early."
+  ],
+  "template": {
+    "python": "def dijkstra(n, graph, src):               # graph[u] = list of (v, w), w >= 0\n    dist = [inf] * n\n    dist[src] = 0\n    heap = [(0, src)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if d > dist[u]:\n            continue                       # stale: u was finalised more cheaply\n        for v, w in graph[u]:\n            nd = d + w                     # the line that changes: max(d, w), d * w\n            if nd < dist[v]:\n                dist[v] = nd\n                heapq.heappush(heap, (nd, v))\n    return dist\n\ndef at_most_edges(n, edges, src, limit):   # Bellman-Ford, one round per edge used\n    dist = [inf] * n\n    dist[src] = 0\n    for _ in range(limit):\n        prev = dist[:]                     # read last round only: one edge per round\n        for u, v, w in edges:\n            if prev[u] + w < dist[v]:\n                dist[v] = prev[u] + w\n    return dist\n\ndef floyd(dist):                           # matrix: 0 on the diagonal, inf if no edge\n    n = len(dist)\n    for k in range(n):                     # middle node: must be the outer loop\n        for i in range(n):\n            for j in range(n):\n                dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])\n",
+    "cpp": "const long long INF = 1e18;\n\nvector<long long> dijkstra(int n, const vector<vector<pair<int, int>>>& graph, int src) {\n    vector<long long> dist(n, INF);        // graph[u] = list of (v, w), w >= 0\n    dist[src] = 0;\n    priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<>> heap;\n    heap.push({0, src});\n    while (!heap.empty()) {\n        auto [d, u] = heap.top(); heap.pop();\n        if (d > dist[u])\n            continue;                      // stale: u was finalised more cheaply\n        for (auto [v, w] : graph[u]) {\n            long long nd = d + w;          // the line that changes: max(d, w), d * w\n            if (nd < dist[v]) {\n                dist[v] = nd;\n                heap.push({nd, v});\n            }\n        }\n    }\n    return dist;\n}\n\nvector<long long> atMostEdges(int n, const vector<array<int, 3>>& edges, int src, int limit) {\n    vector<long long> dist(n, INF);        // Bellman-Ford, one round per edge used\n    dist[src] = 0;\n    for (int i = 0; i < limit; i++) {\n        vector<long long> prev = dist;     // read last round only: one edge per round\n        for (auto [u, v, w] : edges)\n            if (prev[u] != INF && prev[u] + w < dist[v])\n                dist[v] = prev[u] + w;\n    }\n    return dist;\n}\n\nvoid floyd(vector<vector<long long>>& dist) {  // 0 on the diagonal, INF if no edge\n    int n = dist.size();\n    for (int k = 0; k < n; k++)            // middle node: must be the outer loop\n        for (int i = 0; i < n; i++)\n            for (int j = 0; j < n; j++)\n                dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j]);\n}\n"
+  },
+  "template_notes": "In Dijkstra, one line changes: how a path cost grows. It can be d + w (time), max(d, w) (effort, water level) or p * w with a max-heap (probability). All three only get worse along a path, and that is exactly what the greedy step needs. Never drop the stale check. If the question adds a limit, either run rounds (at_most_edges) or put the limit in the state, as (node, time used). For all pairs, floyd is the shortest to write; the middle node k must be the outer loop.",
+  "pitfalls": [
+    "Marking a node visited when it is pushed, as in BFS. A cheaper route may still arrive; finalise on pop.",
+    "Bellman-Ford with a stop limit: k stops means k + 1 rounds, and each round must read a copy, or it uses several edges.",
+    "Counting shortest paths: on equal distance add the counts, on a shorter one replace the count.",
+    "Overflow in C++ when adding to an INT_MAX distance. Skip unreachable nodes or use long long."
+  ],
+  "base": "network-delay-time",
+  "relations": [
+    {
+      "from": "network-delay-time",
+      "to": "path-with-maximum-probability",
+      "change": "multiply instead of add; pop the largest first"
+    },
+    {
+      "from": "network-delay-time",
+      "to": "number-of-ways-to-arrive-at-destination",
+      "change": "add path counts when distances are equal"
+    },
+    {
+      "from": "network-delay-time",
+      "to": "path-with-minimum-effort",
+      "change": "path cost is the largest step, not sum"
+    },
+    {
+      "from": "path-with-minimum-effort",
+      "to": "swim-in-rising-water",
+      "change": "cost is the highest cell, not height difference"
+    },
+    {
+      "from": "network-delay-time",
+      "to": "minimum-cost-to-make-at-least-one-valid-path-in-a-grid",
+      "change": "costs are 0 or 1: deque replaces heap"
+    },
+    {
+      "from": "network-delay-time",
+      "to": "cheapest-flights-within-k-stops",
+      "change": "edge limit: k + 1 Bellman-Ford rounds"
+    },
+    {
+      "from": "cheapest-flights-within-k-stops",
+      "to": "minimum-cost-to-reach-destination-in-time",
+      "change": "limit is total time: state is (city, time)"
+    },
+    {
+      "from": "network-delay-time",
+      "to": "find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance",
+      "change": "all pairs: Floyd-Warshall, then count within threshold"
+    },
+    {
+      "from": "find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance",
+      "to": "minimum-cost-to-convert-string-i",
+      "change": "letters are nodes; add cost per position"
+    }
+  ]
+}

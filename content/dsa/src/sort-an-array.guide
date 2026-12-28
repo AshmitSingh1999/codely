@@ -1,0 +1,121 @@
+=== meta
+{"entry": "sortArray", "sample": [[7, 2, 9, 2, 4]], "view": {"nums": ["i", "j", "lo", "mid", "k"], "buffer": ["left", "right"]}}
+=== summary
+Sort an array of integers in ascending order without a built-in sort, in O(n log n) time.
+=== spot
+The question states the required bound and forbids the library, so it is testing whether you can write merge sort, heap sort or a careful quicksort. Merge sort has no bad input and is the easiest to get right.
+=== hints
+- If the left half and the right half were each already sorted, how much work would it take to combine them?
+- Two sorted runs can be merged in one pass, because the next smallest item is always at the front of one of them. A run of length one is already sorted.
+- Split the range in the middle, sort each half the same way, then copy the range to a buffer and write it back in order, each time taking the smaller of the two front items. When one half runs out, take the rest from the other.
+=== mistakes
+- Quicksort with the first element as pivot. Sorted input makes it O(n²), and sorted input is one of the first things to be tested. Many equal values cause the same problem with a two-way partition.
+- Reading a front item after its half has run out. Check the bounds before comparing.
+- Using `<` instead of `<=` in the comparison. The numbers still come out sorted, but equal items change order, so the sort is no longer stable.
+- Allocating new arrays at each level. It works, but one shared buffer is faster and just as simple.
+=== followups
+- O(1) extra space: heap sort. It is not stable and has poor cache behaviour.
+- Values in a small range: counting sort in O(n + range).
+- Sort a linked list (LC 148): merge sort again, and merging needs no buffer.
+- Count inversions, or smaller numbers to the right (LC 315): count during the merge.
+- Data larger than memory: sort chunks that fit, write them to disk, then do a k-way merge with a heap.
+=== cases
+[[5, 2, 3, 1]] => [1, 2, 3, 5]
+[[5, 1, 1, 2, 0, 0]] => [0, 0, 1, 1, 2, 5]
+[[7]] => [7]
+[[1, 2, 3, 4]] => [1, 2, 3, 4]
+[[4, 3, 2, 1]] => [1, 2, 3, 4]
+[[-3, 0, -3, 50000, -50000]] => [-50000, -3, -3, 0, 50000]
+[[7, 2, 9, 2, 4]] => [2, 2, 4, 7, 9]
+=== gen
+```python
+def gen(rng):
+    span = rng.choice([2, 10, 50])
+    return [[rng.randint(-span, span) for _ in range(rng.randint(1, 14))]]
+```
+=== approach | Insertion sort | O(n²) | O(1)
+Grow a sorted prefix: lift out the next value, shift larger ones right, and drop it into the gap. Too slow for large inputs, but it is quick on short or nearly sorted ranges, which is why library sorts use it for small pieces.
+```python
+def sortArray(nums):
+    for i in range(1, len(nums)):  #@a
+        value = nums[i]  #@b
+        j = i - 1  #@c
+        while j >= 0 and nums[j] > value:  #@d
+            nums[j + 1] = nums[j]  #@e
+            j -= 1  #@f
+        nums[j + 1] = value  #@g
+    return nums  #@h
+```
+```cpp
+class Solution {
+public:
+    vector<int> sortArray(vector<int>& nums) {
+        for (int i = 1; i < (int)nums.size(); i++) {  //@a
+            int value = nums[i];  //@b
+            int j = i - 1;  //@c
+            while (j >= 0 && nums[j] > value) {  //@d
+                nums[j + 1] = nums[j];  //@e
+                j--;  //@f
+            }
+            nums[j + 1] = value;  //@g
+        }
+        return nums;  //@h
+    }
+};
+```
+=== approach | Merge sort with one buffer | O(n log n) | O(n)
+Halving gives about log₂ n levels, and the merges on one level touch each item once, so the bound holds for every input. Ranges are half-open: `lo` is included and `hi` is not. In the merge, `left` and `right` read from the buffer while `k` writes into the array.
+```python
+def sortArray(nums):
+    buffer = nums[:]  #@a
+
+    def merge_sort(lo, hi):  #@b
+        if hi - lo < 2:  #@c
+            return  #@d
+        mid = (lo + hi) // 2  #@e
+        merge_sort(lo, mid)  #@f
+        merge_sort(mid, hi)  #@g
+        buffer[lo:hi] = nums[lo:hi]  #@h
+        left, right = lo, mid  #@i
+        for k in range(lo, hi):  #@j
+            if right == hi or (left < mid and buffer[left] <= buffer[right]):  #@k
+                nums[k] = buffer[left]  #@l
+                left += 1  #@m
+            else:
+                nums[k] = buffer[right]  #@n
+                right += 1  #@o
+
+    merge_sort(0, len(nums))  #@p
+    return nums  #@q
+```
+```cpp
+class Solution {
+    vector<int> buffer;
+
+    void mergeSort(vector<int>& nums, int lo, int hi) {  //@b
+        if (hi - lo < 2)  //@c
+            return;  //@d
+        int mid = lo + (hi - lo) / 2;  //@e
+        mergeSort(nums, lo, mid);  //@f
+        mergeSort(nums, mid, hi);  //@g
+        copy(nums.begin() + lo, nums.begin() + hi, buffer.begin() + lo);  //@h
+        int left = lo, right = mid;  //@i
+        for (int k = lo; k < hi; k++) {  //@j
+            if (right == hi || (left < mid && buffer[left] <= buffer[right])) {  //@k
+                nums[k] = buffer[left];  //@l
+                left++;  //@m
+            } else {
+                nums[k] = buffer[right];  //@n
+                right++;  //@o
+            }
+        }
+    }
+
+public:
+    vector<int> sortArray(vector<int>& nums) {
+        buffer = nums;  //@a
+        mergeSort(nums, 0, nums.size());  //@p
+        return nums;  //@q
+    }
+};
+```

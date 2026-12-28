@@ -5,13 +5,30 @@ import python from "highlight.js/lib/languages/python";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { call, Lang } from "@/lib/api";
+import { BookOpen, Boxes, Code2, Crosshair, GitBranch, Lightbulb, Mic, Network, Newspaper, RotateCcw, TriangleAlert } from "lucide-react";
+import { call, Card, Lang } from "@/lib/api";
 import { useLang } from "./shell";
 
 hljs.registerLanguage("python", python);
 hljs.registerLanguage("cpp", cpp);
 
 export const Diff = ({ d }: { d?: string }) => (d ? <span className={`diff ${d.toLowerCase()}`}>{d}</span> : null);
+const ICONS = { question: Code2, review: RotateCcw, lesson: Lightbulb, mock: Mic, story: BookOpen, found: Newspaper, hld_block: Network, hld_design: Network, lld_lesson: Boxes, lld_problem: Boxes };
+export function KindIcon({ kind, track }: { kind: string; track: string }) {
+  const I = ICONS[kind as keyof typeof ICONS] ?? Code2;
+  return <span className={`ico ${kind === "review" ? "review" : track}`} aria-hidden="true"><I size={16} /></span>;
+}
+/** How a question relates, what it tests, and where people slip. */
+export function Points({ card }: { card: Card }) {
+  return <ul className="points"><li className="relates"><GitBranch size={13} aria-hidden="true" /><span><b>How it relates</b>{card.relates}</span></li>
+    <li className="tests"><Crosshair size={13} aria-hidden="true" /><span><b>What it tests</b>{card.tests}</span></li>
+    <li className="trap"><TriangleAlert size={13} aria-hidden="true" /><span><b>Watch out</b>{card.trap}</span></li></ul>;
+}
+export function Ring({ value, size = 132, children }: { value: number; size?: number; children: React.ReactNode }) {
+  const r = size / 2 - 8, c = 2 * Math.PI * r;
+  return <div className="ring" style={{ width: size, height: size }}><svg width={size} height={size} aria-hidden="true"><defs><linearGradient id="ember" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ffb057" /><stop offset="1" stopColor="#ff5470" /></linearGradient></defs>
+    <circle cx={size / 2} cy={size / 2} r={r} /><circle className="on" cx={size / 2} cy={size / 2} r={r} strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, Math.max(0, value)))} /></svg><div>{children}</div></div>;
+}
 export const Load = ({ error }: { error: string | null }) => (error ? <p className="error" role="alert">{error}</p> : <p className="dim">Loading…</p>);
 
 /** Splits highlighted HTML into lines without breaking spans that cross a newline. */

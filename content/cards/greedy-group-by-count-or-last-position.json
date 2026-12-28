@@ -1,0 +1,12 @@
+{
+  "partition-labels": {
+    "relates": "It is the plainest form: record each letter's last index, stretch the block to the furthest one, and cut when you reach it.",
+    "tests": "Whether you see that a letter's last position is all you need to know about the rest of the string.",
+    "trap": "Cutting at the first letter's last index: in 'abab', cutting at index 2 leaves a b on each side."
+  },
+  "hand-of-straights": {
+    "relates": "It also collects facts first like Partition Labels, but uses counts: the smallest remaining card must start a run, which fixes that group.",
+    "tests": "Whether you find the card that has no choice and build the greedy from it.",
+    "trap": "Sorting and cutting into chunks: [1,2,2,3,3,4] with size 3 gives [1,2,2], yet runs 1,2,3 and 2,3,4 exist."
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "backtracking-grid-path-with-undo",
+  "idea": "You are looking for one path, and the path may not use a cell twice. So a cell is forbidden only while it is on the current path. Mark it when you step in, try the four directions, and restore it when you step out. The restore is what separates this from flood fill: another path that comes later may need the same cell, so 'visited' must describe this path, not the whole search. Since each mark is removed by the call that set it, every call leaves the grid exactly as it found it, and all paths are explored correctly.",
+  "signals": [
+    "Follow a path in a grid where each cell is used at most once",
+    "Does a word, or a path with a special shape, exist?",
+    "The best or the number of paths under a no-repeat rule",
+    "The grid is small, or the path is short"
+  ],
+  "not_when": [
+    "You count regions or test plain reachability: flood fill. Mark once and never undo; it is O(cells).",
+    "The shortest path: BFS.",
+    "Movement is only right and down, or always to a larger value: no cell can repeat, so use DP or memoised DFS.",
+    "Many words are searched in the same grid: put them in a trie and walk the grid once per start."
+  ],
+  "template": {
+    "python": "def exist(board, word):                 # stop at the first path that works\n    rows, cols = len(board), len(board[0])\n    def go(r, c, i):\n        if i == len(word):\n            return True\n        if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:\n            return False                # a marked cell never equals a letter\n        board[r][c] = '#'               # on the current path\n        found = (go(r + 1, c, i + 1) or go(r - 1, c, i + 1)\n                 or go(r, c + 1, i + 1) or go(r, c - 1, i + 1))\n        board[r][c] = word[i]           # undo before every return\n        return found\n    for r in range(rows):\n        for c in range(cols):\n            if go(r, c, 0):\n                return True\n    return False\n\ndef max_gold(grid):                     # try all paths and keep the best\n    rows, cols = len(grid), len(grid[0])\n    def go(r, c):\n        if not (0 <= r < rows and 0 <= c < cols) or grid[r][c] == 0:\n            return 0\n        gold = grid[r][c]\n        grid[r][c] = 0                  # 0 means blocked, also for this path\n        best = max(go(r + 1, c), go(r - 1, c), go(r, c + 1), go(r, c - 1))\n        grid[r][c] = gold               # undo\n        return gold + best\n    best = 0\n    for r in range(rows):\n        for c in range(cols):\n            best = max(best, go(r, c))\n    return best\n",
+    "cpp": "bool go(vector<vector<char>>& board, const string& word, int r, int c, int i) {\n    if (i == (int)word.size())\n        return true;\n    if (r < 0 || c < 0 || r >= (int)board.size() || c >= (int)board[0].size() || board[r][c] != word[i])\n        return false;                   // a marked cell never equals a letter\n    board[r][c] = '#';                  // on the current path\n    bool found = go(board, word, r + 1, c, i + 1) || go(board, word, r - 1, c, i + 1)\n              || go(board, word, r, c + 1, i + 1) || go(board, word, r, c - 1, i + 1);\n    board[r][c] = word[i];              // undo before every return\n    return found;\n}\n\nbool exist(vector<vector<char>>& board, string word) {  // stop at the first path that works\n    for (int r = 0; r < (int)board.size(); r++)\n        for (int c = 0; c < (int)board[0].size(); c++)\n            if (go(board, word, r, c, 0))\n                return true;\n    return false;\n}\n\nint collect(vector<vector<int>>& grid, int r, int c) {\n    if (r < 0 || c < 0 || r >= (int)grid.size() || c >= (int)grid[0].size() || grid[r][c] == 0)\n        return 0;\n    int gold = grid[r][c];\n    grid[r][c] = 0;                     // 0 means blocked, also for this path\n    int best = max({collect(grid, r + 1, c), collect(grid, r - 1, c),\n                    collect(grid, r, c + 1), collect(grid, r, c - 1)});\n    grid[r][c] = gold;                  // undo\n    return gold + best;\n}\n\nint maxGold(vector<vector<int>>& grid) {  // try all paths and keep the best\n    int best = 0;\n    for (int r = 0; r < (int)grid.size(); r++)\n        for (int c = 0; c < (int)grid[0].size(); c++)\n            best = max(best, collect(grid, r, c));\n    return best;\n}\n"
+  },
+  "template_notes": "What varies: where you start (every cell or one fixed cell), when a path is finished, and how you combine the four results: or for existence, max for the best, sum for a count. What never varies: check, mark, explore, restore. The cost is about cells * 3^length, because after the first step you never go straight back. Robot Room Cleaner looks similar but is different: each cell is cleaned once and stays marked. Only the robot's position and direction are undone, by driving back one cell after each call, so it costs O(cells).",
+  "pitfalls": [
+    "Returning early on success without restoring the cell. It passes when you stop at once, but breaks as soon as the board is used again.",
+    "Using a visited set that is never undone. Valid paths that share a cell with a failed one are missed.",
+    "Testing the letter after marking the cell.",
+    "In C++, passing the word by value into every call: it copies the string each time."
+  ],
+  "base": "word-search",
+  "relations": [
+    {
+      "from": "word-search",
+      "to": "path-with-maximum-gold",
+      "change": "no word: return the best sum"
+    },
+    {
+      "from": "path-with-maximum-gold",
+      "to": "unique-paths-iii",
+      "change": "count paths that use every free cell"
+    },
+    {
+      "from": "word-search",
+      "to": "robot-room-cleaner",
+      "change": "cells stay marked; only the robot backs up"
+    }
+  ]
+}

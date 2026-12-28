@@ -1,0 +1,34 @@
+{
+  "id": "linked-list-rewire-extra-pointers",
+  "idea": "Here a node has a second pointer, so walking `next` alone does not show the whole structure. When copying, the trouble is that `random` may point to a node whose copy does not exist yet. Separate the two jobs: first create every copy, with a map from old node to new node, then fill in all pointers by translating each target through the map. When flattening, no copy is needed: splice the child list between the node and its old next, and carry on walking. Everything behind you is then already flat, and the spliced nodes are still ahead of you, so deeper children are handled by the same loop.",
+  "signals": [
+    "Nodes have a random, child or other pointer besides next",
+    "'Deep copy' of a linked structure: no new node may point to an old one",
+    "Flatten several levels into one list",
+    "A pointer can refer to a node you have not reached yet"
+  ],
+  "not_when": [
+    "The structure is a general graph with neighbour lists: same old-to-new map, but you need DFS or BFS to find the nodes (Clone Graph).",
+    "Only next pointers change: a dummy head or link reversal is enough.",
+    "The task is fast lookup and reordering, as in LRU Cache: hash map plus doubly linked list."
+  ],
+  "template": {
+    "python": "def copy_random_list(head):\n    copy = {None: None}             # old node -> its copy; null maps to null\n    cur = head\n    while cur:                      # pass 1: every copy exists after this\n        copy[cur] = Node(cur.val)\n        cur = cur.next\n    cur = head\n    while cur:                      # pass 2: translate every pointer\n        copy[cur].next = copy[cur.next]\n        copy[cur].random = copy[cur.random]\n        cur = cur.next\n    return copy[head]\n\ndef flatten(head):                  # doubly linked list with child pointers\n    cur = head\n    while cur:\n        if cur.child:\n            tail = cur.child\n            while tail.next:        # last node of the child's own level\n                tail = tail.next\n            tail.next = cur.next    # child list goes before the old next\n            if cur.next:\n                cur.next.prev = tail\n            cur.next = cur.child\n            cur.child.prev = cur\n            cur.child = None\n        cur = cur.next              # deeper children are met on the way\n    return head\n",
+    "cpp": "Node* copyRandomList(Node* head) {\n    unordered_map<Node*, Node*> copy;\n    copy[nullptr] = nullptr;        // old node -> its copy; null maps to null\n    Node* cur = head;\n    while (cur) {                   // pass 1: every copy exists after this\n        copy[cur] = new Node(cur->val);\n        cur = cur->next;\n    }\n    cur = head;\n    while (cur) {                   // pass 2: translate every pointer\n        copy[cur]->next = copy[cur->next];\n        copy[cur]->random = copy[cur->random];\n        cur = cur->next;\n    }\n    return copy[head];\n}\n\nNode* flatten(Node* head) {         // doubly linked list with child pointers\n    Node* cur = head;\n    while (cur) {\n        if (cur->child) {\n            Node* tail = cur->child;\n            while (tail->next)      // last node of the child's own level\n                tail = tail->next;\n            tail->next = cur->next; // child list goes before the old next\n            if (cur->next)\n                cur->next->prev = tail;\n            cur->next = cur->child;\n            cur->child->prev = cur;\n            cur->child = nullptr;\n        }\n        cur = cur->next;            // deeper children are met on the way\n    }\n    return head;\n}\n"
+  },
+  "template_notes": "What varies: whether you create nodes or only relink them, and which extra pointer there is. What never varies: do not follow or overwrite a pointer until you have saved or prepared what it refers to. The usual follow-up asks for a copy with O(1) extra space. Weave each copy in directly after its original; then the copy of any node x is x.next, which replaces the map. Set the random pointers in one pass and unweave in another. Flattening is O(n) even with the inner loop, because each node is passed by a tail walk at most once.",
+  "pitfalls": [
+    "Setting random in the first pass, when its target may have no copy yet.",
+    "Using the value as the map key. Values can repeat; the key must be the node itself.",
+    "In flatten, forgetting to clear child, or to set prev on both joins.",
+    "In the woven version, separating the lists before all random pointers are set, or failing to restore the original list."
+  ],
+  "base": "copy-list-with-random-pointer",
+  "relations": [
+    {
+      "from": "copy-list-with-random-pointer",
+      "to": "flatten-a-multilevel-doubly-linked-list",
+      "change": "no copies: splice each child list into next"
+    }
+  ]
+}

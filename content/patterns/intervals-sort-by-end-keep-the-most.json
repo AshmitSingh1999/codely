@@ -1,0 +1,35 @@
+{
+  "id": "intervals-sort-by-end-keep-the-most",
+  "idea": "Among intervals that do not overlap what you have kept, take the one that ends first. It leaves the most room for the rest. The exchange argument: take any best solution and look at its first interval. The interval with the smallest end finishes no later, so you can swap it in without creating an overlap, and the count stays the same. So some best solution starts with the greedy choice; repeat the argument on what comes after it. After sorting by end, one pass with a single number, the end of the last kept interval, is enough.",
+  "signals": [
+    "Remove the fewest intervals so that none overlap",
+    "The largest number of meetings or activities one person can do",
+    "The fewest points, arrows or checks so that every interval contains one",
+    "Every interval has the same value: only the count matters"
+  ],
+  "not_when": [
+    "Intervals must be joined or listed as busy time: sort by start and merge.",
+    "You need the number of rooms, or the most intervals at one moment: sort by start with a heap of ends, or sweep the start and end events.",
+    "Intervals have different profits: sort by end, then DP with binary search (Job Scheduling). Greedy fails there.",
+    "An event needs only one free day inside its range: go day by day with a heap."
+  ],
+  "template": {
+    "python": "def max_kept(intervals):                # the most that do not overlap\n    kept, end = 0, -inf\n    for s, e in sorted(intervals, key=lambda iv: iv[1]):\n        if s >= end:                    # touching is allowed here\n            kept += 1\n            end = e                     # the earliest possible end\n    return kept                         # fewest removals: len(intervals) - kept\n\ndef min_points(intervals):              # fewest points that hit every interval\n    points, last = 0, -inf\n    for s, e in sorted(intervals, key=lambda iv: iv[1]):\n        if s > last:                    # closed ends: s == last is already hit\n            points += 1\n            last = e                    # as far right as this interval allows\n    return points\n",
+    "cpp": "int maxKept(vector<vector<int>> intervals) {  // the most that do not overlap\n    sort(intervals.begin(), intervals.end(),\n         [](const vector<int>& a, const vector<int>& b) { return a[1] < b[1]; });\n    int kept = 0;\n    long long end = LLONG_MIN;\n    for (auto& iv : intervals) {\n        if (iv[0] >= end) {             // touching is allowed here\n            kept++;\n            end = iv[1];                // the earliest possible end\n        }\n    }\n    return kept;                        // fewest removals: intervals.size() - kept\n}\n\nint minPoints(vector<vector<int>> intervals) {  // fewest points that hit every interval\n    sort(intervals.begin(), intervals.end(),\n         [](const vector<int>& a, const vector<int>& b) { return a[1] < b[1]; });\n    int points = 0;\n    long long last = LLONG_MIN;\n    for (auto& iv : intervals) {\n        if (iv[0] > last) {             // closed ends: start == last is already hit\n            points++;\n            last = iv[1];               // as far right as this interval allows\n        }\n    }\n    return points;\n}\n"
+  },
+  "template_notes": "What varies: whether touching intervals conflict (>= or >) and what you return: kept, removed, or points. What never varies: sort by end, compare the start with the last chosen end, and ignore an interval that conflicts. The two functions are the same loop because the problems are two sides of one fact. With closed intervals, the ones that open a new point do not overlap, so each needs its own point; and those points are enough, since every skipped interval contains the last one. The number of arrows is therefore equal to the largest set of intervals that do not even touch.",
+  "pitfalls": [
+    "Sorting by start and keeping the first: one long early interval blocks many short ones. If you sort by start, you must keep the smaller end at each conflict.",
+    "Mixing up > and >=. Ask whether [1,2] and [2,3] conflict.",
+    "Updating end for an interval you skipped.",
+    "Subtracting ends in a C++ comparator, or starting `last` at INT_MIN when a start can be INT_MIN: use < and a wider type."
+  ],
+  "base": "non-overlapping-intervals",
+  "relations": [
+    {
+      "from": "non-overlapping-intervals",
+      "to": "minimum-number-of-arrows-to-burst-balloons",
+      "change": "touching counts as overlap; count kept, not removed"
+    }
+  ]
+}

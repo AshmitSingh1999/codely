@@ -1,0 +1,52 @@
+{
+ "convert-sorted-array-to-binary-search-tree": {
+  "relates": "The plainest form: the middle of the range is the root, and the two halves become the two subtrees.",
+  "tests": "Building by index range, and explaining why halving the range keeps the heights within one of each other.",
+  "trap": "Stopping at lo >= hi instead of lo > hi: a range of one element is a leaf, and it would be dropped."
+ },
+ "convert-sorted-list-to-binary-search-tree": {
+  "relates": "Keeps the size halving of Convert Sorted Array to Binary Search Tree, but builds left, root, right while a list pointer advances.",
+  "tests": "Matching the build order to the order in which the data arrives, for O(n) instead of finding a middle each time.",
+  "trap": "Taking the root's value before building the left subtree: the pointer still stands at the range's smallest value then."
+ },
+ "maximum-binary-tree": {
+  "relates": "Recurses on ranges like Convert Sorted Array to Binary Search Tree, but the root is the largest value in the range, not the middle one.",
+  "tests": "Whether you can go from the O(n^2) range scan to one pass with a decreasing stack.",
+  "trap": "Assuming balanced splits: for a sorted array every split is one-sided, so rescanning for the maximum costs O(n^2) with depth n."
+ },
+ "construct-binary-tree-from-preorder-and-inorder-traversal": {
+  "relates": "Splits index ranges like Convert Sorted Array to Binary Search Tree, but preorder names each root and its inorder position gives the split.",
+  "tests": "Knowing what each traversal contributes, and using a position map so that every split is O(1).",
+  "trap": "Building the right side first while the cursor moves forward: in preorder [3, 9, 20, 15, 7] the value after 3 is its left child."
+ },
+ "construct-binary-tree-from-inorder-and-postorder-traversal": {
+  "relates": "Mirrors Construct Binary Tree from Preorder and Inorder Traversal: roots are read from the end of postorder, so the right subtree is built first.",
+  "tests": "Whether you understand the cursor order well enough to reverse it, rather than having memorised one version.",
+  "trap": "Building left first: in postorder [9, 15, 7, 20, 3] the value before 3 is 20, the root of the right subtree."
+ },
+ "construct-binary-tree-from-preorder-and-postorder-traversal": {
+  "relates": "Takes roots from preorder like Construct Binary Tree from Preorder and Inorder Traversal, but the left child's place in postorder gives the left subtree's size.",
+  "tests": "Finding a split without inorder, and explaining why a node with one child makes the answer ambiguous.",
+  "trap": "Reading preorder's next value as a left child when the range has one node: a leaf has none, so return first."
+ },
+ "construct-binary-search-tree-from-preorder-traversal": {
+  "relates": "Keeps the preorder cursor of Construct Binary Tree from Preorder and Inorder Traversal, but an upper bound on values decides where each subtree ends.",
+  "tests": "Seeing that the BST rule already contains the inorder information, which gives O(n) without sorting.",
+  "trap": "Consuming a value beyond the bound: in [8, 5, 1, 7, 10, 12] the 10 must wait until control returns to 8."
+ },
+ "serialize-and-deserialize-binary-tree": {
+  "relates": "Rebuilds with a preorder cursor like Construct Binary Tree from Preorder and Inorder Traversal, but null markers show where subtrees end, so one list suffices.",
+  "tests": "Designing a format you can parse back without ambiguity, with a reader that mirrors the writer.",
+  "trap": "Reading the text one character at a time: 12 and -3 need separators and whole-token parsing."
+ },
+ "find-duplicate-subtrees": {
+  "relates": "Builds each subtree's text as in Serialize and Deserialize Binary Tree, but bottom-up, and uses it as a key in a count map.",
+  "tests": "Turning 'same structure and values' into a hashable key, then shortening the keys to ids to avoid O(n^2) text.",
+  "trap": "Adding a root whenever the count is at least 2: three equal subtrees are then reported twice, so add only at exactly 2."
+ },
+ "flatten-binary-tree-to-linked-list": {
+  "relates": "Visits nodes in the preorder of Serialize and Deserialize Binary Tree, but writes that order into the right pointers instead of text.",
+  "tests": "Rewiring a tree in place without losing a subtree, ideally with O(1) extra space.",
+  "trap": "Setting node.right to the left subtree before saving the old right one; also clear node.left, or the list is not valid."
+ }
+}

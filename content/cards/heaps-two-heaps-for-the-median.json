@@ -1,0 +1,12 @@
+{
+  "find-median-from-data-stream": {
+    "relates": "It is the plainest form: values only arrive, so two heaps that keep order and balance show the middle at their tops.",
+    "tests": "Whether you find that a median needs only the border between two halves, not a full sort, and state both invariants.",
+    "trap": "Integer division in C++: with 1 and 2 the median must be 1.5, but (1 + 2) / 2 gives 1."
+  },
+  "sliding-window-median": {
+    "relates": "It keeps the two halves of Find Median from Data Stream, but values also expire, so old entries are deleted lazily and live ones counted.",
+    "tests": "Whether you can add deletion to a structure that has none, and keep the balance correct while old entries remain.",
+    "trap": "Balancing by heap size: after index 0 leaves the window, its buried entry still counts and shifts the median."
+  }
+}

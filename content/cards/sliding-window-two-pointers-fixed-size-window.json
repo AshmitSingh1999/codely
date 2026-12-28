@@ -1,0 +1,52 @@
+{
+  "maximum-sum-of-subarrays-of-size-k": {
+    "relates": "It is the plainest form: one running sum, with one item in and one item out per step.",
+    "tests": "Whether you replace k additions per window with one addition and one subtraction.",
+    "trap": "Starting the best at 0: for [-3,-1,-2] with k = 2, the answer is -3, and 0 is no window at all."
+  },
+  "maximum-average-subarray-i": {
+    "relates": "It is Maximum Sum of Subarrays of Size K: with a fixed length, the best sum is also the best average.",
+    "tests": "Whether you compare sums and divide once at the end, instead of comparing rounded averages.",
+    "trap": "Integer division in C++: a best sum of 51 with k = 4 must give 12.75, not 12."
+  },
+  "moving-average-from-data-stream": {
+    "relates": "It keeps the running sum of Maximum Sum of Subarrays of Size K, but values arrive one by one, so a queue stores the window.",
+    "tests": "Whether you design a small class with O(1) per call and memory for only the last values.",
+    "trap": "Dividing by the size too early: with size 3, the first call next(1) must return 1, not 1/3."
+  },
+  "maximum-number-of-vowels-in-a-substring-of-given-length": {
+    "relates": "It is Maximum Sum of Subarrays of Size K, where a vowel is worth 1 and any other letter 0.",
+    "tests": "Whether you turn a text question into a sum, and stop early once the count reaches k.",
+    "trap": "Removing s[r-k+1] instead of s[r-k]: a letter still inside the window is dropped, while the one that really left stays counted."
+  },
+  "maximum-points-you-can-obtain-from-cards": {
+    "relates": "It turns Maximum Sum of Subarrays of Size K around: the cards you leave form one window of n - k, and its sum must be smallest.",
+    "tests": "Whether you see that taking from both ends means leaving one connected middle part.",
+    "trap": "The case k = n: the window is empty, and [9,7,7,9,7,7,9] with k = 7 must simply return the total, 55."
+  },
+  "maximum-sum-of-distinct-subarrays-with-length-k": {
+    "relates": "It adds a count map to Maximum Sum of Subarrays of Size K, and a window only counts if it holds k different values.",
+    "tests": "Whether you update two summaries, the sum and the counts, in the same step and keep them consistent.",
+    "trap": "Leaving zero counts in the map: its size then stays too large, and windows with repeats look valid."
+  },
+  "contains-duplicate-ii": {
+    "relates": "It drops the sum of Maximum Sum of Distinct Subarrays and only asks whether the last k values contain the new one.",
+    "tests": "Whether you turn 'indexes at most k apart' into a set of the last k values, or a map of last positions.",
+    "trap": "Off by one: [1,2,3,1] with k = 3 is true, so the check must see k earlier values, not k - 1."
+  },
+  "contains-duplicate-iii": {
+    "relates": "It keeps the window of Contains Duplicate II, but values may differ by t, so exact lookup becomes buckets or an ordered set.",
+    "tests": "Whether you find buckets of width t + 1: same bucket means a match, and only the two neighbours need a check.",
+    "trap": "Integer division of negatives in C++: with width 3, -2 and 2 both land in bucket 0 although they differ by 4."
+  },
+  "permutation-in-string": {
+    "relates": "It counts letters like Maximum Number of Vowels, but every letter's count must match the pattern, tracked by one 'missing' number.",
+    "tests": "Whether you see that a permutation is a window with equal counts, and avoid comparing 26 counts at each step.",
+    "trap": "Letting surplus letters reduce 'missing': for 'ab', the text 'aa' would then seem complete. Reduce it only while a letter is still needed."
+  },
+  "find-all-anagrams-in-a-string": {
+    "relates": "It is Permutation in String that does not stop at the first match, but records every start index.",
+    "tests": "Whether your window state stays correct after a match, so that overlapping matches are found.",
+    "trap": "Jumping past a match: 'abab' with 'ab' has starts 0, 1 and 2, and skipping k letters misses 1."
+  }
+}

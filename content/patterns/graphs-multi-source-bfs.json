@@ -1,0 +1,54 @@
+{
+  "id": "graphs-multi-source-bfs",
+  "idea": "Imagine one extra node joined to every source by a free edge. BFS from that node is the same as putting all sources in the queue at distance 0 and running once. BFS reaches cells in order of distance, so the first time a cell is reached, it is by its nearest source, and it never needs a second look. That turns 'one BFS per source' into one BFS in total, O(V + E).",
+  "signals": [
+    "Distance from every cell to the nearest gate, zero, land or thief",
+    "Something spreads from several places at once, one step per minute",
+    "How long until everything is reached, or whether some cell never is",
+    "The obvious plan is a BFS from every empty cell: start from the targets instead"
+  ],
+  "not_when": [
+    "You need the distance to every source, such as the sum over all buildings: one run only knows the nearest one, so run one BFS per source.",
+    "Moves have different costs: use Dijkstra, which can also start with many sources in the heap.",
+    "You only count or mark regions and distance does not matter: a plain flood fill is enough."
+  ],
+  "template": {
+    "python": "def nearest_source(grid, source, wall):\n    rows, cols = len(grid), len(grid[0])\n    dist = [[-1] * cols for _ in range(rows)]      # -1 means not reached yet\n    q = deque()\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == source:\n                dist[r][c] = 0\n                q.append((r, c))                   # every source starts at 0\n    while q:\n        r, c = q.popleft()\n        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            nr, nc = r + dr, c + dc\n            if not (0 <= nr < rows and 0 <= nc < cols):\n                continue\n            if grid[nr][nc] == wall or dist[nr][nc] != -1:\n                continue\n            dist[nr][nc] = dist[r][c] + 1          # first arrival is the nearest\n            q.append((nr, nc))\n    return dist\n",
+    "cpp": "vector<vector<int>> nearestSource(const vector<vector<int>>& grid, int source, int wall) {\n    int rows = grid.size(), cols = grid[0].size();\n    vector<vector<int>> dist(rows, vector<int>(cols, -1));  // -1 means not reached yet\n    queue<pair<int, int>> q;\n    for (int r = 0; r < rows; r++)\n        for (int c = 0; c < cols; c++)\n            if (grid[r][c] == source) {\n                dist[r][c] = 0;\n                q.push({r, c});                    // every source starts at 0\n            }\n    const int dirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};\n    while (!q.empty()) {\n        auto [r, c] = q.front(); q.pop();\n        for (auto& d : dirs) {\n            int nr = r + d[0], nc = c + d[1];\n            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols)\n                continue;\n            if (grid[nr][nc] == wall || dist[nr][nc] != -1)\n                continue;\n            dist[nr][nc] = dist[r][c] + 1;         // first arrival is the nearest\n            q.push({nr, nc});\n        }\n    }\n    return dist;\n}\n"
+  },
+  "template_notes": "What varies: which cells are sources, which cells are blocked, and what you read from the grid at the end (every distance, the largest one, or whether anything was left at -1). What never varies: all sources go in before the loop starts, and a cell gets its distance at the moment it is added. Since dist doubles as the visited mark, no separate set is needed. The last value written is the largest distance, so 'minutes until done' is just the maximum.",
+  "pitfalls": [
+    "Starting BFS from each source in turn and keeping the minimum: correct, but O(sources * cells).",
+    "Marking a cell when it is popped. Several neighbours then add it first, and the queue fills with copies.",
+    "Off-by-one time in level-by-level code: the last round adds nothing, so do not count it as a minute.",
+    "Forgetting the edge cases: no sources at all, or nothing to reach (Rotting Oranges then returns 0, not -1)."
+  ],
+  "base": "rotting-oranges",
+  "relations": [
+    {
+      "from": "rotting-oranges",
+      "to": "01-matrix",
+      "change": "keep every distance, not only the largest"
+    },
+    {
+      "from": "rotting-oranges",
+      "to": "as-far-from-land-as-possible",
+      "change": "no walls or leftovers; return the largest distance"
+    },
+    {
+      "from": "01-matrix",
+      "to": "walls-and-gates",
+      "change": "walls block; write distances into the grid"
+    },
+    {
+      "from": "01-matrix",
+      "to": "find-the-safest-path-in-a-grid",
+      "change": "distances become input to a max-min path search"
+    },
+    {
+      "from": "01-matrix",
+      "to": "shortest-distance-from-all-buildings",
+      "change": "sum over all sources: one BFS per building"
+    }
+  ]
+}

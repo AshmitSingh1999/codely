@@ -1,0 +1,32 @@
+{
+  "shortest-path-in-a-grid-with-obstacles-elimination": {
+    "relates": "It is the plainest form: one small number, the walls you may still break, joins the cell in the queue.",
+    "tests": "Whether you see that arriving later with more breaks left can still win, so visited needs both parts.",
+    "trap": "Marking only cells: [[0,0,1,1],[1,0,1,0]] with k = 1 can then return -1, although the answer is 4."
+  },
+  "shortest-path-to-get-all-keys": {
+    "relates": "The breaks left in the Obstacles Elimination question become a bitmask of keys, and a lock opens only with its own key.",
+    "tests": "Whether you encode a small set of keys as bits and stop as soon as the mask is full.",
+    "trap": "Refusing to re-enter a cell: after picking up a key in a dead end, you must walk back over visited cells."
+  },
+  "shortest-path-visiting-all-nodes": {
+    "relates": "It keeps the mask of Shortest Path to Get All Keys, but bits mean visited nodes and every node is a start.",
+    "tests": "Whether you start one BFS from all nodes at once, and allow revisits because only (node, mask) must be new.",
+    "trap": "Forbidding revisits: in a star with centre 0 and leaves 1, 2, 3 the centre is passed twice, giving 4 moves."
+  },
+  "parallel-courses-ii": {
+    "relates": "It drops the node from Shortest Path Visiting All Nodes: the mask of finished courses is the state, and a semester is one step.",
+    "tests": "Whether you enumerate the size-k subsets of the available courses, and know why topological sort alone fails.",
+    "trap": "Taking any k available courses: choosing ones that unlock nothing can cost an extra semester, so every k-subset must be tried."
+  },
+  "zuma-game": {
+    "relates": "Like Parallel Courses II it searches states, not places, but the state is the board string plus the sorted hand.",
+    "tests": "Whether you define a compact state, remove groups in a chain, and prune useless insertions without losing answers.",
+    "trap": "Inserting only next to equal balls: board 'RRWWRRBBRR' with hand 'WB' needs a ball that splits a pair."
+  },
+  "minimum-moves-to-move-a-box-to-their-target-location": {
+    "relates": "Like the Obstacles Elimination question it extends the cell, here to box plus player, but only pushes cost 1.",
+    "tests": "Whether you separate walking, which is free, from pushing, using 0-1 BFS or an inner reachability check.",
+    "trap": "Checking only that the box can move: the player must first reach the cell behind it, and the box itself blocks the way."
+  }
+}

@@ -1,0 +1,185 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [["WordDictionary", "addWord", "addWord", "search", "search", "search"], [[], ["at"], ["be"], [".e"], ["a"], ["b."]]], "view": {"word": ["i"], "pattern": ["i"]}}
+=== summary
+Store words and answer whether any stored word matches a query. A query consists of lowercase letters and dots, and a dot stands for exactly one arbitrary letter.
+=== spot
+It is dictionary lookup where some positions are unknown. Hashing needs the whole key, but a trie reads one letter at a time, so at a dot you can simply try every child. Fixed letters still cut the search down.
+=== hints
+- Without dots, a lookup in a trie follows a single path. What changes at the moment you read a dot?
+- At a dot every child of the current node is a candidate, and it is enough that one of them matches the rest of the query. That is a search that branches, which suggests recursion on (node, position).
+- Build an ordinary trie with end marks. To search from a node at position i: if the query is used up, answer whether a word ends here. For a letter, continue into that child or fail. For a dot, try all children with position i + 1 and succeed as soon as one does.
+=== mistakes
+- Returning the result of the first child at a dot. You may give up only after all children have failed.
+- Treating a query that runs out in the middle of a path as a match. A word must end at that node, so check the end mark.
+- With nested dictionaries, following the end marker "#" as if it were a letter when looping over children.
+=== followups
+- Speed up queries made only of dots: keep words grouped by length, or store on each node which word lengths lie below it.
+- Let `*` match any number of letters: at a star, either skip it or consume one letter and stay on it, and remember visited (node, position) pairs.
+- How does the cost depend on where the dots are? A leading dot branches at the root, where the tree is widest; a trailing one costs at most 26 checks.
+=== cases
+[["WordDictionary", "addWord", "addWord", "addWord", "search", "search", "search", "search"], [[], ["bad"], ["dad"], ["mad"], ["pad"], ["bad"], [".ad"], ["b.."]]] => [null, null, null, null, false, true, true, true]
+[["WordDictionary", "search", "search"], [[], ["a"], ["."]]] => [null, false, false]
+[["WordDictionary", "addWord", "search", "search", "search", "search"], [[], ["ab"], ["."], [".."], ["..."], [".a"]]] => [null, null, false, true, false, false]
+[["WordDictionary", "addWord", "addWord", "search", "search"], [[], ["ab"], ["cd"], [".d"], ["a.d"]]] => [null, null, null, true, false]
+=== gen
+```python
+def gen(rng):
+    ops, args = ["WordDictionary"], [[]]
+    for _ in range(rng.randint(1, 20)):
+        n = rng.randint(1, 4)
+        if rng.random() < 0.5:
+            ops.append("addWord")
+            args.append(["".join(rng.choice("abc") for _ in range(n))])
+        else:
+            ops.append("search")
+            args.append(["".join(rng.choice("abc..") for _ in range(n))])
+    return [ops, args]
+```
+=== driver
+```python
+def run(ops, args):
+    obj, results = None, []
+    for op, a in zip(ops, args):
+        if op == "WordDictionary":
+            obj = WordDictionary()
+            results.append(None)
+        else:
+            results.append(getattr(obj, op)(*a))
+    return results
+```
+```cpp
+struct Out { bool isNull; bool value; };
+void put(ostream& o, const Out& x) { if (x.isNull) o << "null"; else o << (x.value ? "true" : "false"); }
+class Driver {
+public:
+    vector<Out> run(vector<string> ops, vector<vector<string>> args) {
+        WordDictionary obj;
+        vector<Out> results;
+        for (size_t i = 0; i < ops.size(); i++) {
+            Out r{true, false};
+            if (ops[i] == "addWord") obj.addWord(args[i][0]);
+            else if (ops[i] == "search") r = {false, obj.search(args[i][0])};
+            results.push_back(r);
+        }
+        return results;
+    }
+};
+```
+=== approach | Brute force: compare with every word | add O(L), search O(N · L) | O(total letters)
+Keep a plain list and match the query against each of the N words, letter by letter. Words that share a beginning are compared from scratch each time.
+```python
+class WordDictionary:
+    def __init__(self):
+        self.words = []  #@a
+
+    def addWord(self, word):
+        self.words.append(word)  #@b
+
+    def matches(self, word, pattern):
+        if len(word) != len(pattern):  #@c
+            return False  #@d
+        for i in range(len(word)):  #@e
+            if pattern[i] != "." and pattern[i] != word[i]:  #@f
+                return False  #@g
+        return True  #@h
+
+    def search(self, pattern):
+        for word in self.words:  #@i
+            if self.matches(word, pattern):  #@j
+                return True  #@k
+        return False  #@l
+```
+```cpp
+class WordDictionary {
+    vector<string> words;  //@a
+
+    bool matches(const string& word, const string& pattern) {
+        if (word.size() != pattern.size())  //@c
+            return false;  //@d
+        for (int i = 0; i < (int)word.size(); i++) {  //@e
+            if (pattern[i] != '.' && pattern[i] != word[i])  //@f
+                return false;  //@g
+        }
+        return true;  //@h
+    }
+public:
+    void addWord(string word) {
+        words.push_back(word);  //@b
+    }
+    bool search(string pattern) {
+        for (auto& word : words) {  //@i
+            if (matches(word, pattern))  //@j
+                return true;  //@k
+        }
+        return false;  //@l
+    }
+};
+```
+=== approach | Trie with branching at dots | add O(L); search O(L) without dots, at worst every trie node | O(total letters)
+A letter follows one edge and a dot tries them all. A query made only of dots may visit every node down to its length, which is no better than the list, but each fixed letter removes whole subtrees. The recursion is at most L deep.
+```python
+class WordDictionary:
+    def __init__(self):
+        self.root = {}  #@a
+
+    def addWord(self, word):
+        node = self.root  #@b
+        for ch in word:  #@c
+            if ch not in node:  #@d
+                node[ch] = {}  #@e
+            node = node[ch]  #@f
+        node["#"] = True  #@g
+
+    def match(self, node, pattern, i):
+        if i == len(pattern):  #@h
+            return "#" in node  #@i
+        if pattern[i] != ".":  #@j
+            if pattern[i] not in node:  #@k
+                return False  #@l
+            return self.match(node[pattern[i]], pattern, i + 1)  #@m
+        for letter in node:  #@n
+            if letter != "#" and self.match(node[letter], pattern, i + 1):  #@o
+                return True  #@p
+        return False  #@q
+
+    def search(self, pattern):
+        return self.match(self.root, pattern, 0)  #@r
+```
+```cpp
+struct Node {
+    Node* next[26] = {};
+    bool isWord = false;
+};
+
+class WordDictionary {
+    Node* root = new Node();  //@a
+
+    bool match(Node* node, const string& pattern, int i) {
+        if (i == (int)pattern.size())  //@h
+            return node->isWord;  //@i
+        if (pattern[i] != '.') {  //@j
+            if (!node->next[pattern[i] - 'a'])  //@k
+                return false;  //@l
+            return match(node->next[pattern[i] - 'a'], pattern, i + 1);  //@m
+        }
+        for (Node* child : node->next) {  //@n
+            if (child && match(child, pattern, i + 1))  //@o
+                return true;  //@p
+        }
+        return false;  //@q
+    }
+public:
+    void addWord(string word) {
+        Node* node = root;  //@b
+        for (char ch : word) {  //@c
+            if (!node->next[ch - 'a'])  //@d
+                node->next[ch - 'a'] = new Node();  //@e
+            node = node->next[ch - 'a'];  //@f
+        }
+        node->isWord = true;  //@g
+    }
+    bool search(string pattern) {
+        return match(root, pattern, 0);  //@r
+    }
+};
+```

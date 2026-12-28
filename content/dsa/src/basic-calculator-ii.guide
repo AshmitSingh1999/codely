@@ -1,0 +1,132 @@
+=== meta
+{"entry": "calculate", "sample": ["30-7/2*4"], "view": {"s": ["i"]}}
+=== summary
+Evaluate a valid expression made of non-negative integers, `+`, `-`, `*`, `/` and spaces, with no brackets. Multiplication and division bind tighter, and division drops the fraction, rounding toward zero.
+=== spot
+There are two precedence levels and no brackets. A product must be finished before it joins the sum, so something has to wait: either a stack of terms, or just the one term still being built.
+=== hints
+- Rewrite the expression as a sum of signed terms, where each term is a chain of multiplications and divisions. When are you sure a term is complete?
+- After reading a number you cannot add it yet, because a `*` or `/` may follow. Act on a number only once you reach the operator after it, using the operator that came before it.
+- Remember the previous operator. On reaching the next operator or the end: for `+` or `-`, the number starts a new signed term; for `*` or `/`, it changes the latest term. The answer is the sum of all terms.
+=== mistakes
+- Using `//` on a negative term in Python. It rounds down, so `-7 // 2` is -4, while this problem (and C++ `/`) wants -3. Use `int(term / number)`, which is exact for 32-bit values, or divide the absolute values and restore the sign.
+- Forgetting the last number, because no operator follows it. A trailing space makes this easier to miss.
+- Taking a single digit as the whole number.
+- In C++, writing `number * 10 + ch - '0'`. The intermediate sum overflows for 2147483647; put brackets around `ch - '0'`.
+=== followups
+- Add brackets (LC 224 and LC 772): recurse at each opening bracket, or push the current state on a stack.
+- Support more precedence levels or right-associative powers: two stacks (shunting-yard) or a recursive-descent parser.
+- Read the expression from a stream: the constant-space version needs one character at a time and an end signal.
+=== cases
+["3+2*2"] => 7
+[" 3/2 "] => 1
+["1-7/2"] => -2
+["14-3*2+7/2"] => 11
+["100*2/3-5"] => 61
+["42"] => 42
+["2147483647"] => 2147483647
+["0-9 / 4 * 2"] => -4
+=== gen
+```python
+def gen(rng):
+    pad = lambda: " " * (rng.random() < 0.2)
+    s = pad() + str(rng.randint(0, 25))
+    for _ in range(rng.randint(0, 5)):
+        op = rng.choice("+-*/")
+        s += pad() + op + pad() + str(rng.randint(1 if op == "/" else 0, 25))
+    return [s + pad()]
+```
+=== approach | Stack of signed terms | O(n) | O(n)
+This is not a slow version: it is the usual first answer, and it runs in linear time. Each stack entry is one term of the final sum. `*` and `/` pop the latest term, change it and push it back.
+```python
+def calculate(s):
+    stack = []  #@a
+    number, operator = 0, "+"  #@b
+    for i in range(len(s)):  #@c
+        if s[i].isdigit():  #@d
+            number = number * 10 + int(s[i])  #@e
+        if s[i] in "+-*/" or i == len(s) - 1:  #@f
+            if operator == "+":  #@g
+                stack.append(number)  #@h
+            elif operator == "-":  #@i
+                stack.append(-number)  #@j
+            elif operator == "*":  #@k
+                stack.append(stack.pop() * number)  #@l
+            else:
+                stack.append(int(stack.pop() / number))  #@m
+            number, operator = 0, s[i]  #@n
+    return sum(stack)  #@o
+```
+```cpp
+class Solution {
+public:
+    int calculate(string s) {
+        vector<int> stack;  //@a
+        int number = 0;  //@b
+        char op = '+';  //@b
+        for (int i = 0; i < (int)s.size(); i++) {  //@c
+            if (isdigit((unsigned char)s[i]))  //@d
+                number = number * 10 + (s[i] - '0');  //@e
+            if (string("+-*/").find(s[i]) != string::npos || i == (int)s.size() - 1) {  //@f
+                if (op == '+')  //@g
+                    stack.push_back(number);  //@h
+                else if (op == '-')  //@i
+                    stack.push_back(-number);  //@j
+                else if (op == '*')  //@k
+                    stack.back() *= number;  //@l
+                else
+                    stack.back() /= number;  //@m
+                number = 0;  //@n
+                op = s[i];  //@n
+            }
+        }
+        return accumulate(stack.begin(), stack.end(), 0);  //@o
+    }
+};
+```
+=== approach | Keep only the last term | O(n) | O(1)
+The stack version only ever touches its top entry; everything below is just waiting to be added. So hold the finished part in `total` and the unfinished term in `term`. A `+` or `-` proves the term is complete, so it moves into `total`. In the dry run, watch the term -7 divided by 2 become -3, not -4.
+```python
+def calculate(s):
+    total = term = number = 0  #@a
+    operator = "+"  #@b
+    for i in range(len(s)):  #@c
+        if s[i].isdigit():  #@d
+            number = number * 10 + int(s[i])  #@e
+        if s[i] in "+-*/" or i == len(s) - 1:  #@f
+            if operator == "*":  #@g
+                term *= number  #@h
+            elif operator == "/":  #@i
+                term = int(term / number)  #@j
+            else:
+                total += term  #@k
+                term = number if operator == "+" else -number  #@l
+            number, operator = 0, s[i]  #@m
+    return total + term  #@n
+```
+```cpp
+class Solution {
+public:
+    int calculate(string s) {
+        int total = 0, term = 0, number = 0;  //@a
+        char op = '+';  //@b
+        for (int i = 0; i < (int)s.size(); i++) {  //@c
+            if (isdigit((unsigned char)s[i]))  //@d
+                number = number * 10 + (s[i] - '0');  //@e
+            if (string("+-*/").find(s[i]) != string::npos || i == (int)s.size() - 1) {  //@f
+                if (op == '*') {  //@g
+                    term *= number;  //@h
+                } else if (op == '/') {  //@i
+                    term /= number;  //@j
+                } else {
+                    total += term;  //@k
+                    term = op == '+' ? number : -number;  //@l
+                }
+                number = 0;  //@m
+                op = s[i];  //@m
+            }
+        }
+        return total + term;  //@n
+    }
+};
+```

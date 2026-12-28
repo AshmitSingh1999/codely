@@ -1,0 +1,27 @@
+{
+  "id": "bit-math-slopes-in-a-hash-map",
+  "idea": "Testing every line through two points against every other point is O(n^3). Instead, fix one point as the anchor. A line through the anchor is decided by its direction alone, so all points with the same direction from the anchor are on one line with it. Count directions in a hash map: the largest count plus one is the best line through this anchor. Trying each point as the anchor covers every line, and it is enough to look at later points, because each line is counted in full from its first point. Store the direction as a pair of whole numbers, not as a decimal slope, so that equal directions are exactly equal.",
+  "signals": [
+    "Most points on one straight line",
+    "Group pairs by the same slope, ratio or direction",
+    "n is a few hundred, so O(n^2) is allowed"
+  ],
+  "not_when": [
+    "The points are already sorted and you only check neighbours, as in counting the segments of a line chart: compare cross products directly, with no map.",
+    "You need the outer boundary of the points: use a convex hull algorithm.",
+    "You compare distances from an anchor, not directions: the same loop, but with squared distance as the key."
+  ],
+  "template": {
+    "python": "from math import gcd\n\ndef max_points(points):                    # all points are different\n    best = 0\n    for i in range(len(points)):           # the anchor\n        x1, y1 = points[i]\n        count = {}                         # direction -> points; new for each anchor\n        most = 0\n        for j in range(i + 1, len(points)):\n            dx = points[j][0] - x1\n            dy = points[j][1] - y1\n            g = gcd(dx, dy)                # never 0: the points differ\n            dx //= g\n            dy //= g\n            if dx < 0 or (dx == 0 and dy < 0):    # one form for each direction\n                dx, dy = -dx, -dy\n            count[(dx, dy)] = count.get((dx, dy), 0) + 1\n            most = max(most, count[(dx, dy)])\n        best = max(best, most + 1)         # + 1 for the anchor\n    return best\n",
+    "cpp": "int maxPoints(vector<vector<int>>& points) {   // all points are different\n    int best = 0;\n    for (size_t i = 0; i < points.size(); i++) {   // the anchor\n        int x1 = points[i][0], y1 = points[i][1];\n        map<pair<int, int>, int> count;    // direction -> points; new for each anchor\n        int most = 0;\n        for (size_t j = i + 1; j < points.size(); j++) {\n            int dx = points[j][0] - x1;\n            int dy = points[j][1] - y1;\n            int g = gcd(dx, dy);           // std::gcd; never 0: the points differ\n            dx /= g;\n            dy /= g;\n            if (dx < 0 || (dx == 0 && dy < 0)) {   // one form for each direction\n                dx = -dx;\n                dy = -dy;\n            }\n            count[{dx, dy}]++;\n            most = max(most, count[{dx, dy}]);\n        }\n        best = max(best, most + 1);        // + 1 for the anchor\n    }\n    return best;\n}\n"
+  },
+  "template_notes": "Worked example: anchor (1, 1), other points (3, 5), (2, 3), (0, -1), (2, 1). The differences are (2, 4), (1, 2), (-1, -2), (1, 0). Dividing by the gcd and making the sign standard turns the first three into (1, 2), so that direction has 3 votes and the line has 4 points. What never varies: a new map for each anchor, and a key made by dividing by the gcd and fixing the sign: dx > 0, or dx = 0 and dy > 0. This gives each direction exactly one form, so vertical lines need no special case. What varies: what you group by. If the same point can appear twice, count the copies of the anchor separately, since they are on every line through it.",
+  "pitfalls": [
+    "Using dy / dx as a float: vertical lines divide by zero, and close slopes can be rounded to the same value.",
+    "Not fixing the sign: (1, 2) and (-1, -2) are the same line but get different keys.",
+    "Keeping one map for all anchors: parallel lines have the same direction and would be added together.",
+    "Forgetting to count the anchor itself, or returning 0 for a single point: the answer is 1."
+  ],
+  "base": "max-points-on-a-line",
+  "relations": []
+}

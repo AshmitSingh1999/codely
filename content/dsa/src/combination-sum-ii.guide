@@ -1,0 +1,125 @@
+=== meta
+{"entry": "combinationSum2", "compare": "sorted2", "sample": [[2, 1, 2, 1], 4], "view": {"candidates": ["i", "start"]}}
+=== summary
+Given positive numbers that may repeat, and a target, list every different selection that adds up to the target. Each element of the list can be used at most once.
+=== spot
+Selections with a target sum are backtracking with a start index. "Each element once" means the next pick starts one position later. "The input may contain duplicates, the output may not" calls for sorting and skipping equal siblings, exactly as in Subsets II.
+=== hints
+- With two 1s in the list, which selections of positions look the same in the output? Does that ever forbid using both 1s together?
+- Sorting helps twice: equal numbers become neighbours, and once one number is too large, all later ones are too.
+- Sort. Keep a shared path and the amount still missing; save a copy when it reaches zero. Loop over the numbers from the start position. Stop when a number is too large, and skip a number that equals the one before it unless it is the first candidate in this loop. After taking a number, continue from the next position.
+=== mistakes
+- Using `i > 0` instead of `i > start` in the skip test. It forbids a second copy even when the first copy is in the path, so [1, 1, 2] would never be found.
+- Recursing with `i` instead of `i + 1`, as in Combination Sum, which uses one element several times.
+- Removing repeats with a set only at the end. The answers are right, but many equal numbers make the search explode.
+- Not sorting. Both the skip and the early stop depend on it.
+=== followups
+- Unlimited use of distinct numbers (LC 39): recurse with `i`, no skip needed.
+- Pick exactly k different numbers from 1 to 9 (LC 216): add a limit on the length of the path.
+- Only decide whether a selection exists (LC 416 is a special case): subset-sum dynamic programming, O(n·target).
+- A few values with very many copies: loop over (value, count) pairs and choose how many copies to take.
+=== cases
+[[10, 1, 2, 7, 6, 1, 5], 8] => [[1, 1, 6], [1, 2, 5], [1, 7], [2, 6]]
+[[2, 5, 2, 1, 2], 5] => [[1, 2, 2], [5]]
+[[1, 1], 2] => [[1, 1]]
+[[3], 2] => []
+[[1, 1, 1], 1] => [[1]]
+[[2, 1, 2, 1], 4] => [[1, 1, 2], [2, 2]]
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(1, 6) for _ in range(rng.randint(1, 8))], rng.randint(1, 13)]
+```
+=== approach | Try every subset, filter, drop repeats | O(n log n + n·2^n) | O(n·2^n) worst case
+Build one subset per bit mask, keep those with the right sum, and use a set to report equal ones once. Sorting first makes equal subsets come out as identical lists. All 2^n subsets are built, even those far above the target. In C++ an ordered set adds a further factor of up to n for its comparisons.
+```python
+def combinationSum2(candidates, target):
+    candidates.sort()  #@a
+    seen = set()  #@b
+    found = []  #@c
+    for mask in range(1 << len(candidates)):  #@d
+        subset = []  #@e
+        for i in range(len(candidates)):  #@f
+            if mask >> i & 1:  #@g
+                subset.append(candidates[i])  #@h
+        if sum(subset) == target and tuple(subset) not in seen:  #@i
+            seen.add(tuple(subset))  #@j
+            found.append(subset)  #@k
+    return found  #@l
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> combinationSum2(vector<int>& candidates, int target) {
+        sort(candidates.begin(), candidates.end());  //@a
+        set<vector<int>> seen;  //@b
+        vector<vector<int>> found;  //@c
+        for (int mask = 0; mask < (1 << candidates.size()); mask++) {  //@d
+            vector<int> subset;  //@e
+            for (int i = 0; i < (int)candidates.size(); i++) {  //@f
+                if (mask >> i & 1)  //@g
+                    subset.push_back(candidates[i]);  //@h
+            }
+            if (accumulate(subset.begin(), subset.end(), 0) == target && !seen.count(subset)) {  //@i
+                seen.insert(subset);  //@j
+                found.push_back(subset);  //@k
+            }
+        }
+        return found;  //@l
+    }
+};
+```
+=== approach | Backtracking with skip and early stop | O(n·2^n) | O(n) besides the output
+The loop in one call picks the number for one slot. Repeats arise only when the same value is tried twice for the same slot, so the second try is skipped.
+
+Why `i > start` and not `i > 0`: with `i > start`, the equal number at `i - 1` was tried for this very slot and then removed, so taking `i` would repeat the whole branch. With `i == start`, the equal number at `i - 1` was taken by the caller and fills the slot before this one. Taking another copy is new, and [1, 1, 2] needs it. The worst case is still 2^n selections with an O(n) copy each, but the early stop and the skip cut most of them.
+```python
+def combinationSum2(candidates, target):
+    candidates.sort()  #@a
+    found = []  #@b
+    path = []  #@c
+
+    def choose(start, remaining):  #@d
+        if remaining == 0:  #@e
+            found.append(path[:])  #@f
+            return  #@g
+        for i in range(start, len(candidates)):  #@h
+            if candidates[i] > remaining:  #@i
+                break  #@j
+            if i > start and candidates[i] == candidates[i - 1]:  #@k
+                continue  #@l
+            path.append(candidates[i])  #@m
+            choose(i + 1, remaining - candidates[i])  #@n
+            path.pop()  #@o
+
+    choose(0, target)  #@p
+    return found  #@q
+```
+```cpp
+class Solution {
+    vector<vector<int>> found;  //@b
+    vector<int> path;  //@c
+
+    void choose(vector<int>& candidates, int start, int remaining) {  //@d
+        if (remaining == 0) {  //@e
+            found.push_back(path);  //@f
+            return;  //@g
+        }
+        for (int i = start; i < (int)candidates.size(); i++) {  //@h
+            if (candidates[i] > remaining)  //@i
+                break;  //@j
+            if (i > start && candidates[i] == candidates[i - 1])  //@k
+                continue;  //@l
+            path.push_back(candidates[i]);  //@m
+            choose(candidates, i + 1, remaining - candidates[i]);  //@n
+            path.pop_back();  //@o
+        }
+    }
+public:
+    vector<vector<int>> combinationSum2(vector<int>& candidates, int target) {
+        sort(candidates.begin(), candidates.end());  //@a
+        choose(candidates, 0, target);  //@p
+        return found;  //@q
+    }
+};
+```

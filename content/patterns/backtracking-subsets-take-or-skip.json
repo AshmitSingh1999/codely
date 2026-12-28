@@ -1,0 +1,40 @@
+{
+  "id": "backtracking-subsets-take-or-skip",
+  "idea": "Go through the items in order and make one decision for each: take it or skip it. After the last decision, the path is one subset. Two different subsets differ in at least one decision, so every subset appears at exactly one leaf: none is missed and none is repeated. One shared path is enough if you undo the change after each call, because then the path always holds exactly the items taken on the way to the current point. With equal values, different decisions can give the same subset, so allow only one pattern per value: once you skip a copy, skip all its remaining copies.",
+  "signals": [
+    "'Return all subsets' or 'the power set'",
+    "Each item is either in or out, and every combination must be visited",
+    "n is about 20 or less",
+    "The sum, XOR, or best value over all subsets, with no small target to index by"
+  ],
+  "not_when": [
+    "Only a count or a best value under a small limit is needed: use 0/1 knapsack.",
+    "Order matters, so [1, 2] and [2, 1] are different: use permutations with a used set.",
+    "Only subsets of a fixed size or fixed sum are needed: use combinations with a start index, which stops earlier.",
+    "The chosen items must be contiguous: there are only O(n^2) subarrays, so loop over them."
+  ],
+  "template": {
+    "python": "def subsets(nums):\n    result, path = [], []\n\n    def go(i):                                   # items before i are decided\n        if i == len(nums):\n            result.append(path[:])               # copy: path keeps changing\n            return\n        go(i + 1)                                # skip nums[i]\n        path.append(nums[i])                     # take nums[i]\n        go(i + 1)\n        path.pop()                               # undo\n\n    go(0)\n    return result\n\ndef subsets_with_duplicates(nums):\n    nums = sorted(nums)                          # equal values become neighbours\n    result, path = [], []\n\n    def go(i):\n        if i == len(nums):\n            result.append(path[:])\n            return\n        path.append(nums[i])                     # take this copy\n        go(i + 1)\n        path.pop()\n        j = i\n        while j < len(nums) and nums[j] == nums[i]:\n            j += 1                               # skip it and all its remaining copies\n        go(j)\n\n    go(0)\n    return result\n",
+    "cpp": "vector<vector<int>> subsets(vector<int>& nums) {\n    vector<vector<int>> result;\n    vector<int> path;\n\n    function<void(int)> go = [&](int i) {        // items before i are decided\n        if (i == (int)nums.size()) {\n            result.push_back(path);              // push_back copies the path\n            return;\n        }\n        go(i + 1);                               // skip nums[i]\n        path.push_back(nums[i]);                 // take nums[i]\n        go(i + 1);\n        path.pop_back();                         // undo\n    };\n\n    go(0);\n    return result;\n}\n\nvector<vector<int>> subsetsWithDuplicates(vector<int> nums) {\n    sort(nums.begin(), nums.end());              // equal values become neighbours\n    vector<vector<int>> result;\n    vector<int> path;\n\n    function<void(int)> go = [&](int i) {\n        if (i == (int)nums.size()) {\n            result.push_back(path);\n            return;\n        }\n        path.push_back(nums[i]);                 // take this copy\n        go(i + 1);\n        path.pop_back();\n        int j = i;\n        while (j < (int)nums.size() && nums[j] == nums[i])\n            j++;                                 // skip it and all its remaining copies\n        go(j);\n    };\n\n    go(0);\n    return result;\n}\n"
+  },
+  "template_notes": "What varies: what you carry (a list, a running XOR, a running sum) and what happens at a leaf (save, add, compare). What never varies: one decision per item, two calls, and an undo between them. If the state is a plain value such as an XOR, pass it as a parameter and there is nothing to undo. A common second form loops over the next item to take and saves the path at every call, not only at leaves; it gives the same subsets. With no duplicates, the bits of the numbers 0 to 2^n - 1 also list every subset.",
+  "pitfalls": [
+    "Saving path itself instead of a copy in Python: every entry becomes the same list, which is empty at the end.",
+    "Forgetting the pop: items from one branch leak into the next.",
+    "Handling duplicates without sorting: equal values are not neighbours, so skipping the copies misses some.",
+    "Skipping the duplicate copies in the take branch as well. [2, 2] is a valid subset; only the skip branch jumps over the copies."
+  ],
+  "base": "subsets",
+  "relations": [
+    {
+      "from": "subsets",
+      "to": "subsets-ii",
+      "change": "sort; skipping a value skips all copies"
+    },
+    {
+      "from": "subsets",
+      "to": "sum-of-all-subset-xor-totals",
+      "change": "carry a running XOR; add at leaves"
+    }
+  ]
+}

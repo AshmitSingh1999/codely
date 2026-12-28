@@ -1,0 +1,12 @@
+{
+  "find-all-numbers-disappeared-in-an-array": {
+    "relates": "It is the plain form because every value is already in 1..n, so each one can mark its own index by making it negative.",
+    "tests": "Whether you see that the input array has exactly enough room to store n present-or-missing flags.",
+    "trap": "Flipping the sign instead of forcing it negative: with [1, 1] the second flip makes index 0 positive again, so 1 is reported missing."
+  },
+  "first-missing-positive": {
+    "relates": "It keeps the value-to-index mapping of Find All Numbers Disappeared, but must ignore zero, negatives and values above n, and stops at the first gap.",
+    "tests": "Whether you first bound the answer by n + 1, which is the reason all other values can be ignored.",
+    "trap": "Swapping while nums[i] != i + 1: on [1, 1] it exchanges two equal values for ever; compare with the value at the target index."
+  }
+}

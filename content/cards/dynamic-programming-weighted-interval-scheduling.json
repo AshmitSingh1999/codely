@@ -1,0 +1,7 @@
+{
+  "maximum-profit-in-job-scheduling": {
+    "relates": "The only question here, it is take-or-skip like House Robber, with a binary search replacing the fixed jump of two.",
+    "tests": "Whether you sort by end so that all compatible jobs form a prefix, which reduces the choice to one lookup.",
+    "trap": "Using bisect_left on the end times: a job ending at 3 is compatible with one starting at 3, but gets left out."
+  }
+}

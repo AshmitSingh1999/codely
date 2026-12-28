@@ -28,8 +28,31 @@ def test_month_stays_inside_the_hour_budget(con):
     assert [d["number"] for d in f["calendar"] if d["light"]] == [7, 14, 21, 28]
     placed = [(i["kind"], i["ref"]) for d in f["calendar"] for i in d["items"] if i["kind"] not in ("review", "mock")]
     assert len(placed) == len(set(placed))
-    total = db.one(con, "SELECT COUNT(*) n FROM queue WHERE status='todo'")["n"]
+    total = db.one(con, "SELECT COUNT(*) n FROM queue WHERE status='todo' AND priority!=4")["n"]
     assert len(placed) + len(f["unfit"]) == total
+
+
+def test_everything_is_scheduled_after_the_month(con):
+    f = planner.forecast(con, D1)
+    placed = [(i["kind"], i["ref"]) for d in f["calendar"] + f["later"] for i in d["items"] if i["kind"] not in ("review", "mock")]
+    todo = {(q["kind"], q["ref"]) for q in db.rows(con, "SELECT * FROM queue WHERE status='todo'")}
+    assert len(placed) == len(set(placed)) and set(placed) == todo
+    assert db.one(con, "SELECT COUNT(*) n FROM queue WHERE kind='question'")["n"] == 350
+    assert f["later"][0]["date"] == (END + timedelta(days=1)).isoformat()
+    assert all(d["minutes"] <= 7 * 60 for d in f["later"])
+
+
+def test_after_the_target_date_the_plan_continues(con):
+    after = END + timedelta(days=5)
+    assert planner.forecast(con, after)["calendar"] == [] and planner.drop_proposal(con, after) == []
+    assert planner.check_in(con, after, 7)["items"]
+
+
+def test_items_you_added_are_never_offered_for_dropping_first(con):
+    con.execute("UPDATE queue SET priority=9, seq=0 WHERE ref='two-sum'")
+    importer.build_dsa_queue(con)
+    assert db.one(con, "SELECT priority p FROM queue WHERE ref='two-sum'")["p"] == 9
+    assert "two-sum" not in [q["ref"] for q in planner.drop_proposal(con, D1)]
 
 
 def test_phase_split(con):

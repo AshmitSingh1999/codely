@@ -1,0 +1,39 @@
+{
+  "id": "trees-traversal-with-a-stack",
+  "idea": "Recursion remembers which nodes are entered but not finished. An explicit stack holds the same thing: the ancestors whose right side is still waiting. Slide left and push each node, then come back to the top of the stack when there is nothing further left. At that moment the whole left subtree of the top is done, so an inorder visit belongs exactly there. All three orders walk the tree in the same way and differ only in when they record the node: on the way down (preorder), when the left side is done (inorder), or when both sides are done (postorder).",
+  "signals": [
+    "The question says 'iteratively' or 'without recursion'",
+    "The tree may be a long chain, so recursion could overflow the call stack",
+    "You must pause and resume a traversal, as in a BST iterator",
+    "You want the kth or previous node in sorted order and would like to stop early"
+  ],
+  "not_when": [
+    "Recursion is allowed and depth is small: the recursive version is three lines and harder to get wrong.",
+    "Output is grouped by level: use a queue (level-order BFS).",
+    "O(1) extra space is demanded: Morris traversal, which borrows null right pointers for the way back."
+  ],
+  "template": {
+    "python": "def inorder(root):\n    out, stack, node = [], [], root\n    while node or stack:\n        while node:                     # slide left; everything here is unfinished\n            stack.append(node)          # preorder would record node.val here\n            node = node.left\n        node = stack.pop()              # its left subtree is complete\n        out.append(node.val)\n        node = node.right               # may be null: then we pop again\n    return out\n\ndef postorder(root):\n    out, stack, node, last = [], [], root, None\n    while node or stack:\n        while node:\n            stack.append(node)\n            node = node.left\n        top = stack[-1]                 # look, do not pop yet\n        if top.right and top.right is not last:\n            node = top.right            # right side has not been done\n        else:\n            out.append(top.val)         # both sides are complete\n            last = stack.pop()          # node stays null, so we go up\n    return out\n",
+    "cpp": "vector<int> inorder(TreeNode* root) {\n    vector<int> out;\n    vector<TreeNode*> stack;\n    TreeNode* node = root;\n    while (node || !stack.empty()) {\n        while (node) {                  // slide left; everything here is unfinished\n            stack.push_back(node);      // preorder would record node->val here\n            node = node->left;\n        }\n        node = stack.back(); stack.pop_back();  // its left subtree is complete\n        out.push_back(node->val);\n        node = node->right;             // may be null: then we pop again\n    }\n    return out;\n}\n\nvector<int> postorder(TreeNode* root) {\n    vector<int> out;\n    vector<TreeNode*> stack;\n    TreeNode *node = root, *last = nullptr;\n    while (node || !stack.empty()) {\n        while (node) {\n            stack.push_back(node);\n            node = node->left;\n        }\n        TreeNode* top = stack.back();   // look, do not pop yet\n        if (top->right && top->right != last) {\n            node = top->right;          // right side has not been done\n        } else {\n            out.push_back(top->val);    // both sides are complete\n            last = top;\n            stack.pop_back();           // node stays null, so we go up\n        }\n    }\n    return out;\n}\n"
+  },
+  "template_notes": "What varies: the line where you record the value, and for postorder the extra check that tells you whether you came back from the right. What never varies: the outer condition `node or stack`, the slide to the left, and a stack that holds only unfinished ancestors, so it uses O(h) space. Two shortcuts are worth knowing. Preorder alone is simpler with a stack that starts with the root: pop, record, push right, then push left. Postorder values are the reverse of the order root, right, left; that is fine for output, but it does not visit children before parents, so do not use it when a node needs its children's results.",
+  "pitfalls": [
+    "Writing `while stack` only: the stack is empty at the start and again when you enter the root's right subtree.",
+    "Popping in postorder before checking the right child. The node is then lost while its right side still has work.",
+    "In the simple preorder version, pushing left before right: the stack reverses them.",
+    "Comparing `last` by value instead of by node; values can repeat."
+  ],
+  "base": "binary-tree-inorder-traversal",
+  "relations": [
+    {
+      "from": "binary-tree-inorder-traversal",
+      "to": "binary-tree-preorder-traversal",
+      "change": "record when pushed, not when popped"
+    },
+    {
+      "from": "binary-tree-inorder-traversal",
+      "to": "binary-tree-postorder-traversal",
+      "change": "pop only after the right side is done"
+    }
+  ]
+}

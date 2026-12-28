@@ -1,0 +1,26 @@
+{
+  "id": "greedy-two-passes-left-then-right",
+  "idea": "Each item has a rule about its left neighbour and a rule about its right neighbour, and handling both at once means going back to repair earlier choices. Split the rules. A pass from left to right gives the smallest values that satisfy all the left rules, and a pass from right to left does the same for the right rules. Each result is a lower bound, so the larger of the two is the least any item can have. It is also enough: if rating i is higher than rating i-1, then going right-to-left item i-1 gets only 1, so its final value is its left-pass value, and item i has at least one more than that. The other side is the same in mirror image.",
+  "signals": [
+    "Each item must be compared with both of its neighbours",
+    "The smallest total that satisfies local rules between neighbours",
+    "The value at i depends on a run that ends at i and also on a run that starts at i"
+  ],
+  "not_when": [
+    "The value at i depends on the greatest element on each side, not on the neighbours: use prefix and suffix maximums, as in trapping rain water.",
+    "The neighbours are in a general graph, not a line: process the items in increasing order (topological order).",
+    "You need the nearest greater or smaller element: use a monotonic stack."
+  ],
+  "template": {
+    "python": "def candy(ratings):\n    n = len(ratings)\n    left = [1] * n                         # least that satisfies every left rule\n    for i in range(1, n):\n        if ratings[i] > ratings[i - 1]:\n            left[i] = left[i - 1] + 1\n    right = [1] * n                        # least that satisfies every right rule\n    for i in range(n - 2, -1, -1):\n        if ratings[i] > ratings[i + 1]:\n            right[i] = right[i + 1] + 1\n    total = 0\n    for i in range(n):\n        total += max(left[i], right[i])    # must satisfy both\n    return total\n",
+    "cpp": "int candy(vector<int>& ratings) {\n    int n = ratings.size();\n    vector<int> left(n, 1);                // least that satisfies every left rule\n    for (int i = 1; i < n; i++)\n        if (ratings[i] > ratings[i - 1])\n            left[i] = left[i - 1] + 1;\n    vector<int> right(n, 1);               // least that satisfies every right rule\n    for (int i = n - 2; i >= 0; i--)\n        if (ratings[i] > ratings[i + 1])\n            right[i] = right[i + 1] + 1;\n    int total = 0;\n    for (int i = 0; i < n; i++)\n        total += max(left[i], right[i]);   // must satisfy both\n    return total;\n}\n"
+  },
+  "template_notes": "Worked example: ratings [1, 3, 2, 1]. Left pass: [1, 2, 1, 1], because only 3 is higher than its left neighbour. Right pass: [1, 3, 2, 1], because 2 beats 1 and 3 beats 2. The larger values are [1, 3, 2, 1], a total of 7. The peak needs 3 because its longer side has two steps down. What varies: the rule in each pass (one more than the neighbour, distance to the last special item) and how the two are joined: max for lower bounds, min for a nearest distance, a sum when both runs count. What never varies: each pass looks only at the neighbour it has just finished. The second array can be replaced by one running variable.",
+  "pitfalls": [
+    "Overwriting in the second pass instead of taking the max: this breaks the left rule at each peak.",
+    "Giving equal neighbours equal candies: the rule covers only a strictly higher rating, so an equal neighbour can go back to 1.",
+    "Adding the two passes together: the peak is then counted twice."
+  ],
+  "base": "candy",
+  "relations": []
+}

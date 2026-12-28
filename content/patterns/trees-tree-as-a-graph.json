@@ -1,0 +1,26 @@
+{
+  "id": "trees-tree-as-a-graph",
+  "idea": "Child pointers only let you walk down, but distance in a tree also goes up through the parent and then down into other branches. One traversal that records each node's parent makes every edge usable in both directions. The tree is then an ordinary unweighted graph, so BFS from the target reaches all nodes at distance 1, then 2, and so on. BFS gives the right distance because a tree has exactly one simple path between two nodes, and the seen set stops you from walking back along it.",
+  "signals": [
+    "Nodes at distance k from a given node, not from the root",
+    "Something spreads from one node to its parent and children, such as fire or infection",
+    "Nearest leaf or nearest special node to a target inside the tree"
+  ],
+  "not_when": [
+    "The distance is measured only downwards from the root: plain level-order BFS is enough.",
+    "You need the longest path over all pairs (the diameter): use one postorder pass that combines two child heights.",
+    "You need an answer from every node, not from one target: use rerooting."
+  ],
+  "template": {
+    "python": "def nodes_at_distance(root, target, k):\n    parent = {root: None}                  # pass 1: record every parent\n    stack = [root]\n    while stack:\n        node = stack.pop()\n        for child in (node.left, node.right):\n            if child:\n                parent[child] = node\n                stack.append(child)\n\n    seen = {target}                        # pass 2: BFS in all three directions\n    level = [target]\n    for _ in range(k):\n        next_level = []\n        for node in level:\n            for other in (node.left, node.right, parent[node]):\n                if other and other not in seen:\n                    seen.add(other)\n                    next_level.append(other)\n        level = next_level\n    return [node.val for node in level]\n",
+    "cpp": "vector<int> nodesAtDistance(TreeNode* root, TreeNode* target, int k) {\n    unordered_map<TreeNode*, TreeNode*> parent;   // pass 1: record every parent\n    parent[root] = nullptr;\n    vector<TreeNode*> stack = {root};\n    while (!stack.empty()) {\n        TreeNode* node = stack.back();\n        stack.pop_back();\n        for (TreeNode* child : {node->left, node->right})\n            if (child) {\n                parent[child] = node;\n                stack.push_back(child);\n            }\n    }\n\n    unordered_set<TreeNode*> seen = {target};     // pass 2: BFS in all three directions\n    vector<TreeNode*> level = {target};\n    for (int step = 0; step < k; step++) {\n        vector<TreeNode*> nextLevel;\n        for (TreeNode* node : level)\n            for (TreeNode* other : {node->left, node->right, parent[node]})\n                if (other && !seen.count(other)) {\n                    seen.insert(other);\n                    nextLevel.push_back(other);\n                }\n        level = nextLevel;\n    }\n    vector<int> values;\n    for (TreeNode* node : level) values.push_back(node->val);\n    return values;\n}\n"
+  },
+  "template_notes": "Worked example: root 3 has children 5 and 1; 5 has children 6 and 2; target 5, k = 2. Level 0 is {5}. Level 1 is {6, 2, 3}, where 3 comes from the parent link. Level 2 is {1}, because 5 is already seen when you look from 3, 6 and 2. The answer is [1]. What varies: when you stop (after k levels, at the first leaf, or when the queue is empty, which gives the time for a fire to burn everything) and what you collect. What never varies: record parents first, then BFS over left, right and parent with a seen set. The alternative without a parent map is a postorder DFS that returns the distance to the target, but it is harder to get right.",
+  "pitfalls": [
+    "No seen set: from a child you go up to the parent and straight back down, so nodes are reported at the wrong distance.",
+    "Using node values as keys when values can repeat. Use the node itself (or its pointer) as the key.",
+    "Searching for k more levels after the queue is empty: stop then and return an empty list."
+  ],
+  "base": "all-nodes-distance-k-in-binary-tree",
+  "relations": []
+}

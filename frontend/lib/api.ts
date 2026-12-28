@@ -4,16 +4,16 @@ import { useCallback, useEffect, useState } from "react";
 export async function call<T = unknown>(path: string, method = "GET", body?: unknown): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(`/api${path}`, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+    r = await fetch(`/api${path}`, { method, headers: { "X-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
   } catch {
-    throw new Error("The app's server is not responding. Check the terminal running start.sh.");
+    throw new Error("The app's server is not responding. Check that start.sh or Docker is still running.");
   }
   const text = await r.text();
   let data: unknown = null;
   try { data = JSON.parse(text); } catch { /* proxy error page */ }
   if (!r.ok) {
     const d = (data as { detail?: unknown } | null)?.detail;
-    throw new Error(typeof d === "string" ? d : r.status >= 500 ? "The app's server is not responding. Check the terminal running start.sh." : "That input was not accepted.");
+    throw new Error(typeof d === "string" ? d : r.status >= 500 ? "The app's server is not responding. Check that start.sh or Docker is still running." : "That input was not accepted.");
   }
   return data as T;
 }
@@ -35,11 +35,13 @@ export function useApi<T>(path: string | null) {
 
 export type Lang = "python" | "cpp";
 export type Status = "new" | "shaky" | "learning" | "solid";
+export type Editable = Partial<Pick<Settings, "language" | "hours" | "start" | "end">>;
 export type Settings = { language: Lang | null; hours: number; start: string; end: string; mistakes: Record<string, string> };
 export type Item = { id: number; track: string; kind: string; ref: string; title: string; minutes: number; done: number; difficulty?: string; topic?: string; url?: string };
 export type QueueItem = { id: number; track: string; kind: string; ref: string; title: string; minutes: number; priority: number };
 export type Pace = { done_hours: number; total_hours: number; delta_hours: number; days_left: number; end: string };
-export type Q = { id: string; lc: string; title: string; difficulty: string; section: string; topic: string; role?: string | null; status: Status; guide: "ready" | "flagged" | "none"; due?: string | null; note?: string | null; url: string; pattern?: string; pattern_id: string };
+export type Q = { id: string; lc: string; title: string; difficulty: string; section: string; topic: string; role?: string | null; status: Status; guide: "ready" | "flagged" | "none"; due?: string | null; note?: string | null; url: string; pattern?: string; pattern_id: string; card?: Card | null; time?: string; space?: string; tested?: number };
+export type Card = { relates: string; tests: string; trap: string };
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Step = { l: number; f: string; d: number; v: Record<string, Json>; r?: Json };
 export type Trace = { steps: Step[]; result: Json; truncated: boolean };

@@ -1,0 +1,17 @@
+{
+  "rotate-array": {
+    "relates": "It is the plainest form: one reversal of everything, then one of each part, turns 'move by k' into swaps.",
+    "tests": "Whether you find the O(1) space version and can explain why two reversals put each part in order again.",
+    "trap": "Not reducing k: with 2 items and k = 3, the second reversal would run past the end of the array."
+  },
+  "next-permutation": {
+    "relates": "It uses the reversal of Rotate Array only on the tail, after finding the dip and swapping it with the next larger item.",
+    "tests": "Whether you can derive the steps from 'change as far to the right as possible', instead of reciting them.",
+    "trap": "Skipping the tail with > instead of >=: in [1,5,5] the first 5 is then taken as the dip, and nothing larger follows."
+  },
+  "wiggle-sort-ii": {
+    "relates": "It shares only in-place swaps and index arithmetic with Rotate Array; it is really a three-way partition around the median, so it fits here loosely.",
+    "tests": "Whether you see that copies of the median must be kept apart, and can go from sorting to O(n) with quickselect.",
+    "trap": "Interleaving the two sorted halves in ascending order: [4,5,5,6] becomes 4,5,5,6 with equal neighbours. Take each half backwards."
+  }
+}

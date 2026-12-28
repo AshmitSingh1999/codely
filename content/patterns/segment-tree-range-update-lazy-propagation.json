@@ -1,0 +1,44 @@
+{
+  "id": "segment-tree-range-update-lazy-propagation",
+  "idea": "Changing every element of a range one by one is O(n). In a segment tree the range is made of about 2 log n whole blocks, so change each block's stored answer once and leave a note on it that says 'everything below still needs this change'. The children are now out of date, but nobody can read them without passing through the block. So push the note down one level just before you go below it. Each stored answer is therefore correct whenever you look at it, and work for parts you never visit is never done.",
+  "signals": [
+    "Add to, or assign, every value in a range, mixed with range queries",
+    "Book intervals one by one and report the greatest overlap after each",
+    "Shapes land on a line and rest on the highest thing below them",
+    "The total length or area covered by intervals as they come and go"
+  ],
+  "not_when": [
+    "All updates come before the first query: a difference array and one running sum are enough.",
+    "Only single elements change: use a plain segment tree or a Fenwick tree.",
+    "You only track a set of covered intervals: a sorted list of disjoint intervals is shorter to write."
+  ],
+  "template": {
+    "python": "class LazyTree:                            # add to a range, max of a range\n    def __init__(self, n):\n        self.n = n\n        self.best = [0] * (4 * n)\n        self.pending = [0] * (4 * n)       # added here, but not yet to the children\n\n    def apply(self, node, value):          # change a whole block at once\n        self.best[node] += value\n        self.pending[node] += value\n\n    def push(self, node):                  # hand the note to both children\n        self.apply(2 * node, self.pending[node])\n        self.apply(2 * node + 1, self.pending[node])\n        self.pending[node] = 0\n\n    def add(self, l, r, value):            # positions l..r, both included\n        self._add(1, 0, self.n - 1, l, r, value)\n\n    def query(self, l, r):\n        return self._query(1, 0, self.n - 1, l, r)\n\n    def _add(self, node, lo, hi, l, r, value):\n        if r < lo or hi < l:               # no overlap\n            return\n        if l <= lo and hi <= r:            # whole block inside: stop here\n            self.apply(node, value)\n            return\n        self.push(node)\n        mid = (lo + hi) // 2\n        self._add(2 * node, lo, mid, l, r, value)\n        self._add(2 * node + 1, mid + 1, hi, l, r, value)\n        self.best[node] = max(self.best[2 * node], self.best[2 * node + 1])\n\n    def _query(self, node, lo, hi, l, r):\n        if r < lo or hi < l:\n            return float(\"-inf\")\n        if l <= lo and hi <= r:\n            return self.best[node]\n        self.push(node)\n        mid = (lo + hi) // 2\n        return max(self._query(2 * node, lo, mid, l, r),\n                   self._query(2 * node + 1, mid + 1, hi, l, r))\n",
+    "cpp": "class LazyTree {                           // add to a range, max of a range\n    int n;\n    vector<int> best, pending;             // pending: added here, but not yet to the children\n\n    void apply(int node, int value) {      // change a whole block at once\n        best[node] += value;\n        pending[node] += value;\n    }\n\n    void push(int node) {                  // hand the note to both children\n        apply(2 * node, pending[node]);\n        apply(2 * node + 1, pending[node]);\n        pending[node] = 0;\n    }\n\n    void add(int node, int lo, int hi, int l, int r, int value) {\n        if (r < lo || hi < l) return;      // no overlap\n        if (l <= lo && hi <= r) {          // whole block inside: stop here\n            apply(node, value);\n            return;\n        }\n        push(node);\n        int mid = (lo + hi) / 2;\n        add(2 * node, lo, mid, l, r, value);\n        add(2 * node + 1, mid + 1, hi, l, r, value);\n        best[node] = max(best[2 * node], best[2 * node + 1]);\n    }\n\n    int query(int node, int lo, int hi, int l, int r) {\n        if (r < lo || hi < l) return INT_MIN;\n        if (l <= lo && hi <= r) return best[node];\n        push(node);\n        int mid = (lo + hi) / 2;\n        return max(query(2 * node, lo, mid, l, r),\n                   query(2 * node + 1, mid + 1, hi, l, r));\n    }\n\npublic:\n    LazyTree(int n) : n(n), best(4 * n, 0), pending(4 * n, 0) {}\n\n    void add(int l, int r, int value) {    // positions l..r, both included\n        add(1, 0, n - 1, l, r, value);\n    }\n\n    int query(int l, int r) { return query(1, 0, n - 1, l, r); }\n};\n"
+  },
+  "template_notes": "Worked example: four zeros, add 1 to [0, 3], then add 1 to [2, 3]. The first update stops at the root: best = 1, pending = 1. The second must go below the root, so the root first pushes: both children get best = 1, pending = 1. Then the right child becomes best = 2, pending = 2, and the root's best is max(1, 2) = 2. The four leaves were never touched. What varies is the pair of rules in `apply`: adding does best += v and pending += v; assigning does best = v and pending = v, replacing the older note. For the covered length of a union, each node keeps a cover count and a length; every interval is later removed exactly as it was added, so no push is needed. For coordinates up to 10^9, compress the endpoints or create nodes only when they are visited.",
+  "pitfalls": [
+    "Forgetting to push before going down in a query as well as in an update.",
+    "Assign needs a separate 'no note' value: 0 can be a real value to assign. An assign also has to replace any note that is already there.",
+    "For sums, adding v to a block changes its sum by v * length, not by v.",
+    "Half-open bookings [start, end): the last covered index is end - 1, so bookings that only touch do not overlap."
+  ],
+  "base": "my-calendar-iii",
+  "relations": [
+    {
+      "from": "my-calendar-iii",
+      "to": "falling-squares",
+      "change": "query range max, then assign it plus side"
+    },
+    {
+      "from": "falling-squares",
+      "to": "range-module",
+      "change": "assign true or false; query whole range covered"
+    },
+    {
+      "from": "my-calendar-iii",
+      "to": "rectangle-area-ii",
+      "change": "sweep x; track length with count above zero"
+    }
+  ]
+}

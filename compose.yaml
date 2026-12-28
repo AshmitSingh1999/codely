@@ -1,0 +1,22 @@
+# Start: docker compose up -d     Then open http://localhost:3210
+services:
+  app:
+    build: .
+    image: prep-forge
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PREP_PORT:-3210}:3210"  # this computer only; the app has no login
+    environment:
+      PREP_PORT: ${PREP_PORT:-3210}
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - prep-data:/app/data
+      - claude-login:/home/prep/.claude
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  prep-data:
+  claude-login:

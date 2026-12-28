@@ -1,0 +1,134 @@
+=== meta
+{"entry": "minMeetingRooms", "sample": [[[9, 14], [1, 6], [4, 9], [5, 7]]]}
+=== summary
+Given meetings as [start, end] pairs, find the smallest number of rooms that lets all of them take place at their fixed times. A meeting that starts exactly when another ends may use the same room.
+=== spot
+"How many resources are needed at once" over intervals means the highest number of overlapping intervals. Process meetings by start time and keep asking one question: which room frees up first? Repeatedly asking for the smallest end time is what a min-heap is for.
+=== hints
+- The meetings cannot be moved. At the busiest moment, how does the number of running meetings relate to the number of rooms?
+- Go through the meetings in order of start time. A new meeting can reuse a room only if some earlier meeting is over. Which single room should you check to know?
+- Keep the end times of the rooms in a min-heap. For each meeting by start time, if the smallest end time is not later than the start, remove it, since that room is reused. Then add the new end time. The heap only ever gains rooms or keeps its size, so its final size is the answer.
+=== mistakes
+- Treating touching meetings as overlapping. With [1, 5] and [5, 8] one room is enough, so the reuse test is `end <= start`.
+- Comparing only with the previous meeting in sorted order. The room that is free may belong to a much earlier meeting.
+- Sorting by end time and still using the heap. A meeting may then be placed before one that starts earlier, and the heap no longer describes one moment in time.
+- Removing every finished meeting and returning the final heap size. If you do that, you must track the largest size seen instead.
+=== followups
+- Decide only whether one room is enough (LC 252): sort by start and compare neighbours.
+- Say which room each meeting gets: store (end time, room number) in the heap.
+- A fixed number of rooms with meetings that wait (LC 2402): a second heap for free rooms.
+- Times limited to a small range: use a difference array, as in Car Pooling (LC 1094).
+=== cases
+[[[0, 30], [5, 10], [15, 20]]] => 2
+[[[7, 10], [2, 4]]] => 1
+[[[1, 5], [5, 8], [8, 9]]] => 1
+[[[3, 7], [3, 7], [3, 7]]] => 3
+[[[6, 7]]] => 1
+[[[9, 14], [1, 6], [4, 9], [5, 7]]] => 3
+[[[1, 10], [2, 3], [3, 4], [4, 5]]] => 2
+=== gen
+```python
+def gen(rng):
+    meetings = []
+    for _ in range(rng.randint(1, 9)):
+        start = rng.randint(0, 14)
+        meetings.append([start, start + rng.randint(1, 7)])
+    return [meetings]
+```
+=== approach | Count overlaps at every start | O(n²) | O(1)
+The number of running meetings only goes up when one starts, so the busiest moment is the start of some meeting. For each start time, count the meetings running then.
+```python
+def minMeetingRooms(intervals):
+    most = 0  #@a
+    for moment, _ in intervals:  #@b
+        running = 0  #@c
+        for start, end in intervals:  #@d
+            if start <= moment < end:  #@e
+                running += 1  #@f
+        most = max(most, running)  #@g
+    return most  #@h
+```
+```cpp
+class Solution {
+public:
+    int minMeetingRooms(vector<vector<int>>& intervals) {
+        int most = 0;  //@a
+        for (auto& chosen : intervals) {  //@b
+            int moment = chosen[0];  //@b
+            int running = 0;  //@c
+            for (auto& meeting : intervals) {  //@d
+                if (meeting[0] <= moment && moment < meeting[1])  //@e
+                    running++;  //@f
+            }
+            most = max(most, running);  //@g
+        }
+        return most;  //@h
+    }
+};
+```
+=== approach | Sort starts and ends separately | O(n log n) | O(n)
+To count running meetings you need not know which end belongs to which start. Walk through the sorted starts; each start needs a new room unless the earliest end not yet used has already passed.
+```python
+def minMeetingRooms(intervals):
+    starts = sorted(meeting[0] for meeting in intervals)  #@a
+    ends = sorted(meeting[1] for meeting in intervals)  #@b
+    rooms = 0  #@c
+    freed = 0  #@d
+    for start in starts:  #@e
+        if ends[freed] <= start:  #@f
+            freed += 1  #@g
+        else:
+            rooms += 1  #@h
+    return rooms  #@i
+```
+```cpp
+class Solution {
+public:
+    int minMeetingRooms(vector<vector<int>>& intervals) {
+        vector<int> starts, ends;  //@a,b
+        for (auto& meeting : intervals) {  //@a,b
+            starts.push_back(meeting[0]);  //@a
+            ends.push_back(meeting[1]);  //@b
+        }
+        sort(starts.begin(), starts.end());  //@a
+        sort(ends.begin(), ends.end());  //@b
+        int rooms = 0;  //@c
+        int freed = 0;  //@d
+        for (int start : starts) {  //@e
+            if (ends[freed] <= start)  //@f
+                freed++;  //@g
+            else
+                rooms++;  //@h
+        }
+        return rooms;  //@i
+    }
+};
+```
+=== approach | Min-heap of room end times | O(n log n) | O(n)
+Each heap entry is one room, stored as the time its latest meeting ends. If even the earliest of these is later than the new start, every room is occupied and a new one is needed. The cost matches the two sorted arrays, but the heap can also carry room numbers, so it extends to harder versions.
+```python
+def minMeetingRooms(intervals):
+    intervals.sort()  #@a
+    room_ends = []  #@b
+    for start, end in intervals:  #@c
+        if room_ends and room_ends[0] <= start:  #@d
+            heappop(room_ends)  #@e
+        heappush(room_ends, end)  #@f
+    return len(room_ends)  #@g
+```
+```cpp
+class Solution {
+public:
+    int minMeetingRooms(vector<vector<int>>& intervals) {
+        sort(intervals.begin(), intervals.end());  //@a
+        priority_queue<int, vector<int>, greater<int>> roomEnds;  //@b
+        for (auto& meeting : intervals) {  //@c
+            int start = meeting[0], end = meeting[1];  //@c
+            if (!roomEnds.empty() && roomEnds.top() <= start)  //@d
+                roomEnds.pop();  //@e
+            roomEnds.push(end);  //@f
+        }
+        return roomEnds.size();  //@g
+    }
+};
+```

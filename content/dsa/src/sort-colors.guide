@@ -1,0 +1,98 @@
+=== meta
+{"entry": "sortColors", "inplace": 0, "sample": [[2, 0, 1, 2, 1, 0]], "view": {"nums": ["low", "mid", "high"]}}
+=== summary
+The array holds only the values 0, 1 and 2. Rearrange it in place so all 0s come first, then all 1s, then all 2s, without calling a library sort.
+=== spot
+There are only three possible values, and two of them have a known home: 0s at the left end, 2s at the right end. Splitting an array in place into a few groups is partitioning, the same step quicksort uses.
+=== hints
+- With only three distinct values you never need to compare elements with each other. Seeing one element already tells you which region it belongs to.
+- Grow a block of 0s from the left and a block of 2s from the right. If those two are right, the 1s have nowhere to go but the middle.
+- Keep three boundaries: the end of the 0s, the element being examined, and the start of the 2s. Swap a 0 to the left block and move on, step over a 1, and swap a 2 to the right block without moving on, since the element that arrived has not been examined.
+=== mistakes
+- Advancing `mid` after swapping with `high`. The value that came from the right is unknown and could be a 0 or a 2.
+- Stopping when `mid` reaches `high` instead of when it passes it. The element at `high` is still unexamined.
+- Building a new array. The caller looks at the original one, and the function returns nothing.
+=== followups
+- Why is it safe to advance `mid` after swapping with `low`? Everything between `low` and `mid` is a 1, so a 1 arrives (or the element swapped with itself).
+- Use the same three-way split around a pivot in quicksort, which keeps it fast on arrays with many duplicates.
+- Handle k colours: counting takes O(n + k) time and O(k) space; partitioning around the middle colour and recursing takes O(n log k).
+=== cases
+[[2, 0, 2, 1, 1, 0]] => [0, 0, 1, 1, 2, 2]
+[[2, 0, 1]] => [0, 1, 2]
+[[0]] => [0]
+[[2, 2, 2]] => [2, 2, 2]
+[[1, 0]] => [0, 1]
+[[0, 1, 2]] => [0, 1, 2]
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(0, 2) for _ in range(rng.randint(1, 12))]]
+```
+=== approach | Two passes: count, then rewrite | O(n) | O(1)
+Count each colour, then overwrite the array with that many of each. This is not slower in big-O terms, but it reads the data twice, and it only works because equal values are interchangeable: real records could not be rebuilt from a count.
+```python
+def sortColors(nums):
+    count = [0, 0, 0]  #@a
+    for color in nums:  #@b
+        count[color] += 1  #@c
+    pos = 0  #@d
+    for color in range(3):  #@e
+        for _ in range(count[color]):  #@f
+            nums[pos] = color  #@g
+            pos += 1  #@h
+```
+```cpp
+class Solution {
+public:
+    void sortColors(vector<int>& nums) {
+        vector<int> count(3, 0);  //@a
+        for (int color : nums)  //@b
+            count[color]++;  //@c
+        int pos = 0;  //@d
+        for (int color = 0; color < 3; color++) {  //@e
+            for (int c = 0; c < count[color]; c++) {  //@f
+                nums[pos] = color;  //@g
+                pos++;  //@h
+            }
+        }
+    }
+};
+```
+=== approach | One pass: three-way partition | O(n) | O(1)
+Known as the Dutch national flag algorithm. At all times, everything before `low` is 0, `low` up to `mid - 1` is 1, everything after `high` is 2, and `mid` to `high` is unexamined. Each step shrinks the unexamined part by one.
+```python
+def sortColors(nums):
+    low = mid = 0  #@a
+    high = len(nums) - 1  #@b
+    while mid <= high:  #@c
+        if nums[mid] == 0:  #@d
+            nums[low], nums[mid] = nums[mid], nums[low]  #@e
+            low += 1  #@f
+            mid += 1  #@g
+        elif nums[mid] == 1:  #@h
+            mid += 1  #@i
+        else:
+            nums[mid], nums[high] = nums[high], nums[mid]  #@j
+            high -= 1  #@k
+```
+```cpp
+class Solution {
+public:
+    void sortColors(vector<int>& nums) {
+        int low = 0, mid = 0;  //@a
+        int high = (int)nums.size() - 1;  //@b
+        while (mid <= high) {  //@c
+            if (nums[mid] == 0) {  //@d
+                swap(nums[low], nums[mid]);  //@e
+                low++;  //@f
+                mid++;  //@g
+            } else if (nums[mid] == 1) {  //@h
+                mid++;  //@i
+            } else {
+                swap(nums[mid], nums[high]);  //@j
+                high--;  //@k
+            }
+        }
+    }
+};
+```

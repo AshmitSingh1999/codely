@@ -1,0 +1,52 @@
+{
+ "longest-substring-without-repeating-characters": {
+  "relates": "The plainest form: the right edge adds one character, and the left edge moves only until that character is unique again.",
+  "tests": "Whether you can explain why the left edge never moves back, which makes two nested loops O(n).",
+  "trap": "With a last-seen map, letting left jump backwards: in 'abba' the final 'a' was last seen at 0, but left is already 2."
+ },
+ "max-consecutive-ones-iii": {
+  "relates": "Keeps the grow-then-shrink loop of Longest Substring Without Repeating Characters, but the window is invalid when it holds more than k zeros.",
+  "tests": "Rewording 'flip at most k zeros' as 'longest stretch with at most k zeros', so nothing is ever flipped.",
+  "trap": "Restarting after the zero that breaks the limit: [0, 1, 1, 0, 1] with k = 1 then gives 3, not 4."
+ },
+ "max-consecutive-ones": {
+  "relates": "The k = 0 case of Max Consecutive Ones III: any zero empties the window, so a counter that resets to 0 replaces both pointers.",
+  "tests": "Whether you drop the window machinery when one counter and a running best already carry all the state.",
+  "trap": "Updating the best only when a zero arrives: [1, 1, 0, 1, 1, 1] then returns 2, because the last run never ends."
+ },
+ "longest-repeating-character-replacement": {
+  "relates": "Like Max Consecutive Ones III, allows k bad items, but 'bad' now means every letter except the window's most common one.",
+  "tests": "Finding the validity test: window size minus the highest letter count is the number of replacements needed.",
+  "trap": "Measuring cost against the window's first letter instead of its most common one: 'BAAA' with k = 1 then misses the answer 4."
+ },
+ "frequency-of-the-most-frequent-element": {
+  "relates": "Keeps the cost-at-most-k window of Longest Repeating Character Replacement, but sorts first and prices raising every value to a[r].",
+  "tests": "Seeing that the best target is an existing value and that the cheapest ones to raise sit just below it after sorting.",
+  "trap": "Computing a[r] * size in 32 bits: 100000 values near 100000 reach 10^10, so the product needs a 64-bit integer."
+ },
+ "longest-substring-with-at-most-k-distinct-characters": {
+  "relates": "Same loop as Longest Substring Without Repeating Characters, but repeats are fine and the window shrinks when its count map has over k keys.",
+  "tests": "Keeping counts rather than a set, so you know when the last copy of a character has left the window.",
+  "trap": "Leaving keys with count 0 in the map: its size never drops below k + 1, so the shrink loop runs too far."
+ },
+ "fruit-into-baskets": {
+  "relates": "Longest Substring with At Most K Distinct Characters with k = 2; the trees are characters and the two baskets are the limit.",
+  "tests": "Seeing through the story to 'longest subarray with at most two distinct values', since the picking itself needs no simulation.",
+  "trap": "Restarting at the third fruit type: [1, 2, 3, 2, 2] then gives 3, but dropping only the 1 leaves four trees."
+ },
+ "minimum-size-subarray-sum": {
+  "relates": "Uses the same moving edges as Longest Substring Without Repeating Characters, but records while the window is valid and then shrinks it.",
+  "tests": "Whether you move the recording step inside the shrink loop for a shortest question, and say that this relies on positive values.",
+  "trap": "Shrinking once with if instead of while: [1, 1, 1, 7] with target 7 then reports 4, but the answer is 1."
+ },
+ "minimum-window-substring": {
+  "relates": "Keeps the record-then-shrink loop of Minimum Size Subarray Sum; the sum becomes a count of required characters still missing.",
+  "tests": "Maintaining one 'missing' total so that validity is an O(1) check, not a comparison of two count maps at every step.",
+  "trap": "Lowering 'missing' for surplus copies: with t = 'ab', reading 'aa' would wrongly look complete."
+ },
+ "maximum-coins-from-k-consecutive-bags": {
+  "relates": "Keeps the running sum and forward-only left edge of Minimum Size Subarray Sum, but length is fixed at k and items are whole segments.",
+  "tests": "Proving that some best window starts at a segment's left end or finishes at a segment's right end, so few positions matter.",
+  "trap": "Trying only windows that start at a segment: [[8,10,1],[1,3,2],[5,6,4]] with k = 4 gives 9, not 10."
+ }
+}

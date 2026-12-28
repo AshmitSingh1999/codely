@@ -1,0 +1,7 @@
+{
+  "word-search-ii": {
+    "relates": "As the only question here it is the plain form: Word Search backtracking, but one shared trie replaces the single target word.",
+    "tests": "Whether you search once for all words by sharing prefixes, and then prune used-up trie branches instead of repeating dead walks.",
+    "trap": "Returning when a word is found: with words 'oat' and 'oath', the walk must continue below 'oat' or 'oath' is missed."
+  }
+}

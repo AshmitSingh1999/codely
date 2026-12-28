@@ -1,0 +1,70 @@
+{
+  "id": "bit-math-primes-and-divisors",
+  "idea": "Three small tools cover most of these questions. The sieve crosses out multiples of each prime p instead of testing each number; it can start at p*p, because a smaller multiple of p has a smaller prime factor and is already crossed out. Factorising by trial division stops at sqrt(n), because two factors above sqrt(n) would multiply to more than n, so at most one prime is left over. Euclid's gcd uses the fact that a number divides both a and b exactly when it divides both b and a % b, so the pair can shrink quickly without changing the answer.",
+  "signals": [
+    "Count or list the primes up to n or in a range",
+    "Greatest common divisor, common length or common step",
+    "The number has only certain prime factors, or ends in a certain number of zeros",
+    "Count numbers up to n divisible by a, b or c"
+  ],
+  "not_when": [
+    "You test one number for being prime: trial division up to sqrt(n) needs no sieve.",
+    "You need the n-th number built from a few primes, as in Ugly Number II: use a heap or a DP with pointers.",
+    "You need powers or combinations modulo a prime: use fast exponentiation and modular inverses."
+  ],
+  "template": {
+    "python": "def primes_up_to(n):                       # n included\n    is_prime = [True] * (n + 1)\n    primes = []\n    for p in range(2, n + 1):\n        if not is_prime[p]:\n            continue\n        primes.append(p)\n        for multiple in range(p * p, n + 1, p):    # smaller ones are already crossed out\n            is_prime[multiple] = False\n    return primes\n\ndef gcd(a, b):\n    while b:\n        a, b = b, a % b                    # the common divisors stay the same\n    return a\n\ndef prime_factors(n):                      # 12 -> [2, 2, 3]\n    factors = []\n    p = 2\n    while p * p <= n:\n        while n % p == 0:\n            factors.append(p)\n            n //= p\n        p += 1\n    if n > 1:                              # at most one factor above sqrt is left\n        factors.append(n)\n    return factors\n",
+    "cpp": "vector<int> primesUpTo(int n) {            // n included\n    vector<bool> isPrime(n + 1, true);\n    vector<int> primes;\n    for (int p = 2; p <= n; p++) {\n        if (!isPrime[p]) continue;\n        primes.push_back(p);\n        for (long long multiple = (long long)p * p; multiple <= n; multiple += p)\n            isPrime[multiple] = false;     // smaller ones are already crossed out\n    }\n    return primes;\n}\n\nint gcd(int a, int b) {\n    while (b) {\n        int r = a % b;                     // the common divisors stay the same\n        a = b;\n        b = r;\n    }\n    return a;\n}\n\nvector<int> primeFactors(int n) {          // 12 -> {2, 2, 3}\n    vector<int> factors;\n    for (int p = 2; (long long)p * p <= n; p++)\n        while (n % p == 0) {\n            factors.push_back(p);\n            n /= p;\n        }\n    if (n > 1) factors.push_back(n);       // at most one factor above sqrt is left\n    return factors;\n}\n"
+  },
+  "template_notes": "Worked example, sieve to 20: 2 crosses out 4, 6, ..., 20; 3 crosses out 9, 15 (12 and 18 are already gone); 5 * 5 is past 20, so stop. Left: 2, 3, 5, 7, 11, 13, 17, 19. gcd(48, 18): 48 % 18 = 12, 18 % 12 = 6, 12 % 6 = 0, so 6. What varies is the tool. Primes up to a limit: sieve. The factors of one number: divide them out. Things that must fit together evenly: gcd, with lcm(a, b) = a // gcd(a, b) * b. Counting multiples of a or b up to x is x // a + x // b - x // lcm(a, b), and this count only grows with x, so you can binary search for the n-th one. In n!, count the factors of 5: n // 5 + n // 25 + ..., because factors of 2 are never in short supply.",
+  "pitfalls": [
+    "0 and 1 are not prime. Also read whether the limit is included: Count Primes asks for primes strictly less than n.",
+    "p * p overflows an int in C++ when p is above 46340. Use long long.",
+    "lcm as a * b / gcd can overflow; divide first.",
+    "Forgetting the leftover: after trial division, n > 1 means that n itself is the last prime factor.",
+    "Dividing 0 by 2 for ever in Ugly Number: numbers below 1 must return false first."
+  ],
+  "base": "count-primes",
+  "relations": [
+    {
+      "from": "count-primes",
+      "to": "closest-prime-numbers-in-range",
+      "change": "scan the sieved primes; smallest adjacent gap"
+    },
+    {
+      "from": "count-primes",
+      "to": "prime-arrangements",
+      "change": "only the count matters: p! times (n-p)!"
+    },
+    {
+      "from": "count-primes",
+      "to": "ugly-number",
+      "change": "one number: divide out 2, 3, 5"
+    },
+    {
+      "from": "ugly-number",
+      "to": "factorial-trailing-zeroes",
+      "change": "count factors of 5 across 1..n"
+    },
+    {
+      "from": "count-primes",
+      "to": "find-greatest-common-divisor-of-array",
+      "change": "no sieve: Euclid on min and max"
+    },
+    {
+      "from": "find-greatest-common-divisor-of-array",
+      "to": "greatest-common-divisor-of-strings",
+      "change": "gcd of lengths, if s+t equals t+s"
+    },
+    {
+      "from": "find-greatest-common-divisor-of-array",
+      "to": "ugly-number-iii",
+      "change": "lcm to count multiples; binary search the n-th"
+    },
+    {
+      "from": "find-greatest-common-divisor-of-array",
+      "to": "counting-necklaces-burnside",
+      "change": "average m^gcd(i,n) over all n rotations"
+    }
+  ]
+}

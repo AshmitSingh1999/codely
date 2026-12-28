@@ -1,0 +1,12 @@
+{
+  "sort-an-array": {
+    "relates": "It is the plainest form: split by index, sort both halves with the same function, and merge them through a buffer.",
+    "tests": "Whether you can write a correct O(n log n) sort from memory and explain its guarantee, stability and space.",
+    "trap": "Choosing quicksort with the first element as pivot: an input that is already sorted makes it O(n^2)."
+  },
+  "sort-list": {
+    "relates": "It keeps the split and merge of Sort an Array, but finds the middle with slow and fast pointers and relinks nodes without a buffer.",
+    "tests": "Whether you pick the sort that needs no random access and combine three list skills in one solution.",
+    "trap": "Starting fast at head: on [4,2] slow stops at the second node, the first half never shrinks, and recursion never ends."
+  }
+}

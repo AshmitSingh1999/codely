@@ -1,0 +1,144 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [["MedianFinder", "addNum", "addNum", "findMedian", "addNum", "addNum", "findMedian", "addNum", "findMedian"], [[], [6], [2], [], [9], [4], [], [3], []]]}
+=== summary
+Design a class that receives integers one at a time and can report the median of everything received so far. With an even count, the median is the average of the two middle values.
+=== spot
+Data keeps arriving and you repeatedly need the middle, not the full order. Whenever you only need the boundary between a smaller half and a larger half, keep one heap on each side of it.
+=== hints
+- To answer a median query you look at one or two values. Do you need the rest to be fully sorted?
+- Split the numbers into a lower half and an upper half. You need the largest of the lower half and the smallest of the upper half, both quickly.
+- Keep the lower half in a max-heap and the upper half in a min-heap. Pass each new number through the lower heap into the upper heap, then move one back if the upper heap has become larger. The lower heap's top is the median for an odd count; otherwise average the two tops.
+=== mistakes
+- Pushing a number straight into whichever heap is smaller. It may belong on the other side, and then the halves are no longer split correctly.
+- Forgetting the sign change in Python. `heapq` is a min-heap, so the lower half stores negated values, and they must be negated again when read.
+- Averaging with integer division, which turns 1.5 into 1.
+- Keeping a list and sorting it at every query. That is O(n log n) each time.
+=== followups
+- All values lie between 0 and 100: count each value and walk the counts, O(1) memory. If only 99% do, also count how many fall below and above the range.
+- Median of a sliding window (LC 480): numbers must also leave, so delete lazily from the heaps or use a balanced tree.
+- An approximate median for data that does not fit in memory: a quantile sketch such as t-digest, or random sampling.
+=== cases
+[["MedianFinder", "addNum", "addNum", "findMedian", "addNum", "findMedian"], [[], [1], [2], [], [3], []]] => [null, null, null, 1.5, null, 2.0]
+[["MedianFinder", "addNum", "findMedian", "addNum", "findMedian"], [[], [-1], [], [-2], []]] => [null, null, -1.0, null, -1.5]
+[["MedianFinder", "addNum", "addNum", "addNum", "addNum", "findMedian"], [[], [5], [5], [5], [1], []]] => [null, null, null, null, null, 5.0]
+[["MedianFinder", "addNum", "addNum", "addNum", "findMedian", "findMedian"], [[], [9], [4], [1], [], []]] => [null, null, null, null, 4.0, 4.0]
+=== gen
+```python
+def gen(rng):
+    ops, args = ["MedianFinder", "addNum"], [[], [rng.randint(-20, 20)]]
+    for _ in range(rng.randint(1, 20)):
+        if rng.random() < 0.4:
+            ops.append("findMedian")
+            args.append([])
+        else:
+            ops.append("addNum")
+            args.append([rng.randint(-20, 20)])
+    return [ops, args]
+```
+=== driver
+```python
+def run(ops, args):
+    obj, results = None, []
+    for op, a in zip(ops, args):
+        if op == "MedianFinder":
+            obj = MedianFinder()
+            results.append(None)
+        else:
+            results.append(getattr(obj, op)(*a))
+    return results
+```
+```cpp
+struct Out { bool isNull; double value; };
+void put(ostream& o, const Out& x) { if (x.isNull) o << "null"; else o << setprecision(12) << x.value; }
+class Driver {
+public:
+    vector<Out> run(vector<string> ops, vector<vector<int>> args) {
+        MedianFinder obj;
+        vector<Out> results;
+        for (size_t i = 0; i < ops.size(); i++) {
+            Out r{true, 0};
+            if (ops[i] == "addNum") obj.addNum(args[i][0]);
+            else if (ops[i] == "findMedian") r = {false, obj.findMedian()};
+            results.push_back(r);
+        }
+        return results;
+    }
+};
+```
+=== approach | Brute force: keep a sorted list | O(n) add, O(1) median | O(n)
+Insert each number at its place, found by binary search. The search is fast, but making room shifts every later element. The median is then read from the middle.
+```python
+class MedianFinder:
+    def __init__(self):
+        self.values = []  #@a
+
+    def addNum(self, num):
+        place = bisect_left(self.values, num)  #@b
+        self.values.insert(place, num)  #@c
+
+    def findMedian(self):
+        mid = len(self.values) // 2  #@d
+        if len(self.values) % 2 == 1:  #@e
+            return float(self.values[mid])  #@f
+        return (self.values[mid - 1] + self.values[mid]) / 2  #@g
+```
+```cpp
+class MedianFinder {
+    vector<int> values;  //@a
+public:
+    void addNum(int num) {
+        auto place = lower_bound(values.begin(), values.end(), num);  //@b
+        values.insert(place, num);  //@c
+    }
+    double findMedian() {
+        int mid = (int)values.size() / 2;  //@d
+        if (values.size() % 2 == 1)  //@e
+            return values[mid];  //@f
+        return (values[mid - 1] + values[mid]) / 2.0;  //@g
+    }
+};
+```
+=== approach | Two heaps around the middle | O(log n) add, O(1) median | O(n)
+`low` is a max-heap with the smaller half, `high` a min-heap with the larger half. Sending each number through `low` first guarantees that whatever reaches `high` is the largest of the lower half, so the split stays correct. `low` holds the same number of values as `high`, or one more. In Python, the dry run shows `low` with negated values.
+```python
+class MedianFinder:
+    def __init__(self):
+        self.low = []  #@a
+        self.high = []  #@b
+
+    def addNum(self, num):
+        heappush(self.low, -num)  #@c
+        largest = -heappop(self.low)  #@d
+        heappush(self.high, largest)  #@e
+        if len(self.high) > len(self.low):  #@f
+            smallest = heappop(self.high)  #@g
+            heappush(self.low, -smallest)  #@h
+
+    def findMedian(self):
+        if len(self.low) > len(self.high):  #@i
+            return float(-self.low[0])  #@j
+        return (-self.low[0] + self.high[0]) / 2  #@k
+```
+```cpp
+class MedianFinder {
+    priority_queue<int> low;  //@a
+    priority_queue<int, vector<int>, greater<int>> high;  //@b
+public:
+    void addNum(int num) {
+        low.push(num);  //@c
+        int largest = low.top();  //@d
+        low.pop();  //@d
+        high.push(largest);  //@e
+        if (high.size() > low.size()) {  //@f
+            int smallest = high.top();  //@g
+            high.pop();  //@g
+            low.push(smallest);  //@h
+        }
+    }
+    double findMedian() {
+        if (low.size() > high.size())  //@i
+            return low.top();  //@j
+        return (low.top() + high.top()) / 2.0;  //@k
+    }
+};
+```

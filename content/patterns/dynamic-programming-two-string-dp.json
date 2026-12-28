@@ -1,0 +1,70 @@
+{
+  "id": "dynamic-programming-two-string-dp",
+  "idea": "Let dp[i][j] be the answer for the first i letters of one string and the first j letters of the other. Look only at the last letter of each prefix: either the two letters are used together, which leads to dp[i-1][j-1], or one of them is dropped, which leads to dp[i-1][j] or dp[i][j-1]. Every solution must do one of these things, so the three smaller cells cover all cases. There are only m * n pairs of prefixes, which turns an exponential search into O(m * n).",
+  "signals": [
+    "Two strings to compare, align, transform, or interleave",
+    "'Subsequence' together with a second string",
+    "Minimum number of inserts, deletes, or replaces",
+    "Match a whole text against a pattern that contains wildcards",
+    "Lengths up to about 1000, so an m * n table fits"
+  ],
+  "not_when": [
+    "You only need to know if one string is a subsequence of another: two pointers do it in O(n).",
+    "The match must be contiguous and exact: use KMP or a rolling hash. The longest common substring is still a table, but a mismatch resets the cell to 0.",
+    "A window must contain the letters in any order, as in Minimum Window Substring: use a sliding window with counts."
+  ],
+  "template": {
+    "python": "def longest_common_subsequence(a, b):\n    m, n = len(a), len(b)\n    dp = [[0] * (n + 1) for _ in range(m + 1)]   # row 0 and column 0: an empty prefix\n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if a[i - 1] == b[j - 1]:\n                dp[i][j] = dp[i - 1][j - 1] + 1              # use both letters\n            else:\n                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])   # drop one of them\n    return dp[m][n]\n\ndef edit_distance(a, b):                   # same table, different borders and choices\n    m, n = len(a), len(b)\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n    for i in range(m + 1):\n        dp[i][0] = i                             # delete everything\n    for j in range(n + 1):\n        dp[0][j] = j                             # insert everything\n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if a[i - 1] == b[j - 1]:\n                dp[i][j] = dp[i - 1][j - 1]\n            else:\n                # replace, delete from a, insert into a\n                dp[i][j] = 1 + min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1])\n    return dp[m][n]\n",
+    "cpp": "int longestCommonSubsequence(string a, string b) {\n    int m = a.size(), n = b.size();\n    vector<vector<int>> dp(m + 1, vector<int>(n + 1, 0));  // row 0 and column 0: an empty prefix\n    for (int i = 1; i <= m; i++) {\n        for (int j = 1; j <= n; j++) {\n            if (a[i - 1] == b[j - 1])\n                dp[i][j] = dp[i - 1][j - 1] + 1;             // use both letters\n            else\n                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1]);  // drop one of them\n        }\n    }\n    return dp[m][n];\n}\n\nint editDistance(string a, string b) {     // same table, different borders and choices\n    int m = a.size(), n = b.size();\n    vector<vector<int>> dp(m + 1, vector<int>(n + 1, 0));\n    for (int i = 0; i <= m; i++) dp[i][0] = i;   // delete everything\n    for (int j = 0; j <= n; j++) dp[0][j] = j;   // insert everything\n    for (int i = 1; i <= m; i++) {\n        for (int j = 1; j <= n; j++) {\n            if (a[i - 1] == b[j - 1])\n                dp[i][j] = dp[i - 1][j - 1];\n            else\n                // replace, delete from a, insert into a\n                dp[i][j] = 1 + min({dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1]});\n        }\n    }\n    return dp[m][n];\n}\n"
+  },
+  "template_notes": "What varies: what a cell stores (length, cost, count, true or false, a start index), the first row and column, and which moves are legal. What never varies: a table of (m + 1) by (n + 1), prefixes, and a decision about the last letters only. Two questions settle most problems. First, what is the answer when one string is empty? Second, which string is allowed to drop letters? To return the string itself, keep the full table and walk back from dp[m][n]. If only the value is needed, two rows are enough.",
+  "pitfalls": [
+    "Mixing up index and length: dp[i][j] talks about letters a[i - 1] and b[j - 1].",
+    "Using only the diagonal on a match when counting. In LCS and edit distance pairing equal last letters is never worse, but in Distinct Subsequences you must add both cases: use this letter of s, or skip it.",
+    "Leaving the first row and column at 0 or false. Edit distance needs 0, 1, 2, ...; in pattern matching an empty text can still match '*' or 'a*b*'.",
+    "Treating '*' the same in LC 44 and LC 10. In wildcard matching it stands alone; in regular expressions it belongs to the letter before it, so zero copies means dp[i][j - 2]."
+  ],
+  "base": "longest-common-subsequence",
+  "relations": [
+    {
+      "from": "longest-common-subsequence",
+      "to": "edit-distance",
+      "change": "minimise edits; a mismatch may also go diagonal"
+    },
+    {
+      "from": "longest-common-subsequence",
+      "to": "minimum-ascii-delete-sum-for-two-strings",
+      "change": "mismatch: pay to delete the cheaper choice"
+    },
+    {
+      "from": "longest-common-subsequence",
+      "to": "shortest-common-supersequence",
+      "change": "walk the table back, keeping unmatched letters too"
+    },
+    {
+      "from": "longest-common-subsequence",
+      "to": "distinct-subsequences",
+      "change": "count ways; only s may drop letters"
+    },
+    {
+      "from": "distinct-subsequences",
+      "to": "minimum-window-subsequence",
+      "change": "store latest start index instead of a count"
+    },
+    {
+      "from": "longest-common-subsequence",
+      "to": "interleaving-string",
+      "change": "true/false: s3's last letter comes from either"
+    },
+    {
+      "from": "edit-distance",
+      "to": "wildcard-matching",
+      "change": "true/false; '*' covers nothing or one more letter"
+    },
+    {
+      "from": "wildcard-matching",
+      "to": "regular-expression-matching",
+      "change": "'*' repeats previous letter; zero copies skips two"
+    }
+  ]
+}

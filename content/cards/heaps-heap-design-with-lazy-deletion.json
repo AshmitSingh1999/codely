@@ -1,0 +1,32 @@
+{
+  "seat-reservation-manager": {
+    "relates": "It is a plain min-heap of free seats and the starting point here; no entry ever becomes old, so lazy deletion is not needed yet.",
+    "tests": "Whether you match the operations, take the smallest and give one back, to a heap instead of searching an array.",
+    "trap": "Scanning from seat 1 on every reserve: after many reservations each call walks past all the taken seats."
+  },
+  "smallest-number-in-infinite-set": {
+    "relates": "It returns the smallest free item like Seat Reservation Manager, but a counter stands for the endless untouched numbers and the heap holds only returned ones.",
+    "tests": "Whether you can represent an infinite set with finite state: a counter plus the exceptions.",
+    "trap": "Pushing a number that is already present: addBack(5) before 5 was ever popped would make 5 come out twice."
+  },
+  "stock-price-fluctuation": {
+    "relates": "It adds changing values to Seat Reservation Manager: a map holds the price per timestamp, and heap tops that disagree are thrown away.",
+    "tests": "Whether you separate the truth from the index over it, and explain why cleaning only the top is enough.",
+    "trap": "Taking the last update as current: after prices for times 1, 2 and then a correction of 1, current must still use time 2."
+  },
+  "design-task-manager": {
+    "relates": "It uses the map-plus-stale-heap idea of Stock Price Fluctuation, but tasks can also be removed, and execTop deletes what it returns.",
+    "tests": "Whether you treat edit, remove and execute uniformly: change the map and let the heap find out later.",
+    "trap": "Breaking ties the wrong way: with tasks 101 and 102 both at priority 10, the higher id 102 must run first."
+  },
+  "design-a-food-rating-system": {
+    "relates": "It repeats the lazy heap of Stock Price Fluctuation once per cuisine, with a map from food to its cuisine and current rating.",
+    "tests": "Whether you choose the maps so that a rating change touches one heap and never scans a cuisine.",
+    "trap": "Using a max-heap of (rating, name) in C++: when ramen and sushi both have 16, it returns sushi instead of ramen."
+  },
+  "design-twitter": {
+    "relates": "It is misfiled: unlike Seat Reservation Manager it needs no central heap; the feed is a k-way merge of each followee's tweets, newest first.",
+    "tests": "Whether you merge only the newest ten from sorted lists instead of collecting and sorting every tweet.",
+    "trap": "Forgetting the user's own posts: someone who follows nobody must still see their own tweets in the feed."
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "id": "backtracking-cut-a-string-into-pieces",
+  "idea": "Splitting a string means choosing where the next cut goes. From position i, try every end: if s[i:end] is a valid piece, keep it and solve the rest from end. Every split has exactly one first piece, so trying all first pieces covers all splits once. An invalid piece is dropped at once, together with every split that begins with it. If the rule for a piece depends only on that piece, the rest of the problem depends only on i, so results can be saved per i; this is what separates an exponential search from DP.",
+  "signals": [
+    "Split a string so that every piece is valid, and return all the ways",
+    "Pieces are checked by a rule: palindrome, dictionary word, number in a range",
+    "Put operators or dots between the digits of a string",
+    "The string is short, about 20 letters or fewer"
+  ],
+  "not_when": [
+    "Only yes or no, a count, or a minimum is needed, as in Word Break or Palindrome Partitioning II: use DP on the start position.",
+    "Letters may be dropped, so the pieces do not cover the string: that is a subsequence problem.",
+    "The best split can be chosen greedily, as in Partition Labels: use the last position of each letter."
+  ],
+  "template": {
+    "python": "def palindrome_partitions(s):\n    result, path = [], []\n\n    def go(i):                                   # s[:i] is already cut into path\n        if i == len(s):\n            result.append(path[:])\n            return\n        for end in range(i + 1, len(s) + 1):\n            piece = s[i:end]\n            if piece == piece[::-1]:             # the rule for one piece\n                path.append(piece)\n                go(end)\n                path.pop()\n\n    go(0)\n    return result\n\ndef word_break_sentences(s, words):        # the rest depends only on i: save it\n    words = set(words)\n    memo = {len(s): [\"\"]}                        # one way to cut the empty rest\n\n    def go(i):                                   # all sentences for s[i:]\n        if i in memo:\n            return memo[i]\n        sentences = []\n        for end in range(i + 1, len(s) + 1):\n            piece = s[i:end]\n            if piece in words:\n                for rest in go(end):\n                    sentences.append(piece + (\" \" + rest if rest else \"\"))\n        memo[i] = sentences\n        return sentences\n\n    return go(0)\n",
+    "cpp": "vector<vector<string>> palindromePartitions(string s) {\n    vector<vector<string>> result;\n    vector<string> path;\n\n    function<void(int)> go = [&](int i) {        // s[0..i) is already cut into path\n        if (i == (int)s.size()) {\n            result.push_back(path);\n            return;\n        }\n        for (int end = i + 1; end <= (int)s.size(); end++) {\n            string piece = s.substr(i, end - i);\n            if (piece == string(piece.rbegin(), piece.rend())) {  // the rule for one piece\n                path.push_back(piece);\n                go(end);\n                path.pop_back();\n            }\n        }\n    };\n\n    go(0);\n    return result;\n}\n\nvector<string> wordBreakSentences(string s, vector<string>& wordList) {  // the rest depends only on i: save it\n    unordered_set<string> words(wordList.begin(), wordList.end());\n    unordered_map<int, vector<string>> memo;\n    memo[s.size()] = {\"\"};                       // one way to cut the empty rest\n\n    function<vector<string>(int)> go = [&](int i) {  // all sentences for the rest from i\n        if (memo.count(i)) return memo[i];\n        vector<string> sentences;\n        for (int end = i + 1; end <= (int)s.size(); end++) {\n            string piece = s.substr(i, end - i);\n            if (words.count(piece))\n                for (const string& rest : go(end))\n                    sentences.push_back(piece + (rest.empty() ? \"\" : \" \" + rest));\n        }\n        return memo[i] = sentences;\n    };\n\n    return go(0);\n}\n"
+  },
+  "template_notes": "What varies: the rule for a piece, a limit on the number of pieces, and extra state carried along (a running value, a set of used pieces, a map from pattern letters to pieces). What never varies: loop over end, check, add, recurse from end, remove. A string of length n has 2^(n - 1) splits, so without good pruning the cost is O(n * 2^n). Limit the loop when you can: an IP part has at most 3 digits, and a dictionary piece is at most as long as the longest word.",
+  "pitfalls": [
+    "Slice limits: end must reach len(s), otherwise the last piece is never tried.",
+    "Saving results per i when validity depends on earlier pieces, as in unique substrings or Word Pattern II: the state is then more than i, and the saved result is wrong.",
+    "Leading zeros in IP addresses and numbers: '0' is fine, '01' is not. Once a piece starting with '0' has been tried, stop the loop.",
+    "Expression Add Operators without the last term: for 2 + 3 * 4, carry value 5 and last term 3, so that * can compute 5 - 3 + 3 * 4."
+  ],
+  "base": "palindrome-partitioning",
+  "relations": [
+    {
+      "from": "palindrome-partitioning",
+      "to": "restore-ip-addresses",
+      "change": "exactly four pieces, each 0-255, no leading zero"
+    },
+    {
+      "from": "palindrome-partitioning",
+      "to": "word-break-ii",
+      "change": "piece is a word; save results per start"
+    },
+    {
+      "from": "restore-ip-addresses",
+      "to": "expression-add-operators",
+      "change": "any piece count; carry value and last term"
+    },
+    {
+      "from": "palindrome-partitioning",
+      "to": "split-a-string-into-the-max-number-of-unique-substrings",
+      "change": "piece must be unused; maximise the piece count"
+    },
+    {
+      "from": "split-a-string-into-the-max-number-of-unique-substrings",
+      "to": "word-pattern-ii",
+      "change": "pattern letter fixes its piece; two-way map"
+    }
+  ]
+}

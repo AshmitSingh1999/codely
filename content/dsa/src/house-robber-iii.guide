@@ -1,0 +1,112 @@
+=== meta
+{"entry": "rob", "types": ["tree"], "sample": [[2, 8, 1, 1, 3, null, 9]]}
+=== summary
+The houses form a binary tree, and each holds some money. You may not rob two houses joined directly by an edge. Return the most you can take.
+=== spot
+A take-it-or-leave-it choice on a tree, where the choice at a node restricts only its children. Each subtree can report a small summary to its parent, so it is a postorder traversal that returns two values.
+=== hints
+- Consider only the root. If you rob it, what does that forbid? If you do not, what are you free to do below it?
+- To decide at a node, you need two facts about each child: the best for its subtree if it is robbed, and the best if it is not. One combined number cannot tell you both.
+- Visit children before parents and return both totals from every node. Robbing a node adds its money to the "not robbed" totals of its children. Not robbing it adds the better of the two totals from each child, chosen separately. The answer is the better total at the root.
+=== mistakes
+- Comparing the sums of alternate levels. In the sample the levels give 15 and 9, but the best is 8 + 9 = 17, taken from different levels.
+- Assuming that a node you skip must have robbed children. Each child is free to be robbed or not, so take the larger of its two totals.
+- Returning only the best total from each subtree. The parent cannot tell whether that total used the child, so it cannot know if robbing itself is allowed.
+- Storing results in a map keyed by `node.val`. Values repeat; key by the node itself, or avoid the map as below.
+=== followups
+- Houses in a line (LC 198) or a circle (LC 213): the same choice on a simpler shape.
+- Return which houses were robbed: walk down from the root again, comparing the two stored totals at each node.
+- Any tree, not only binary (maximum weight independent set on a tree): sum over all children in the same way. On a general graph the problem is NP-hard.
+- Very deep trees: use an explicit stack to avoid running out of call stack.
+=== cases
+[[3, 2, 3, null, 3, null, 1]] => 7
+[[3, 4, 5, 1, 3, null, 1]] => 9
+[[5]] => 5
+[[4, 1, null, 2, null, 3]] => 7
+[[0, 0, 0]] => 0
+[[1, 10, 10]] => 20
+[[2, 8, 1, 1, 3, null, 9]] => 17
+=== gen
+```python
+def gen(rng):
+    out = [rng.randint(0, 12)]
+    frontier, left = 1, rng.randint(0, 9)
+    while frontier and left > 0:
+        grown = 0
+        for _ in range(2 * frontier):
+            if left > 0 and rng.random() < 0.7:
+                out.append(rng.randint(0, 12))
+                left -= 1
+                grown += 1
+            else:
+                out.append(None)
+        frontier = grown
+    while out[-1] is None:
+        out.pop()
+    return [out]
+```
+=== approach | Plain recursion: rob it or skip it | O(1.62ⁿ) | O(h)
+Either rob this node and continue from its grandchildren, or skip it and continue from its children. Each node is reached both from its parent and from its grandparent, so work doubles up on the way down. On a tree that is one long chain, the number of calls grows like the Fibonacci numbers. h is the height of the tree.
+```python
+def rob(root):
+    if not root:  #@a
+        return 0  #@b
+    take = root.val  #@c
+    if root.left:  #@d
+        take += rob(root.left.left) + rob(root.left.right)  #@e
+    if root.right:  #@f
+        take += rob(root.right.left) + rob(root.right.right)  #@g
+    skip = rob(root.left) + rob(root.right)  #@h
+    return max(take, skip)  #@i
+```
+```cpp
+class Solution {
+public:
+    int rob(TreeNode* root) {
+        if (!root)  //@a
+            return 0;  //@b
+        int take = root->val;  //@c
+        if (root->left)  //@d
+            take += rob(root->left->left) + rob(root->left->right);  //@e
+        if (root->right)  //@f
+            take += rob(root->right->left) + rob(root->right->right);  //@g
+        int skip = rob(root->left) + rob(root->right);  //@h
+        return max(take, skip);  //@i
+    }
+};
+```
+=== approach | Postorder returning two totals | O(n) | O(h)
+Each call returns a pair: `take`, the best for this subtree if its top house is robbed, and `skip`, the best if it is not. The parent can combine these without looking at grandchildren, so each node is visited once. Storing the plain recursion's results in a map also gives O(n) time, but needs O(n) extra space.
+```python
+def rob(root):
+    def best_pair(node):  #@a
+        if not node:  #@b
+            return 0, 0  #@c
+        left_take, left_skip = best_pair(node.left)  #@d
+        right_take, right_skip = best_pair(node.right)  #@e
+        take = node.val + left_skip + right_skip  #@f
+        skip = max(left_take, left_skip) + max(right_take, right_skip)  #@g
+        return take, skip  #@h
+
+    take, skip = best_pair(root)  #@i
+    return max(take, skip)  #@j
+```
+```cpp
+class Solution {
+    pair<int, int> bestPair(TreeNode* node) {  //@a
+        if (!node)  //@b
+            return {0, 0};  //@c
+        auto [leftTake, leftSkip] = bestPair(node->left);  //@d
+        auto [rightTake, rightSkip] = bestPair(node->right);  //@e
+        int take = node->val + leftSkip + rightSkip;  //@f
+        int skip = max(leftTake, leftSkip) + max(rightTake, rightSkip);  //@g
+        return {take, skip};  //@h
+    }
+
+public:
+    int rob(TreeNode* root) {
+        auto [take, skip] = bestPair(root);  //@i
+        return max(take, skip);  //@j
+    }
+};
+```

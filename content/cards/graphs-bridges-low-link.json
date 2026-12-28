@@ -1,0 +1,7 @@
+{
+  "critical-connections-in-a-network": {
+    "relates": "It is the pattern with nothing added: one connected graph, one DFS with low values, and the answer is exactly the list of bridges.",
+    "tests": "Whether you can define low[v] precisely and explain why low[v] > disc[u] proves that no other route exists.",
+    "trap": "Writing >= in the test: in the triangle 0-1-2, low[1] equals disc[0], so edge 0-1 is wrongly reported as critical."
+  }
+}

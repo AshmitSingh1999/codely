@@ -1,0 +1,75 @@
+{
+  "id": "backtracking-fill-slots-prune-invalid-choices",
+  "idea": "See the answer as a row of empty slots and fill them one at a time, trying every choice for the next slot. Before going deeper, check the choice against the rules. If a partial answer already breaks a rule that later choices cannot repair, drop the whole branch. That is why pruning is safe: it removes only branches that contain no solution, and everything else is still tried. Keep the rules in sets or counters so that each check takes O(1), and undo them after the call so that the next choice starts from the same state.",
+  "signals": [
+    "Place items on a board so that none conflict",
+    "Build every valid string or arrangement of a fixed length",
+    "Split items into k groups that all have the same sum",
+    "Give each node, cell, or item one of a few labels under rules",
+    "Small limits: n up to about 16, or a 9 by 9 board"
+  ],
+  "not_when": [
+    "Only the number of results is needed and states repeat: use DP, or bitmask DP over the used items.",
+    "Any order is allowed and the only rule is 'use each item once': use permutations with a used set.",
+    "Two colours are enough: use BFS two-colouring, which is linear."
+  ],
+  "template": {
+    "python": "def solve_n_queens(n):                     # slot: a row; choice: a column\n    result, columns = [], []                     # columns[r]: column of the queen in row r\n    used, down, up = set(), set(), set()         # taken columns and both kinds of diagonal\n\n    def go(r):\n        if r == n:\n            result.append(columns[:])\n            return\n        for c in range(n):\n            if c in used or r - c in down or r + c in up:\n                continue                         # prune: later queens cannot repair a clash\n            columns.append(c)\n            used.add(c); down.add(r - c); up.add(r + c)\n            go(r + 1)\n            columns.pop()\n            used.remove(c); down.remove(r - c); up.remove(r + c)\n\n    go(0)\n    return result\n\ndef can_partition(nums, k):                # slot: a number; choice: a bucket\n    total = sum(nums)\n    if total % k:\n        return False\n    side = total // k\n    nums = sorted(nums, reverse=True)            # large numbers first: dead ends show up early\n    buckets = [0] * k\n\n    def go(i):\n        if i == len(nums):\n            return True                          # none is above side, so all equal side\n        for b in range(k):\n            if buckets[b] + nums[i] <= side:\n                buckets[b] += nums[i]\n                if go(i + 1):\n                    return True\n                buckets[b] -= nums[i]\n            if buckets[b] == 0:\n                break                            # all empty buckets are the same: one try is enough\n        return False\n\n    return go(0)\n",
+    "cpp": "vector<vector<int>> solveNQueens(int n) {  // slot: a row; choice: a column\n    vector<vector<int>> result;\n    vector<int> columns;                         // columns[r]: column of the queen in row r\n    vector<bool> used(n), down(2 * n), up(2 * n);  // taken columns and both kinds of diagonal\n\n    function<void(int)> go = [&](int r) {\n        if (r == n) {\n            result.push_back(columns);\n            return;\n        }\n        for (int c = 0; c < n; c++) {\n            if (used[c] || down[r - c + n] || up[r + c])\n                continue;                        // prune: later queens cannot repair a clash\n            columns.push_back(c);\n            used[c] = down[r - c + n] = up[r + c] = true;\n            go(r + 1);\n            columns.pop_back();\n            used[c] = down[r - c + n] = up[r + c] = false;\n        }\n    };\n\n    go(0);\n    return result;\n}\n\nbool canPartition(vector<int> nums, int k) {  // slot: a number; choice: a bucket\n    int total = accumulate(nums.begin(), nums.end(), 0);\n    if (total % k) return false;\n    int side = total / k;\n    sort(nums.rbegin(), nums.rend());            // large numbers first: dead ends show up early\n    vector<int> buckets(k, 0);\n\n    function<bool(int)> go = [&](int i) {\n        if (i == (int)nums.size()) return true;  // none is above side, so all equal side\n        for (int b = 0; b < k; b++) {\n            if (buckets[b] + nums[i] <= side) {\n                buckets[b] += nums[i];\n                if (go(i + 1)) return true;\n                buckets[b] -= nums[i];\n            }\n            if (buckets[b] == 0) break;          // all empty buckets are the same: one try is enough\n        }\n        return false;\n    };\n\n    return go(0);\n}\n"
+  },
+  "template_notes": "What varies: what a slot is (a position, row, cell, vertex, or item), what the choices are, and whether you need all solutions, a count, one solution, or the smallest cost. For one solution, return true as soon as a call succeeds and leave the state filled in. What never varies: check, place, recurse, undo. Speed comes from three habits: fill the most limited slot first, check rules in O(1), and try only one of several choices that are equivalent, such as empty buckets or unused colours. For a smallest cost, also stop a branch that is already no better than the best answer.",
+  "pitfalls": [
+    "Undoing only part of the state, for example the column but not the diagonals. The undo must mirror the placement exactly.",
+    "Testing a rule that is only true at the end. In Generate Parentheses the check during building is 'close < open'; 'open equals close' belongs to the finished string.",
+    "Skipping the symmetry check: k equal empty buckets, or m unused colours, repeat the same search many times.",
+    "In Sudoku, undoing after success: once a call returns true, return at once so the board stays filled."
+  ],
+  "base": "generate-parentheses",
+  "relations": [
+    {
+      "from": "generate-parentheses",
+      "to": "remove-invalid-parentheses",
+      "change": "letters are given: keep or drop, fewest drops"
+    },
+    {
+      "from": "generate-parentheses",
+      "to": "n-queens",
+      "change": "slot is a row; sets block columns, diagonals"
+    },
+    {
+      "from": "n-queens",
+      "to": "n-queens-ii",
+      "change": "count the boards instead of saving them"
+    },
+    {
+      "from": "n-queens",
+      "to": "sudoku-solver",
+      "change": "sets for row, column, box; stop at first"
+    },
+    {
+      "from": "n-queens",
+      "to": "m-coloring-problem",
+      "change": "slot is a vertex; neighbours block its colour"
+    },
+    {
+      "from": "m-coloring-problem",
+      "to": "graph-coloring-minimum-colors",
+      "change": "no fixed m: minimise the colours used"
+    },
+    {
+      "from": "generate-parentheses",
+      "to": "partition-to-k-equal-sum-subsets",
+      "change": "choice is a bucket; each sum is capped"
+    },
+    {
+      "from": "partition-to-k-equal-sum-subsets",
+      "to": "matchsticks-to-square",
+      "change": "the same with k fixed at 4"
+    },
+    {
+      "from": "partition-to-k-equal-sum-subsets",
+      "to": "optimal-account-balancing",
+      "change": "choice is an opposite debt; minimise transfers made"
+    }
+  ]
+}

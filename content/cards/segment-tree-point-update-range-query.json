@@ -1,0 +1,22 @@
+{
+  "range-sum-query-mutable": {
+    "relates": "It is the plain form: the index is the array position, the operation is a sum, and updates and queries simply alternate.",
+    "tests": "Whether you can weigh O(1) update with O(n) sum against prefix sums, and then reach O(log n) for both.",
+    "trap": "Adding the new value instead of the difference: for [1, 3, 5], update(1, 2) must make the total 8, not 11."
+  },
+  "create-sorted-array-through-instructions": {
+    "relates": "It keeps the Fenwick sums of Range Sum Query - Mutable, but the index is now a value, so a prefix sum counts smaller numbers inserted earlier.",
+    "tests": "Whether you see that inserting into a sorted array need not be simulated, because its cost depends only on two counts.",
+    "trap": "Counting equal numbers as greater: for [3, 3] the second cost is 0, so greater is i - prefix(x), not i - prefix(x - 1)."
+  },
+  "longest-increasing-subsequence-ii": {
+    "relates": "Like Create Sorted Array, it indexes the tree by value and goes left to right, but stores the best length and takes a range max, not a sum.",
+    "tests": "Whether you see why the usual patience-sorting LIS fails once adjacent values may differ by at most k, and choose a range max instead.",
+    "trap": "Querying the wrong window: the previous value must lie in [x - k, x - 1], so include neither x itself nor indexes below the first valid value."
+  },
+  "maximum-sum-queries": {
+    "relates": "It keeps the value-indexed max of Longest Increasing Subsequence II, but sorts points and queries by nums1 and takes a suffix max over compressed nums2.",
+    "tests": "Whether you can remove one of two conditions by sorting offline, so that the tree has to handle only the other one.",
+    "trap": "Answering a query before adding every point with nums1 equal to its x: the condition is >=, so ties must be inserted first."
+  }
+}

@@ -1,0 +1,52 @@
+{
+ "last-stone-weight": {
+  "relates": "Plainest form: everything is available from the start, so you pop the two largest stones and push back the difference.",
+  "tests": "Whether you see that the largest stone keeps changing after each smash, so one initial sort is not enough.",
+  "trap": "Reading the top of the heap at the end without checking it: [1, 1] leaves no stones, and the answer is 0."
+ },
+ "ipo": {
+  "relates": "Takes the largest item like Last Stone Weight, but projects enter the heap only once your capital covers them.",
+  "tests": "Whether you combine two orders: sort by required capital to unlock projects, and a heap by profit to choose among them.",
+  "trap": "Subtracting required capital from w: for k = 2, w = 0, profits [1,2,3], capital [0,1,1] that gives 3, but capital is only a threshold: 4 is right."
+ },
+ "minimum-number-of-refueling-stops": {
+  "relates": "Unlocks stations by distance as IPO unlocks projects by capital, but pops the largest only when the fuel does not reach further.",
+  "tests": "Whether you can decide late: drive past stations, remember them, and refuel from the best one only when forced to.",
+  "trap": "Ending the loop at the last station: the stretch from there to the target may still need stops from the heap."
+ },
+ "single-threaded-cpu": {
+  "relates": "Unlocks tasks by arrival time as IPO unlocks projects by capital, then runs the shortest one, using the index to break ties.",
+  "tests": "Whether you can simulate a clock with two orders: tasks sorted by arrival, and waiting tasks in a heap by duration.",
+  "trap": "Moving the clock one unit at a time while idle: with arrivals at 1 and 1000000000 this times out; jump to the next arrival."
+ },
+ "maximum-subsequence-score": {
+  "relates": "Sorts to control one factor as IPO does, but by nums2 descending: each new value is the minimum, and the heap keeps the k largest nums1.",
+  "tests": "Whether you fix the minimum first, so the only remaining question is the largest sum among the items seen so far.",
+  "trap": "Choosing the k largest of nums1 first: for [1, 3, 3, 2] and [2, 1, 3, 4] with k = 3 that scores 8, but 12 is possible."
+ },
+ "furthest-building-you-can-reach": {
+  "relates": "Decides late like Minimum Number of Refueling Stops, but turns the heap around: when ladders run out, the smallest climb so far is paid in bricks.",
+  "tests": "Whether you can change an earlier choice cheaply, keeping ladders on the largest climbs without knowing what comes next.",
+  "trap": "Using ladders on the first climbs for good: heights [1, 2, 10] with 1 brick and 1 ladder then stops at index 1, not 2."
+ },
+ "reorganize-string": {
+  "relates": "Pops the largest like Last Stone Weight, but the heap holds letter counts, and the letter just used waits one step before returning.",
+  "tests": "Whether you see that the most frequent letter decides if an answer exists, and that it must be placed early.",
+  "trap": "Pushing the used letter back at once: for \"aab\" the a is still among the largest and may be placed twice in a row."
+ },
+ "distant-barcodes": {
+  "relates": "Is Reorganize String with numbers in place of letters, and with a promise that a valid arrangement exists.",
+  "tests": "Whether you recognise the same problem, and can fill even positions, then odd ones, in O(n) once the most frequent value goes first.",
+  "trap": "Filling even positions, then odd ones, in value order: [1, 2, 2] becomes 1, 2, 2; starting with the most frequent value gives 2, 1, 2."
+ },
+ "task-scheduler": {
+  "relates": "Extends the waiting rule of Reorganize String from one step to n slots, and lets the CPU idle when nothing is ready.",
+  "tests": "Whether you can move from simulating to counting: the most frequent task builds a frame, and other tasks fill its gaps.",
+  "trap": "Returning the frame size alone: for AABBCC with n = 1 the formula gives 5, but six tasks need at least 6 slots."
+ },
+ "longest-happy-string": {
+  "relates": "Relaxes Reorganize String: a letter may appear twice in a row, and letters that no longer fit are simply left out.",
+  "tests": "Whether you can change the blocking rule: skip the most frequent letter only when the last two characters are already that letter.",
+  "trap": "Stopping once the top letter is blocked: for a = 1, b = 1, c = 7 you end at \"cc\" instead of an answer like \"ccaccbcc\"."
+ }
+}

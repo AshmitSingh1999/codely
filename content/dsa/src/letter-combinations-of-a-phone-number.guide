@@ -1,0 +1,115 @@
+=== meta
+{"entry": "letterCombinations", "compare": "sorted", "sample": ["23"], "view": {"digits": ["index"]}}
+=== summary
+On an old phone keypad, each digit from 2 to 9 stands for three or four letters. Return every word that the given digits could spell, one letter per digit and in the order of the digits.
+=== spot
+"All combinations" with one independent choice per position is a decision tree: the depth is the position, and the branches are the letters of that digit. Depth-first search with one shared path walks the tree. No start index is needed, because every level has its own set of choices.
+=== hints
+- For "23", write down all the answers in a systematic order. What stays fixed while the last letter changes?
+- The number of digits varies, so you cannot write one loop per digit. Which technique gives you a loop inside a loop to any depth?
+- Handle one digit per level. For each of its letters, add the letter to the shared path, go on to the next digit, then remove the letter. When every digit has a letter, save the path as a word.
+=== mistakes
+- Returning [""] for empty input. No digits means no words, so handle that case first.
+- Saving the word but not returning, so the code goes on to read a digit past the end.
+- Getting the keypad wrong: 7 (pqrs) and 9 (wxyz) have four letters, the others three.
+- Looping over all letters of all digits in one call. Each level must use only the letters of its own digit.
+=== followups
+- Keep only real words from a dictionary: walk a trie alongside the path and stop when no word has the prefix.
+- Only the number of combinations is needed: multiply the letter counts.
+- Produce the words lazily: turn the search into a generator, or count in a mixed base of 3 and 4.
+- Pressing a key several times selects a letter (LC 2266): count the ways with dynamic programming.
+=== cases
+["23"] => ["ad", "ae", "af", "bd", "be", "bf", "cd", "ce", "cf"]
+[""] => []
+["2"] => ["a", "b", "c"]
+["7"] => ["p", "q", "r", "s"]
+["22"] => ["aa", "ab", "ac", "ba", "bb", "bc", "ca", "cb", "cc"]
+=== gen
+```python
+def gen(rng):
+    return ["".join(rng.choice("23456789") for _ in range(rng.randint(0, 4)))]
+```
+=== approach | Grow all prefixes one digit at a time | O(n·4^n) | O(n·4^n)
+Keep the list of all words for the digits so far, and extend each one by every letter of the next digit. The time is already the best possible, since the output has that size. The drawback is memory: whole levels of unfinished words are held at once.
+```python
+def letterCombinations(digits):
+    if not digits:  #@a
+        return []  #@b
+    letters = ["", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"]  #@c
+    words = [""]  #@d
+    for digit in digits:  #@e
+        longer = []  #@f
+        for word in words:  #@g
+            for letter in letters[int(digit)]:  #@h
+                longer.append(word + letter)  #@i
+        words = longer  #@j
+    return words  #@k
+```
+```cpp
+class Solution {
+public:
+    vector<string> letterCombinations(string digits) {
+        if (digits.empty())  //@a
+            return {};  //@b
+        vector<string> letters = {"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};  //@c
+        vector<string> words = {""};  //@d
+        for (char digit : digits) {  //@e
+            vector<string> longer;  //@f
+            for (string& word : words) {  //@g
+                for (char letter : letters[digit - '0'])  //@h
+                    longer.push_back(word + letter);  //@i
+            }
+            words = longer;  //@j
+        }
+        return words;  //@k
+    }
+};
+```
+=== approach | Backtracking, one digit per level | O(n·4^n) | O(n) besides the output
+A single path serves the whole search: choose a letter, explore the remaining digits, undo the choice. There are at most 4^n words, and joining each costs n. The time equals the first approach, but only one unfinished word exists at any moment.
+```python
+def letterCombinations(digits):
+    if not digits:  #@a
+        return []  #@b
+    letters = ["", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"]  #@c
+    words = []  #@d
+    path = []  #@e
+
+    def spell(index):  #@f
+        if index == len(digits):  #@g
+            words.append("".join(path))  #@h
+            return  #@i
+        for letter in letters[int(digits[index])]:  #@j
+            path.append(letter)  #@k
+            spell(index + 1)  #@l
+            path.pop()  #@m
+
+    spell(0)  #@n
+    return words  #@o
+```
+```cpp
+class Solution {
+    vector<string> letters = {"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};  //@c
+    vector<string> words;  //@d
+    string path;  //@e
+
+    void spell(string& digits, int index) {  //@f
+        if (index == (int)digits.size()) {  //@g
+            words.push_back(path);  //@h
+            return;  //@i
+        }
+        for (char letter : letters[digits[index] - '0']) {  //@j
+            path.push_back(letter);  //@k
+            spell(digits, index + 1);  //@l
+            path.pop_back();  //@m
+        }
+    }
+public:
+    vector<string> letterCombinations(string digits) {
+        if (digits.empty())  //@a
+            return {};  //@b
+        spell(digits, 0);  //@n
+        return words;  //@o
+    }
+};
+```

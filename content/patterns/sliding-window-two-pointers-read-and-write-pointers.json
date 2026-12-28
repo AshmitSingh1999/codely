@@ -1,0 +1,54 @@
+{
+  "id": "sliding-window-two-pointers-read-and-write-pointers",
+  "idea": "Read every item in order, and write only the ones you keep, at the next free place. The writer can never pass the reader, because at most one item is written for each item read, so nothing unread is overwritten. Everything before the write pointer is the finished answer at all times. When merging into the same array, the free space is at the back, so fill from the back: there the writer cannot catch the unread items either.",
+  "signals": [
+    "Remove, compact or partition items 'in place' with O(1) extra space",
+    "Return the new length; the rest of the array does not matter",
+    "The array is sorted, and duplicates or extra copies must go",
+    "One array has spare room at the end for the other"
+  ],
+  "not_when": [
+    "Two pointers move towards each other to find a pair: that is two pointers from both ends.",
+    "The answer is a contiguous stretch of the input: use a sliding window.",
+    "Items must be removed from a linked list: change links, do not copy values."
+  ],
+  "template": {
+    "python": "def keep_at_most(a, k):                    # sorted array, at most k copies of each\n    w = 0                                  # a[:w] is the finished answer\n    for x in a:\n        if w < k or a[w - k] != x:         # the keep test: this is what changes\n            a[w] = x\n            w += 1\n    return w\n\ndef sort_three(a):                         # a[:low] = 0, a[low:mid] = 1, a[high+1:] = 2\n    low, mid, high = 0, 0, len(a) - 1\n    while mid <= high:\n        if a[mid] == 0:\n            a[low], a[mid] = a[mid], a[low]\n            low += 1\n            mid += 1                       # what came from low is a 1, or a[mid] itself\n        elif a[mid] == 2:\n            a[mid], a[high] = a[high], a[mid]\n            high -= 1                      # mid stays: the new item is unread\n        else:\n            mid += 1\n\ndef merge_into(a, m, b, n):                # a has room for b at its end\n    i, j, w = m - 1, n - 1, m + n - 1\n    while j >= 0:                          # b is empty: the rest of a is in place\n        if i >= 0 and a[i] > b[j]:\n            a[w] = a[i]\n            i -= 1\n        else:\n            a[w] = b[j]\n            j -= 1\n        w -= 1\n",
+    "cpp": "int keepAtMost(vector<int>& a, int k) {    // sorted array, at most k copies of each\n    int w = 0;                             // a[0..w) is the finished answer\n    for (int x : a)\n        if (w < k || a[w - k] != x) {      // the keep test: this is what changes\n            a[w] = x;\n            w++;\n        }\n    return w;\n}\n\nvoid sortThree(vector<int>& a) {           // [0,low) = 0, [low,mid) = 1, (high,end) = 2\n    int low = 0, mid = 0, high = (int)a.size() - 1;\n    while (mid <= high) {\n        if (a[mid] == 0) {\n            swap(a[low], a[mid]);\n            low++;\n            mid++;                         // what came from low is a 1, or a[mid] itself\n        } else if (a[mid] == 2) {\n            swap(a[mid], a[high]);\n            high--;                        // mid stays: the new item is unread\n        } else {\n            mid++;\n        }\n    }\n}\n\nvoid mergeInto(vector<int>& a, int m, const vector<int>& b, int n) {\n    int i = m - 1, j = n - 1, w = m + n - 1;  // a has room for b at its end\n    while (j >= 0) {                       // b is empty: the rest of a is in place\n        if (i >= 0 && a[i] > b[j]) {\n            a[w] = a[i];\n            i--;\n        } else {\n            a[w] = b[j];\n            j--;\n        }\n        w--;\n    }\n}\n"
+  },
+  "template_notes": "What varies is the keep test. It looks at the item alone (not equal to val, not zero) or compares it with what was already written: in a sorted array, a[w - k] equals x exactly when k copies of x are already kept. If the dropped items must survive, swap instead of overwriting. With three classes there are two write positions, one from each end. What never varies: say what each region holds before you code, and every step must keep that true.",
+  "pitfalls": [
+    "Two copies allowed: comparing with a[r - 2] instead of a[w - 2]. On [1,1,1,2,2,3] an earlier write has already changed it, and a 2 is lost.",
+    "Sort Colors: moving mid forward after a swap with the high end. The item that arrived has not been looked at yet.",
+    "Merge Sorted Array from the front: it overwrites items of the first array that are still needed.",
+    "Merge Sorted Array: stopping when the first array runs out. Items left in the second must still be copied; the opposite case needs nothing."
+  ],
+  "base": "remove-element",
+  "relations": [
+    {
+      "from": "remove-element",
+      "to": "move-zeroes",
+      "change": "swap instead of overwrite, so zeros survive"
+    },
+    {
+      "from": "remove-element",
+      "to": "remove-duplicates-from-sorted-array",
+      "change": "keep if different from the last kept item"
+    },
+    {
+      "from": "remove-duplicates-from-sorted-array",
+      "to": "remove-duplicates-from-sorted-array-ii",
+      "change": "compare with the item kept two back"
+    },
+    {
+      "from": "move-zeroes",
+      "to": "sort-colors",
+      "change": "three classes: a second write pointer from behind"
+    },
+    {
+      "from": "remove-element",
+      "to": "merge-sorted-array",
+      "change": "two readers, one writer moving from the back"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "sliding-window-two-pointers-count-valid-windows",
+  "idea": "Fix the right end r and let l be the smallest start that still gives a valid window. If making a window smaller keeps it valid, then every start from l to r works too, so exactly r - l + 1 valid windows end at r. Adding these up counts each window once, by its right end. 'Exactly k' lacks that property, because shrinking can break it, but 'at most k' has it, and exactly(k) = atMost(k) - atMost(k - 1).",
+  "signals": [
+    "'Count the subarrays' or 'how many substrings', not the longest one",
+    "The rule survives shrinking: at most k, product or sum below a limit with positive values",
+    "'Exactly k' odd numbers, distinct values or ones",
+    "n is too large to list all O(n^2) subarrays"
+  ],
+  "not_when": [
+    "A sum equal to k with negative values: the window rule fails. Use prefix sums with a hash map.",
+    "Only the best length is wanted: use the longest or shortest valid window, with the same loop.",
+    "The rule survives growing instead ('at least k', 'contains all'): count l starts per r after shrinking while valid, or subtract from the total."
+  ],
+  "template": {
+    "python": "def product_less_than(a, k):               # positive values\n    if k <= 1:\n        return 0                           # no product of positives is below 1\n    count = 0\n    l = 0\n    product = 1\n    for r in range(len(a)):\n        product *= a[r]\n        while product >= k:\n            product //= a[l]\n            l += 1\n        count += r - l + 1                 # starts l..r all work for this end\n    return count\n\ndef at_most(a, k):                         # subarrays with at most k distinct values\n    count = 0\n    l = 0\n    freq = defaultdict(int)\n    for r in range(len(a)):\n        freq[a[r]] += 1\n        while len(freq) > k:\n            freq[a[l]] -= 1\n            if freq[a[l]] == 0:\n                del freq[a[l]]             # so len(freq) stays the distinct count\n            l += 1\n        count += r - l + 1\n    return count\n\ndef exactly(a, k):\n    return at_most(a, k) - at_most(a, k - 1)\n",
+    "cpp": "long long productLessThan(const vector<int>& a, int k) {  // positive values\n    if (k <= 1)\n        return 0;                          // no product of positives is below 1\n    long long count = 0;\n    int l = 0;\n    long long product = 1;\n    for (int r = 0; r < (int)a.size(); r++) {\n        product *= a[r];\n        while (product >= k) {\n            product /= a[l];\n            l++;\n        }\n        count += r - l + 1;                // starts l..r all work for this end\n    }\n    return count;\n}\n\nlong long atMost(const vector<int>& a, int k) {  // at most k distinct values\n    long long count = 0;\n    int l = 0;\n    unordered_map<int, int> freq;\n    for (int r = 0; r < (int)a.size(); r++) {\n        freq[a[r]]++;\n        while ((int)freq.size() > k) {\n            freq[a[l]]--;\n            if (freq[a[l]] == 0)\n                freq.erase(a[l]);          // so freq.size() stays the distinct count\n            l++;\n        }\n        count += r - l + 1;\n    }\n    return count;\n}\n\nlong long exactly(const vector<int>& a, int k) {\n    return atMost(a, k) - atMost(a, k - 1);\n}\n"
+  },
+  "template_notes": "Only the summary and the test change: a product, a count of odd numbers, a map of values. What never varies: shrink until valid, then add r - l + 1. It may add 0, when the window is empty. For a value in a range, such as a maximum between left and right, the same subtraction works on bounds: count(max <= right) - count(max < left). There a too-large value can never be repaired, so l jumps past it instead of moving one step at a time.",
+  "pitfalls": [
+    "Adding 1 per valid window position instead of r - l + 1: that misses all the shorter windows ending at r.",
+    "Trying to track 'exactly k' with one window. Shrinking can go too far, and starts are missed.",
+    "Subarray Product with k <= 1: no window is ever valid. Return 0 first, or l runs past r.",
+    "Counts of subarrays reach n^2 / 2: use long long in C++ unless the limits are small."
+  ],
+  "base": "subarray-product-less-than-k",
+  "relations": [
+    {
+      "from": "subarray-product-less-than-k",
+      "to": "count-number-of-nice-subarrays",
+      "change": "exactly k odds: subtract two at-most counts"
+    },
+    {
+      "from": "count-number-of-nice-subarrays",
+      "to": "subarrays-with-k-different-integers",
+      "change": "count distinct values with a map"
+    },
+    {
+      "from": "count-number-of-nice-subarrays",
+      "to": "number-of-subarrays-with-bounded-maximum",
+      "change": "subtract two bounds; a large value resets l"
+    }
+  ]
+}

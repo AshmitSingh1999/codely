@@ -1,0 +1,7 @@
+{
+  "kth-ancestor-of-a-tree-node": {
+    "relates": "It is the jump table alone: build the 2^j-th ancestors once, then answer each query from the set bits of k.",
+    "tests": "Whether you see that many queries on a fixed tree justify n log n preprocessing, and can split k into powers of two.",
+    "trap": "Jumping on after leaving the tree: when v is already -1, up[j][-1] in Python silently reads the last node instead of returning -1."
+  }
+}

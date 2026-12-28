@@ -1,0 +1,150 @@
+=== meta
+{"entry": "myAtoi", "sample": [" -2147483649"], "view": {"s": ["i"]}}
+=== summary
+Read a 32-bit signed integer from the start of a string: skip leading spaces, accept one optional sign, then take digits until something else appears. No digits means 0, and values outside the 32-bit range become the nearest limit.
+=== spot
+A parsing question with fixed stages: spaces, sign, digits, stop. There is no clever algorithm; it tests whether you handle edge cases and avoid overflow *before* it happens.
+=== hints
+- Write down the stages of a valid prefix in order. For each stage, what lets you move on, and what ends the parse?
+- Adding a digit multiplies the value by ten and adds the digit. If the result might not fit, checking it afterwards is too late. Can you tell beforehand?
+- Use one index that only moves forward: past the spaces, past at most one sign, then through the digits. Before adding each digit, compare the value with a tenth of the limit (and, if equal, the digit with the limit's last digit). If it would not fit, return the limit for that sign.
+=== mistakes
+- Multiplying first and checking afterwards in a 32-bit type. Signed overflow in C++ is undefined, so the check itself cannot be trusted.
+- Accepting several signs, or spaces after the sign. "+-12" and "- 5" both give 0.
+- Skipping other characters to find a number. "words 987" is 0, because parsing stops at the first character that does not fit.
+- Reading `s[i]` without checking that `i` is inside the string. Empty and all-space inputs reach the end early.
+- Using Python's `isdigit()`, which also accepts characters such as "²" that `int()` rejects. Compare with "0" and "9".
+=== followups
+- Reverse the digits of an integer (LC 7): the same overflow check before each step.
+- Decimals and exponents (LC 65, Valid Number): more stages, so an explicit state table is clearer than nested conditions.
+- Another base: accept digits below the base and use the base in place of ten, in the limit check as well.
+=== cases
+["42"] => 42
+["   -042"] => -42
+["1337c0d3"] => 1337
+["0-1"] => 0
+["words and 987"] => 0
+["+-12"] => 0
+["- 5"] => 0
+["   "] => 0
+[""] => 0
+["+7"] => 7
+["2147483647"] => 2147483647
+["2147483648"] => 2147483647
+["-2147483647"] => -2147483647
+["-2147483648"] => -2147483648
+["-91283472332"] => -2147483648
+["99999999999999999999999999"] => 2147483647
+["00000000000012"] => 12
+[" -2147483649"] => -2147483648
+=== gen
+```python
+def gen(rng):
+    kind = rng.random()
+    if kind < 0.35:
+        number = str(2**31 + rng.randint(-15, 15))
+    elif kind < 0.5:
+        number = str(rng.randint(0, 10**14))
+    else:
+        number = "".join(rng.choice("0123456789") for _ in range(rng.randint(0, 5)))
+    lead = " " * rng.choice([0, 0, 1, 3])
+    sign = rng.choice(["", "", "-", "-", "+", "+-", "- "])
+    tail = rng.choice(["", "", " ", "x9", ".5", "-3", " 12"])
+    return [lead + sign + number + tail]
+```
+=== approach | Use a wider type and clamp | O(n) | O(1)
+Every solution must read the text once, so there is no slower version worth showing. This one takes the easy way with overflow: hold the value in 64 bits and compare after each digit. Stopping at the first value out of range means that even a very long number cannot overflow the wider type.
+```python
+def myAtoi(s):
+    i = 0  #@a
+    while i < len(s) and s[i] == " ":  #@b
+        i += 1  #@c
+    sign = 1  #@d
+    if i < len(s) and s[i] in "+-":  #@e
+        if s[i] == "-":  #@f
+            sign = -1  #@g
+        i += 1  #@h
+    signed_value = 0  #@i
+    while i < len(s) and "0" <= s[i] <= "9":  #@j
+        signed_value = signed_value * 10 + sign * int(s[i])  #@k
+        if signed_value > 2**31 - 1:  #@l
+            return 2**31 - 1  #@m
+        if signed_value < -(2**31):  #@n
+            return -(2**31)  #@o
+        i += 1  #@p
+    return signed_value  #@q
+```
+```cpp
+class Solution {
+public:
+    int myAtoi(string s) {
+        int i = 0, n = s.size();  //@a
+        while (i < n && s[i] == ' ')  //@b
+            i++;  //@c
+        int sign = 1;  //@d
+        if (i < n && (s[i] == '+' || s[i] == '-')) {  //@e
+            if (s[i] == '-')  //@f
+                sign = -1;  //@g
+            i++;  //@h
+        }
+        long long signedValue = 0;  //@i
+        while (i < n && s[i] >= '0' && s[i] <= '9') {  //@j
+            signedValue = signedValue * 10 + sign * (s[i] - '0');  //@k
+            if (signedValue > INT_MAX)  //@l
+                return INT_MAX;  //@m
+            if (signedValue < INT_MIN)  //@n
+                return INT_MIN;  //@o
+            i++;  //@p
+        }
+        return (int)signedValue;  //@q
+    }
+};
+```
+=== approach | Check before adding each digit | O(n) | O(1)
+Works entirely in 32 bits, which is what interviewers usually ask for. `value` is the number without its sign. The next step gives `value * 10 + digit`, and that exceeds 2147483647 exactly when `value` is above 214748364, or equals it and the digit is above 7. The negative limit is 2147483648 without its sign, and it is caught by the same test: the digit 8 is above 7, so the function returns the limit, which is the exact answer.
+```python
+def myAtoi(s):
+    limit = 2**31 - 1  #@a
+    i = 0  #@b
+    while i < len(s) and s[i] == " ":  #@c
+        i += 1  #@d
+    sign = 1  #@e
+    if i < len(s) and s[i] in "+-":  #@f
+        if s[i] == "-":  #@g
+            sign = -1  #@h
+        i += 1  #@i
+    value = 0  #@j
+    while i < len(s) and "0" <= s[i] <= "9":  #@k
+        digit = int(s[i])  #@l
+        if value > limit // 10 or (value == limit // 10 and digit > limit % 10):  #@m
+            return limit if sign == 1 else -limit - 1  #@n
+        value = value * 10 + digit  #@o
+        i += 1  #@p
+    return sign * value  #@q
+```
+```cpp
+class Solution {
+public:
+    int myAtoi(string s) {
+        const int limit = INT_MAX;  //@a
+        int i = 0, n = s.size();  //@b
+        while (i < n && s[i] == ' ')  //@c
+            i++;  //@d
+        int sign = 1;  //@e
+        if (i < n && (s[i] == '+' || s[i] == '-')) {  //@f
+            if (s[i] == '-')  //@g
+                sign = -1;  //@h
+            i++;  //@i
+        }
+        int value = 0;  //@j
+        while (i < n && s[i] >= '0' && s[i] <= '9') {  //@k
+            int digit = s[i] - '0';  //@l
+            if (value > limit / 10 || (value == limit / 10 && digit > limit % 10))  //@m
+                return sign == 1 ? limit : -limit - 1;  //@n
+            value = value * 10 + digit;  //@o
+            i++;  //@p
+        }
+        return sign * value;  //@q
+    }
+};
+```

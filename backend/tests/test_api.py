@@ -1,4 +1,5 @@
 import io
+import json
 import time
 
 import openpyxl
@@ -65,7 +66,7 @@ def test_tier_change_rebuilds_queue(api):
         assert db.one(con, "SELECT 1 x FROM queue WHERE ref='min-cost-to-connect-all-points'")
     api.put(f"/api/patterns/{pid}/tier", json={"tier": "C"})
     with db.session() as con:
-        assert not db.one(con, "SELECT 1 x FROM queue WHERE ref='min-cost-to-connect-all-points'")
+        assert db.one(con, "SELECT priority p FROM queue WHERE ref='min-cost-to-connect-all-points'")["p"] == 4  # after the month
 
 
 def test_foreign_pages_are_refused(api):
@@ -112,3 +113,38 @@ def test_mock_feedback(api, monkeypatch):
         time.sleep(0.01)
     assert api.get("/api/mocks").json()[0]["job"]["result"] == {"overall": "ok"}
     assert "def f(): pass" in seen["p"]
+
+
+def test_plan_dates_can_be_chosen(api):
+    s = api.put("/api/settings", json={"start": "2027-03-01", "end": "2027-03-20"}).json()
+    assert (s["start"], s["end"]) == ("2027-03-01", "2027-03-20")
+    p = api.get("/api/plan").json()
+    assert p["calendar"][0]["date"] == "2027-03-01" and len(p["calendar"]) == 20
+    assert any(i["kind"] == "story" for d in p["calendar"] for i in d["items"])
+    assert api.put("/api/settings", json={"end": "2027-03-02"}).status_code == 400
+    assert api.get("/api/settings").json()["end"] == "2027-03-20"
+
+
+def test_today_follows_the_browser_time_zone(api):
+    seen = {api.get("/api/export.xlsx", headers={"x-timezone": z}).headers["content-disposition"] for z in ("Etc/GMT+12", "Pacific/Kiritimati")}
+    assert len(seen) == 2  # 26 hours apart, so never the same date
+    assert api.get("/api/today", headers={"x-timezone": "../etc/passwd"}).status_code == 200
+
+
+def test_interview_pack(api, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    assert api.get("/api/interview").json() == {"crew": [], "packs": []}
+    (tmp_path / "plugins").mkdir()
+    (tmp_path / "crew/agents").mkdir(parents=True)
+    (tmp_path / "crew/agents/interview-coach.md").write_text("---\nname: x\n---\n\nCOACH RULES")
+    (tmp_path / "plugins/installed_plugins.json").write_text(json.dumps({"plugins": {"crewdeck@crewdeck": [{"installPath": str(tmp_path / "crew")}]}}))
+    seen = {}
+    monkeypatch.setattr(agent, "ask", lambda prompt, *a, **k: seen.setdefault("p", prompt) and {"summary": "ok"})
+    assert api.post("/api/interview", json={"company": " ", "role": "SDE-3"}).status_code == 400
+    api.post("/api/interview", json={"company": "Acme", "role": "SDE-3", "background": "built a queue"})
+    for _ in range(200):
+        if (j := api.get("/api/interview").json()["packs"][0])["status"] != "running":
+            break
+        time.sleep(0.01)
+    assert j["status"] == "done" and j["param"] == "Acme, SDE-3"
+    assert "COACH RULES" in seen["p"] and "name: x" not in seen["p"] and "built a queue" in seen["p"]

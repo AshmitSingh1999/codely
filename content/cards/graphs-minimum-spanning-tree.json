@@ -1,0 +1,27 @@
+{
+  "minimum-spanning-tree": {
+    "relates": "It is the plainest form: the edges are given, the graph is connected, and only the total cost is asked.",
+    "tests": "Whether you can justify the greedy choice with the cut property, and choose Kruskal or Prim by how dense the graph is.",
+    "trap": "Adding an edge without comparing roots: a cheap edge inside one group closes a cycle and wastes its cost."
+  },
+  "connecting-cities-with-minimum-cost": {
+    "relates": "It is Minimum Spanning Tree again, except that the cities may be impossible to connect, which must return -1.",
+    "tests": "Whether you prove connectivity by counting n - 1 accepted edges instead of running a second search.",
+    "trap": "Forgetting that cities are numbered from 1: a parent array of size n fails on city n."
+  },
+  "min-cost-to-connect-all-points": {
+    "relates": "Unlike Minimum Spanning Tree no edges are listed: every pair of points is one, priced by Manhattan distance.",
+    "tests": "Whether you notice that the graph is complete, so O(n^2) Prim with an array beats sorting every edge.",
+    "trap": "Joining each point to its nearest neighbour: two far-apart pairs stay separate, because no edge links the groups."
+  },
+  "optimize-water-distribution-in-a-village": {
+    "relates": "It turns Connecting Cities With Minimum Cost into a graph that is always connected, by adding node 0 whose edges are well prices.",
+    "tests": "Whether you remodel a cost on a node as an edge, so the plain MST solves it unchanged.",
+    "trap": "Building only the cheapest well and piping from it: another house's own well can be cheaper than its pipe."
+  },
+  "find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree": {
+    "relates": "It runs Minimum Spanning Tree many times: once normally, then with each edge left out, then with each edge forced in.",
+    "tests": "Whether you translate 'in every MST' and 'in some MST' into two checks on the total weight.",
+    "trap": "Sorting edges without saving their original indexes: the answer must list positions in the input, not in the sorted order."
+  }
+}

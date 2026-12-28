@@ -1,0 +1,12 @@
+{
+  "non-overlapping-intervals": {
+    "relates": "It is the plainest form: sort by end, keep every interval that starts at or after the last kept end, and subtract from n.",
+    "tests": "Whether you turn fewest removals into most kept, and can defend sorting by end with an exchange argument.",
+    "trap": "Sorting by start and keeping the first: [1,10], [2,3], [4,5] then needs two removals instead of one."
+  },
+  "minimum-number-of-arrows-to-burst-balloons": {
+    "relates": "It runs the same loop as Non-overlapping Intervals, but touching balloons share an arrow, and the kept count itself is the answer.",
+    "tests": "Whether you see that the fewest shared points equals the most intervals that are completely separate.",
+    "trap": "Starting a new arrow with >= instead of >: [1,2] and [2,3] need one arrow at 2, not two."
+  }
+}

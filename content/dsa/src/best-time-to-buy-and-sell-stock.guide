@@ -1,0 +1,79 @@
+=== meta
+{"entry": "maxProfit", "sample": [[8, 3, 6, 1, 4, 9, 2]], "view": {"prices": ["buy", "sell", "day"]}}
+=== summary
+Given one price per day, find the largest profit from buying once and selling on a later day. If no trade makes money, the answer is 0.
+=== spot
+You want the largest difference `later - earlier`. For a fixed later element, only one fact about the past matters: the smallest value so far. A single running value is enough.
+=== hints
+- Suppose you have already decided to sell on a particular day. Which earlier day would you buy on?
+- The best buying price for a selling day is the lowest price before it. You do not need to search for it again each day if you carry it along.
+- Go through the days once, holding the lowest price so far and the best profit so far. Treat each day as the selling day first, then let its price lower the minimum.
+=== mistakes
+- Subtracting the overall minimum from the overall maximum. The maximum may come before the minimum, and you cannot sell before you buy.
+- Returning a negative number when prices only fall. Not trading is allowed, so the profit starts at 0.
+- Resetting the best profit when a new low appears. A new low only affects later sales; the earlier trade still counts.
+=== followups
+- Unlimited trades (LC 122): add up every rise from one day to the next.
+- At most two or k trades (LC 123, LC 188): track the best balance for each number of trades, both holding and not holding.
+- A rest day after each sale (LC 309): a small state machine.
+- Relation to Kadane (LC 53): the profit is the largest subarray sum of the day-to-day changes.
+=== cases
+[[7, 1, 5, 3, 6, 4]] => 5
+[[7, 6, 4, 3, 1]] => 0
+[[5]] => 0
+[[2, 9, 1, 4]] => 7
+[[3, 3, 3]] => 0
+[[8, 3, 6, 1, 4, 9, 2]] => 8
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(0, 20) for _ in range(rng.randint(1, 10))]]
+```
+=== approach | Brute force: every buy and sell pair | O(n²) | O(1)
+Try each buying day with each later selling day. For every buying day it scans the whole future again.
+```python
+def maxProfit(prices):
+    best = 0  #@a
+    for buy in range(len(prices)):  #@b
+        for sell in range(buy + 1, len(prices)):  #@c
+            best = max(best, prices[sell] - prices[buy])  #@d
+    return best  #@e
+```
+```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        int best = 0;  //@a
+        for (int buy = 0; buy < (int)prices.size(); buy++) {  //@b
+            for (int sell = buy + 1; sell < (int)prices.size(); sell++)  //@c
+                best = max(best, prices[sell] - prices[buy]);  //@d
+        }
+        return best;  //@e
+    }
+};
+```
+=== approach | One pass with the lowest price so far | O(n) | O(1)
+Fix the selling day instead of the buying day. **Why one number is enough:** for a given selling day, swapping any other earlier purchase for the cheapest one can only raise the profit. So `prices[day] - cheapest` is the best trade that ends on that day, and the answer is the best of these over all days.
+```python
+def maxProfit(prices):
+    cheapest = prices[0]  #@a
+    best = 0  #@b
+    for day in range(1, len(prices)):  #@c
+        best = max(best, prices[day] - cheapest)  #@d
+        cheapest = min(cheapest, prices[day])  #@e
+    return best  #@f
+```
+```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        int cheapest = prices[0];  //@a
+        int best = 0;  //@b
+        for (int day = 1; day < (int)prices.size(); day++) {  //@c
+            best = max(best, prices[day] - cheapest);  //@d
+            cheapest = min(cheapest, prices[day]);  //@e
+        }
+        return best;  //@f
+    }
+};
+```

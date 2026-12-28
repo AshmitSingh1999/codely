@@ -1,0 +1,139 @@
+=== meta
+{"entry": "maxEnvelopes", "sample": [[[4, 5], [4, 6], [6, 7], [2, 3], [6, 4]]], "view": {"dp": ["i", "j"], "tails": ["pos"]}}
+=== summary
+Each envelope has a width and a height. One fits into another only if both sides are strictly smaller, and envelopes may not be turned. Find how many you can put inside each other.
+=== spot
+A longest chain where two values must both grow, and the input order means nothing. Sort to settle one of the values, and what remains is the longest increasing subsequence on the other. With up to 10⁵ envelopes, comparing all pairs is too slow.
+=== hints
+- You may choose the order of the envelopes yourself. If they were arranged by width, which condition would still have to be checked?
+- After sorting by width it looks like the longest increasing subsequence of the heights. But two envelopes of equal width must never both be used. Can the sort order of equal widths rule that out for you?
+- Sort by width ascending, and by height descending where the widths are equal. Then take only the heights and find the longest strictly increasing subsequence using smallest tails and binary search.
+=== mistakes
+- Sorting equal widths by ascending height. In the sample, (4, 5) and (4, 6) would then both be counted, although neither fits into the other.
+- Greedily nesting into the next envelope that fits after sorting. A tall, narrow envelope can block a longer chain.
+- Searching for the first tail greater than the height. Equal heights would then extend the chain; the search must stop at the first tail that is not smaller.
+- Taking `tails` for the actual chain. Only its length is meaningful.
+=== followups
+- Envelopes may be turned: swap the sides of each one so the smaller comes first, then solve as before.
+- Boxes with three dimensions (LC 1691 allows turning them): sorting removes only one dimension, so fall back to the O(n²) table, or use a tree structure for the remaining two.
+- Return the chain: keep indices in `tails` and a link to the previous index for each envelope.
+=== cases
+[[[5, 4], [6, 4], [6, 7], [2, 3]]] => 3
+[[[1, 1], [1, 1], [1, 1]]] => 1
+[[[4, 5], [4, 6], [6, 7], [2, 3], [6, 4]]] => 3
+[[[3, 4]]] => 1
+[[[2, 9], [3, 8], [4, 7]]] => 1
+[[[1, 5], [1, 6], [1, 7]]] => 1
+[[[3, 4], [1, 2], [2, 3]]] => 3
+=== gen
+```python
+def gen(rng):
+    top = rng.choice([4, 9, 20])
+    return [[[rng.randint(1, top), rng.randint(1, top)] for _ in range(rng.randint(1, 9))]]
+```
+=== approach | Plain recursion: what fits inside this one? | O(2ⁿ) | O(n)
+`nest(outer)` is the size of the largest set of nested envelopes with envelope `outer` on the outside. Try every envelope that fits directly inside it. Both sides shrink strictly at each step, so the recursion always ends, but the same envelope is solved again below every larger one.
+```python
+def maxEnvelopes(envelopes):
+    def nest(outer):  #@a
+        width, height = envelopes[outer]  #@b
+        best = 1  #@c
+        for i in range(len(envelopes)):  #@d
+            if envelopes[i][0] < width and envelopes[i][1] < height:  #@e
+                best = max(best, 1 + nest(i))  #@f
+        return best  #@g
+
+    answer = 0  #@h
+    for outer in range(len(envelopes)):  #@i
+        answer = max(answer, nest(outer))  #@j
+    return answer  #@k
+```
+```cpp
+class Solution {
+    int nest(int outer, const vector<vector<int>>& envelopes) {  //@a
+        int width = envelopes[outer][0], height = envelopes[outer][1];  //@b
+        int best = 1;  //@c
+        for (int i = 0; i < (int)envelopes.size(); i++) {  //@d
+            if (envelopes[i][0] < width && envelopes[i][1] < height)  //@e
+                best = max(best, 1 + nest(i, envelopes));  //@f
+        }
+        return best;  //@g
+    }
+
+public:
+    int maxEnvelopes(vector<vector<int>>& envelopes) {
+        int answer = 0;  //@h
+        for (int outer = 0; outer < (int)envelopes.size(); outer++)  //@i
+            answer = max(answer, nest(outer, envelopes));  //@j
+        return answer;  //@k
+    }
+};
+```
+=== approach | Sort, then a table over pairs | O(n²) | O(n)
+After sorting by width, everything that could fit inside envelope `i` comes before it. `dp[i]` is the size of the largest nesting with envelope `i` on the outside. For each earlier envelope `j`, check both sides, because the widths can still be equal. Correct, but too slow for 10⁵ envelopes.
+```python
+def maxEnvelopes(envelopes):
+    order = sorted(envelopes)  #@a
+    dp = [1] * len(order)  #@b
+    for i in range(len(order)):  #@c
+        for j in range(i):  #@d
+            if order[j][0] < order[i][0] and order[j][1] < order[i][1]:  #@e
+                dp[i] = max(dp[i], dp[j] + 1)  #@f
+    return max(dp)  #@g
+```
+```cpp
+class Solution {
+public:
+    int maxEnvelopes(vector<vector<int>>& envelopes) {
+        vector<vector<int>> order = envelopes;  //@a
+        sort(order.begin(), order.end());  //@a
+        vector<int> dp(order.size(), 1);  //@b
+        for (int i = 0; i < (int)order.size(); i++) {  //@c
+            for (int j = 0; j < i; j++) {  //@d
+                if (order[j][0] < order[i][0] && order[j][1] < order[i][1])  //@e
+                    dp[i] = max(dp[i], dp[j] + 1);  //@f
+            }
+        }
+        return *max_element(dp.begin(), dp.end());  //@g
+    }
+};
+```
+=== approach | Sort, then smallest tails on the heights | O(n log n) | O(n)
+Sort by width ascending and, for equal widths, by height descending. Within one width the heights now go down, so a strictly increasing run of heights can use at most one of them. Any increasing sequence of heights therefore also has strictly increasing widths, and the widths can be ignored.
+
+`tails[k]` is the smallest outer height of any nesting of `k + 1` envelopes seen so far. The tails are strictly increasing, so binary search finds the first one that is not smaller than `height`. The new envelope goes around the nesting just before that place and gives a smaller, more useful outer height for its size; if every tail is smaller, a larger nesting begins.
+
+`tails` need not be a real nesting. Each entry says only that some nesting of that size has this outer height, and replacing one entry leaves the claims of the others true. So its length is the answer even when its contents do not fit together. In the sample it ends as [3, 4, 7]: the 4 belongs to (6, 4), which arrived after (6, 7) and does not fit into it.
+```python
+def maxEnvelopes(envelopes):
+    order = sorted(envelopes, key=lambda e: (e[0], -e[1]))  #@a
+    tails = []  #@b
+    for width, height in order:  #@c
+        pos = bisect_left(tails, height)  #@d
+        if pos == len(tails):  #@e
+            tails.append(height)  #@f
+        else:
+            tails[pos] = height  #@g
+    return len(tails)  #@h
+```
+```cpp
+class Solution {
+public:
+    int maxEnvelopes(vector<vector<int>>& envelopes) {
+        vector<vector<int>> order = envelopes;  //@a
+        sort(order.begin(), order.end(), [](const vector<int>& a, const vector<int>& b) {  //@a
+            return a[0] != b[0] ? a[0] < b[0] : a[1] > b[1];  //@a
+        });  //@a
+        vector<int> tails;  //@b
+        for (const vector<int>& envelope : order) {  //@c
+            int height = envelope[1];  //@c
+            int pos = lower_bound(tails.begin(), tails.end(), height) - tails.begin();  //@d
+            if (pos == (int)tails.size())  //@e
+                tails.push_back(height);  //@f
+            else
+                tails[pos] = height;  //@g
+        }
+        return tails.size();  //@h
+    }
+};
+```

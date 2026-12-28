@@ -1,0 +1,32 @@
+{
+  "transpose-matrix": {
+    "relates": "It is the plainest index exercise: cell (r, c) of the input becomes cell (c, r) of the output.",
+    "tests": "Whether you build the result with swapped dimensions and can state when an in-place version is possible.",
+    "trap": "Assuming a square: a 2 x 3 matrix becomes 3 x 2, so swapping inside the input is not possible."
+  },
+  "rotate-image": {
+    "relates": "It performs Transpose Matrix in place on a square and then reverses each row, which together is a clockwise quarter turn.",
+    "tests": "Whether you can break a rotation into two simple steps and check them on one cell: (r, c) goes to (c, n-1-r).",
+    "trap": "Looping over all pairs in the transpose: each pair is swapped twice, and the matrix does not change."
+  },
+  "spiral-matrix": {
+    "relates": "It only reads, like Transpose Matrix, but in rings: four borders move inwards after each side is walked.",
+    "tests": "Whether you keep a clear meaning for the four borders, instead of testing a visited grid at each step.",
+    "trap": "Leaving out the check before the way back: the single row [1,2,3] is printed as 1,2,3,2,1."
+  },
+  "diagonal-traverse": {
+    "relates": "It walks the whole grid like Spiral Matrix, but in groups of equal r + c, changing direction for every group.",
+    "tests": "Whether you find what all cells of one diagonal share, which makes the walk a simple loop over r + c.",
+    "trap": "Testing the top border before the right one when moving up: at the top-right corner you must go down, not right."
+  },
+  "set-matrix-zeroes": {
+    "relates": "It edits in place like Rotate Image, but cells are not swapped: the first row and column store which lines to clear.",
+    "tests": "Whether you separate reading from writing, and find O(1) space inside the input itself.",
+    "trap": "Using m[0][0] for both row 0 and column 0: in [[1,0],[1,1]] this wrongly clears the first column too."
+  },
+  "game-of-life": {
+    "relates": "It delays its writes like Set Matrix Zeroes, but every cell stores its own note: old state in bit 0, new state in bit 1.",
+    "tests": "Whether you can make simultaneous updates in place, and discuss an endless board stored as a set of live cells.",
+    "trap": "Counting a neighbour's full value: a cell that is alive and stays alive holds 3 and adds 3 live neighbours. Use & 1."
+  }
+}

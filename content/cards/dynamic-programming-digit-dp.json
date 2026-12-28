@@ -1,0 +1,27 @@
+{
+  "numbers-at-most-n-given-digit-set": {
+    "relates": "It is the plainest form: the property is only 'use these digits', so nothing is carried apart from the tight flag.",
+    "tests": "Whether you separate shorter numbers from those of full length, and stop when n's own digit is not allowed.",
+    "trap": "Padding short numbers with zeros: '0' is not in the set, so count shorter lengths separately or carry a started flag."
+  },
+  "number-of-digit-one": {
+    "relates": "It keeps the tight flag of Numbers At Most N Given Digit Set, allows all digits, and carries the ones written so far.",
+    "tests": "Whether you count occurrences rather than numbers, so the state must know how many ones the prefix already has.",
+    "trap": "Counting numbers that contain a 1: 11 contributes two, so for n = 13 the answer is 6, not 5."
+  },
+  "count-of-integers": {
+    "relates": "It replaces Number of Digit One's counter by a digit sum, and subtracts the count below num1 from the count up to num2.",
+    "tests": "Whether you turn two ranges, one on the value and one on the digit sum, into one bounded count used twice.",
+    "trap": "Parsing num1 to compute num1 - 1 in C++: it can have 23 digits; count up to num1 and check num1 separately."
+  },
+  "count-numbers-with-unique-digits": {
+    "relates": "The limit is 10^n, so the tight flag of Numbers At Most N Given Digit Set disappears and only the used digits matter.",
+    "tests": "Whether you see that a short product, 9 * 9 * 8 and so on, replaces the whole dp.",
+    "trap": "Giving the first digit 10 choices: zero cannot lead, so there are 81 such two-digit numbers, not 90."
+  },
+  "k-th-smallest-in-lexicographical-order": {
+    "relates": "It counts numbers under a prefix, as Numbers At Most N Given Digit Set counts under a bound, then uses those counts to move.",
+    "tests": "Whether you treat the numbers as a ten-way tree and skip whole subtrees, instead of sorting strings.",
+    "trap": "Overflow in C++ while widening a prefix: multiplying by 10 can pass the int limit when n is 10^9."
+  }
+}

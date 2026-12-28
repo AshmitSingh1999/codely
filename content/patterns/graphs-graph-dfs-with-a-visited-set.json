@@ -1,0 +1,61 @@
+{
+  "id": "graphs-graph-dfs-with-a-visited-set",
+  "idea": "A graph can lead you back to a node you have already seen, so a tree-style recursion could run forever. A visited set fixes that: mark a node when you enter it, and enter only unmarked nodes. Each node is entered once and each edge is looked at at most once from each side, so the cost is O(V + E). It reaches everything it should: if some reachable node were missed, look at the first missed node on a path to it; the node before it was visited and would have tried that edge. On top of this walk you can carry something down each edge, such as a time or a ratio, or build something, such as a copy.",
+  "signals": [
+    "Can everything be reached from one start?",
+    "Copy or explore a structure that may contain cycles",
+    "Edges carry a value, and you combine values along a path",
+    "The input is a list of pairs or an adjacency list"
+  ],
+  "not_when": [
+    "The fewest edges or steps: BFS.",
+    "The smallest total weight: Dijkstra. DFS finds some path, not the best.",
+    "Only 'are these two connected?' while edges keep arriving: union-find.",
+    "An order that respects dependencies, or a cycle in a directed graph: topological sort, or DFS with three states.",
+    "The graph is a tree: you can drop the set and only avoid going back to the parent."
+  ],
+  "template": {
+    "python": "def reachable(g, start):                # g[u]: neighbours of u\n    seen = set()\n    def dfs(u):\n        seen.add(u)                     # mark on entry, before the loop\n        for v in g[u]:\n            if v not in seen:\n                dfs(v)\n    dfs(start)\n    return seen\n\ndef clone(node):                        # the visited set becomes a map\n    copy = {}                           # original -> its copy\n    def dfs(u):\n        copy[u] = Node(u.val)           # store it before the neighbours\n        for v in u.neighbors:\n            if v not in copy:\n                dfs(v)\n            copy[u].neighbors.append(copy[v])\n        return copy[u]\n    return dfs(node) if node else None\n\ndef quotient(g, u, target, seen):          # g[u][v] = u / v; carry a value on edges\n    if u == target:\n        return 1.0\n    seen.add(u)\n    for v, w in g[u].items():\n        if v not in seen:\n            rest = quotient(g, v, target, seen)\n            if rest != -1.0:\n                return w * rest         # (u / v) * (v / target)\n    return -1.0\n",
+    "cpp": "void dfs(vector<vector<int>>& g, int u, unordered_set<int>& seen) {\n    seen.insert(u);                     // mark on entry, before the loop\n    for (int v : g[u])\n        if (!seen.count(v))\n            dfs(g, v, seen);\n}\n\nunordered_set<int> reachable(vector<vector<int>>& g, int start) {  // g[u]: neighbours of u\n    unordered_set<int> seen;\n    dfs(g, start, seen);\n    return seen;\n}\n\nNode* cloneFrom(Node* u, unordered_map<Node*, Node*>& copy) {\n    Node* made = new Node(u->val);\n    copy[u] = made;                     // store it before the neighbours\n    for (Node* v : u->neighbors) {\n        if (!copy.count(v))\n            cloneFrom(v, copy);\n        made->neighbors.push_back(copy[v]);\n    }\n    return made;\n}\n\nNode* clone(Node* node) {               // the visited set becomes a map\n    unordered_map<Node*, Node*> copy;   // original -> its copy\n    return node ? cloneFrom(node, copy) : nullptr;\n}\n\nusing Graph = unordered_map<string, unordered_map<string, double>>;\n\ndouble quotient(Graph& g, const string& u, const string& target, unordered_set<string>& seen) {\n    if (u == target)                    // g[u][v] = u / v; carry a value on edges\n        return 1.0;\n    seen.insert(u);\n    for (auto& [v, w] : g[u]) {\n        if (!seen.count(v)) {\n            double rest = quotient(g, v, target, seen);\n            if (rest != -1.0)\n                return w * rest;        // (u / v) * (v / target)\n        }\n    }\n    return -1.0;\n}\n"
+  },
+  "template_notes": "What varies: what travels along an edge (nothing, a time, a ratio, a depth), what you do at each edge, and whether the marks are a set, a map to copies or not needed. What never varies: mark on entry, and test before you go deeper. Look at the shape of the input first. A tree given as edges only needs the parent, so you do not turn back. A nested list has no cycles. For all paths in a DAG, a visited set would be wrong, because different paths may share nodes; record the current path and undo it instead. In a graph with many parts, wrap the call in a loop over all nodes. In Python, a path of a thousand nodes hits the recursion limit; use your own stack.",
+  "pitfalls": [
+    "Marking a node after its neighbours instead of before: a cycle then recurses forever.",
+    "In Clone Graph, storing the copy after the loop. The neighbours cannot find it, so a cycle never ends.",
+    "Adding an undirected edge in one direction only. In Evaluate Division, add v / u = 1 / w as well.",
+    "In Evaluate Division, answering 1 for x / x when x was never mentioned. Check that both names exist first."
+  ],
+  "base": "keys-and-rooms",
+  "relations": [
+    {
+      "from": "keys-and-rooms",
+      "to": "clone-graph",
+      "change": "visited set becomes a map to copies"
+    },
+    {
+      "from": "keys-and-rooms",
+      "to": "evaluate-division",
+      "change": "stop at target; multiply ratios along edges"
+    },
+    {
+      "from": "keys-and-rooms",
+      "to": "reorder-routes-to-make-all-paths-lead-to-the-city-zero",
+      "change": "walk both directions; count edges pointing away"
+    },
+    {
+      "from": "keys-and-rooms",
+      "to": "all-paths-from-source-to-target",
+      "change": "no cycles: record path, undo; no visited set"
+    },
+    {
+      "from": "keys-and-rooms",
+      "to": "time-needed-to-inform-all-employees",
+      "change": "a tree: carry time down, keep the maximum"
+    },
+    {
+      "from": "time-needed-to-inform-all-employees",
+      "to": "nested-list-weight-sum",
+      "change": "carry depth, not time; add instead of maximum"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+ "contains-duplicate": {
+  "relates": "Plainest form: the only question asked of the seen-set is whether this exact value is already in it.",
+  "tests": "Whether you trade O(n) memory for one pass, and can compare that with sorting first, which needs O(n log n) time.",
+  "trap": "Putting the whole array in the set before checking: every lookup then succeeds, so [1, 2, 3] is reported as having a duplicate."
+ },
+ "two-sum": {
+  "relates": "Keeps the look-up-then-store loop of Contains Duplicate, but looks for target - x and uses a map so it can return the partner's index.",
+  "tests": "Whether you see that each number's partner is fully determined, which turns the inner loop into one lookup.",
+  "trap": "Storing x before the lookup: for [3, 4] with target 6, the 3 pairs with itself and you return [0, 0]."
+ },
+ "4sum-ii": {
+  "relates": "Is Two Sum on pair sums: the map counts every a + b, then each c + d looks up its negative.",
+  "tests": "Whether you split four arrays into two halves, which brings O(n^4) down to O(n^2) time and memory.",
+  "trap": "Storing pair sums in a set: with four arrays of [0, 0] the answer is 16 index tuples, but a set counts only 4."
+ },
+ "valid-sudoku": {
+  "relates": "Runs Contains Duplicate on 27 groups at once: each cell's digit is checked against the set for its row, its column and its box.",
+  "tests": "Whether you can give each 3 by 3 box a clean number and check all three rules in one pass over the board.",
+  "trap": "Numbering boxes as r // 3 + c // 3 gives the top-middle and middle-left boxes the same number 1; the row part must be multiplied by 3."
+ },
+ "set-mismatch": {
+  "relates": "Finds the repeated value exactly as Contains Duplicate does, then checks 1..n for the one value that never appeared.",
+  "tests": "Whether you use the known range 1..n to get both answers from one record of what was seen.",
+  "trap": "Checking for the missing value only up to n - 1, or only between neighbours: for [1, 1] the missing number is 2, the end of the range."
+ },
+ "happy-number": {
+  "relates": "Keeps the seen-set of Contains Duplicate, but the items are produced one by one by squaring digits, and a repeat proves an endless loop.",
+  "tests": "Whether you recognise a number process as a chain that must repeat, which also allows fast and slow pointers in O(1) space.",
+  "trap": "Stopping only when the starting number returns: 2 goes to 4 and then circles through 16, 37 and 20 back to 4, never to 2."
+ },
+ "longest-consecutive-sequence": {
+  "relates": "Uses the set of Contains Duplicate, but fills it completely first, then asks whether x + 1 is present, walking only from run starts.",
+  "tests": "Whether you can justify O(n) despite a loop inside a loop: each run is walked once, from the value whose x - 1 is absent.",
+  "trap": "Walking up from every value: on 1..n that costs O(n^2) steps, because the walks from 2, 3 and so on repeat the same run."
+ },
+ "intersection-of-two-arrays-ii": {
+  "relates": "Replaces the set of Contains Duplicate with counts from one array; each match in the other array uses up one copy.",
+  "tests": "Whether you notice that repeated copies matter, so membership is not enough and a match has to lower a count.",
+  "trap": "Not lowering the count after a match: [2] and [2, 2] then give [2, 2], although the first array has only one 2."
+ },
+ "sentence-similarity": {
+  "relates": "Keeps the lookup of Contains Duplicate, but the set holds the given word pairs and each position asks whether its two words form one.",
+  "tests": "Whether you read the rules exactly: similarity works in both orders and for identical words, but it does not chain.",
+  "trap": "Chaining pairs: \"great\"-\"fine\" and \"fine\"-\"good\" do not make \"great\" similar to \"good\"; that is the union-find sequel, Sentence Similarity II."
+ },
+ "concatenation-of-array": {
+  "relates": "Does not fit this pattern: unlike Contains Duplicate it looks nothing up, it only writes nums[i] to positions i and i + n.",
+  "tests": "Only basic index handling: one loop that fills two positions, in O(n) time with an output of length 2n.",
+  "trap": "In Python, appending to nums while looping over nums never ends, because the list grows by one on every step."
+ }
+}

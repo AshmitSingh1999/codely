@@ -1,0 +1,27 @@
+{
+  "knight-probability-in-chessboard": {
+    "relates": "It is the plainest form: a cell holds a probability, and each of the 8 moves passes on one eighth of it.",
+    "tests": "Whether you merge paths by cell and step, turning 8^k paths into about 8 * k * n^2 updates.",
+    "trap": "Dividing by the number of moves that stay on the board: one move from a 3 x 3 corner gives 2/8, not 1."
+  },
+  "out-of-boundary-paths": {
+    "relates": "It spreads over cells like Knight Probability in Chessboard, but adds up the paths that leave and does not divide.",
+    "tests": "Whether you count a path at the moment it crosses the edge, after any number of moves up to maxMove.",
+    "trap": "Counting a corner cell once: in a 1 x 1 grid one move can leave in 4 ways, so each direction counts."
+  },
+  "soup-servings": {
+    "relates": "It replaces the cell of Knight Probability in Chessboard with two remaining amounts, and averages four serving choices.",
+    "tests": "Whether you shrink the state by working in units of 25, and argue that for large n the answer is almost 1.",
+    "trap": "Treating both soups running out together as 0 or 1: that case is worth 0.5."
+  },
+  "new-21-game": {
+    "relates": "The state is one total instead of Knight Probability in Chessboard's cell, and a sliding window sum replaces the loop over moves.",
+    "tests": "Whether you see that neighbouring totals share almost all their predecessors, which removes the maxPts factor.",
+    "trap": "Letting totals of k or more feed later totals: Alice has stopped there, so they must not enter the window."
+  },
+  "probability-of-a-two-boxes-having-the-same-number-of-distinct-balls": {
+    "relates": "Misfiled: unlike Knight Probability in Chessboard there are no random steps; it sums weighted ways to split each colour between two boxes.",
+    "tests": "Whether you weight each split by a product of combinations, and track ball count and distinct colours per box.",
+    "trap": "Counting every split as equally likely: for 2 balls of one colour, the 1-1 split has weight 2 and the others 1."
+  }
+}

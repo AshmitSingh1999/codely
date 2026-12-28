@@ -1,0 +1,47 @@
+{
+  "string-to-integer-atoi": {
+    "relates": "It is the plainest form: one index moves through spaces, sign and digits, and each rule consumes its own part.",
+    "tests": "Whether you turn a list of rules into a short ordered parser and ask about edge cases before coding.",
+    "trap": "Checking the limit after multiplying in a C++ int: '2147483648' overflows before the clamp can run."
+  },
+  "valid-number": {
+    "relates": "It walks the string like String to Integer (atoi), but stores no value, only flags for digit, dot and exponent seen.",
+    "tests": "Whether you can reduce a grammar to a few flags, and reset the digit flag after the exponent.",
+    "trap": "Accepting an unfinished exponent: '1e' must fail while '.1' and '3.' pass, so check for a digit at the end."
+  },
+  "detect-capital": {
+    "relates": "Much smaller than Valid Number: the same yes-or-no check, with one rule and three allowed shapes.",
+    "tests": "Whether you compress the three shapes into a count: all capitals, none, or exactly one at the front.",
+    "trap": "Checking only the number of capitals: 'aB' has exactly one, but it is not the first letter, so it is invalid."
+  },
+  "strong-password-checker": {
+    "relates": "It checks characters as Detect Capital does, but asks for the fewest edits, which needs greedy cases by length.",
+    "tests": "Whether you see that one edit can repair two rules at once, and which deletions shorten repeated runs most cheaply.",
+    "trap": "Adding the fixes for length, runs and character kinds: 'aaaaa' breaks all three rules, yet 2 edits are enough."
+  },
+  "validate-ip-address": {
+    "relates": "It applies the digit and range care of String to Integer (atoi) to each field, after splitting on dots or colons.",
+    "tests": "Whether you write one checker per format and list the field rules exactly: length, characters, range, leading zeros.",
+    "trap": "Trusting int() alone: '172.16.254.01' and '1.1.1.1.' must fail, one for a leading zero and one for an empty field."
+  },
+  "utf-8-validation": {
+    "relates": "Like Validate IP Address it checks fields by rule, but the leading bits of the first byte say how many bytes follow.",
+    "tests": "Whether you can match bit prefixes with masks and track the number of continuation bytes still expected.",
+    "trap": "Returning true when the data stops early: [240, 162, 138] still waits for one byte, so a final check is needed."
+  },
+  "encode-and-decode-strings": {
+    "relates": "You now design the format: the decoder reads a length as String to Integer (atoi) reads digits, then jumps over the data.",
+    "tests": "Whether you see that a length prefix removes the need for escaping, whatever characters the strings contain.",
+    "trap": "Joining with a separator such as '#': 'a#b' then decodes as two strings, while '3#a#b' stays clear."
+  },
+  "integer-to-english-words": {
+    "relates": "It reverses String to Integer (atoi): a number becomes text, cut into groups of three digits that share one helper.",
+    "tests": "Whether you find the repeated unit below one thousand and keep the irregular names in tables.",
+    "trap": "Printing names for empty groups: 1000000 must be 'One Million', not 'One Million Thousand', and only 0 says 'Zero'."
+  },
+  "text-justification": {
+    "relates": "Like Integer to English Words it builds output with one helper per rule, but the rules now govern line filling and spaces.",
+    "tests": "Whether you separate choosing the words of a line from spreading the spaces, and treat the last line on its own.",
+    "trap": "Dividing by the number of gaps when a line holds one word: there are zero gaps, so left-align and pad it."
+  }
+}

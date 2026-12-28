@@ -1,0 +1,52 @@
+{
+ "maximum-depth-of-binary-tree": {
+  "relates": "The plainest form: each child returns its height, and the node returns 1 plus the larger of the two.",
+  "tests": "Whether you trust the recursion and choose 0 for the empty tree, so that leaves need no special case.",
+  "trap": "Mixing up edges and nodes: this question counts nodes, so a tree with one node has depth 1, not 0."
+ },
+ "minimum-depth-of-binary-tree": {
+  "relates": "Swaps max for min in Maximum Depth of Binary Tree, but a node with one child must take that child's depth.",
+  "tests": "Noticing that symmetry with maximum depth breaks at missing children, and that BFS can stop at the first leaf.",
+  "trap": "Taking min(left, right) everywhere: a root with only a right child would give 1, but the nearest leaf is at depth 2."
+ },
+ "balanced-binary-tree": {
+  "relates": "Returns the heights of Maximum Depth of Binary Tree, with -1 as a signal that some subtree below is already unbalanced.",
+  "tests": "Merging the height and the check into one O(n) pass, instead of recomputing heights at every node.",
+  "trap": "Checking only the root: in [1,2,2,3,null,null,3,4,null,null,4] both sides have height 3, but each 2 is unbalanced."
+ },
+ "diameter-of-binary-tree": {
+  "relates": "Returns the same height as Maximum Depth of Binary Tree, but also records left + right at every node as a candidate.",
+  "tests": "Telling apart what you record, a path that bends here, from what you return, one arm the parent can extend.",
+  "trap": "Answering with left + right at the root only: the longest path may lie entirely inside one deep subtree."
+ },
+ "longest-univalue-path": {
+  "relates": "Records left + right like Diameter of Binary Tree, but an arm counts only if the child's value equals the node's own.",
+  "tests": "Placing the value check on the edge between node and child, while still visiting both subtrees fully.",
+  "trap": "Extending an arm without comparing values: in [1,4,5,4,4,null,5] the root would join the 4s and 5s and report 4, not 2."
+ },
+ "binary-tree-maximum-path-sum": {
+  "relates": "Keeps the record-a-bend, return-an-arm split of Diameter of Binary Tree, but arms are sums and negative ones are cut to 0.",
+  "tests": "Handling negative values correctly while keeping the recorded total separate from the returned arm.",
+  "trap": "Starting the best at 0: a tree holding only -3 must return -3, so start from a real node's value."
+ },
+ "binary-tree-tilt": {
+  "relates": "Postorder like Maximum Depth of Binary Tree, but the returned fact is the subtree sum, and |left - right| is added to a running total.",
+  "tests": "Separating the value a parent needs, the sum, from the value the question asks for, the tilt.",
+  "trap": "Returning the tilt to the parent: in [4,2,9,3,5,null,7] the root needs the sums 10 and 16, not the tilts below."
+ },
+ "count-complete-tree-nodes": {
+  "relates": "Adds up children like Maximum Depth of Binary Tree, but returns sizes, and a perfect subtree is answered by 2^h - 1 without visiting it.",
+  "tests": "Using completeness: at least one child of every node is perfect, which gives O(log^2 n) instead of O(n).",
+  "trap": "Writing 1 << h - 1: the subtraction happens first, so height 2 gives 2 instead of 3; use (1 << h) - 1."
+ },
+ "delete-nodes-and-return-forest": {
+  "relates": "Finishes both children first like Maximum Depth of Binary Tree, but returns the node itself, or null if deleted, so the parent relinks.",
+  "tests": "Choosing an order where a deleted node's children are already cleaned when they are added as new roots.",
+  "trap": "Forgetting the original root: it has no deleted parent to add it, so it must be added separately if it survives."
+ },
+ "binary-tree-cameras": {
+  "relates": "Returns a small signal upward like Balanced Binary Tree, but with three states: not covered, has a camera, covered without one.",
+  "tests": "Justifying the greedy choice: a camera on a leaf's parent always covers at least as much as one on the leaf.",
+  "trap": "Ignoring the root's final state: it has no parent to cover it, so a single-node tree must still return 1."
+ }
+}

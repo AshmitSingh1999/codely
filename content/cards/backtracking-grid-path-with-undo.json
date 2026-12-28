@@ -1,0 +1,22 @@
+{
+  "word-search": {
+    "relates": "It is the plainest form: mark the cell, try four directions for the next letter, restore the cell, and stop at the first success.",
+    "tests": "Whether you undo marks correctly and give the cost as cells times 3^length, not cells times 4.",
+    "trap": "Not marking the path: with A, B, C in one row, 'ABCB' is accepted by stepping back onto B."
+  },
+  "path-with-maximum-gold": {
+    "relates": "It uses the mark and restore of Word Search, but there is no target, so each call returns the best sum of its four directions.",
+    "tests": "Whether you change a yes/no search into one that returns a value, and see that every gold cell is a possible start.",
+    "trap": "Starting only at the largest cell: [[1,9,1]] gives 10 from the middle but 11 from an end."
+  },
+  "unique-paths-iii": {
+    "relates": "It explores like Path with Maximum Gold, but starts at one fixed cell and adds up paths that reach the end with no free cell left.",
+    "tests": "Whether you carry the number of unvisited cells as state, so the final check costs O(1).",
+    "trap": "Not deciding whether the start counts as a free cell: on [[1,0,2]] an off-by-one here returns 0 instead of 1."
+  },
+  "robot-room-cleaner": {
+    "relates": "It looks like Word Search but is closer to flood fill: cells stay marked, and only the robot's position is undone by driving back.",
+    "tests": "Whether you can run DFS through an interface with no coordinates, by keeping your own relative position and direction.",
+    "trap": "Driving back without turning to the old direction: after the first return, your recorded direction no longer matches the robot's."
+  }
+}

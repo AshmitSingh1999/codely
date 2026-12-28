@@ -1,0 +1,52 @@
+{
+  "number-of-provinces": {
+    "relates": "It is the plainest form: union every connected pair and count the roots that are left.",
+    "tests": "Whether you see groups in an adjacency matrix, and can compare Union-Find with a simple DFS here.",
+    "trap": "Flood filling the matrix like an island grid: [[1,0,1],[0,1,0],[1,0,1]] has 2 provinces, but 5 separate blocks of ones."
+  },
+  "number-of-connected-components-in-an-undirected-graph": {
+    "relates": "It is Number of Provinces with an edge list, so each edge is one union and the work is nearly linear.",
+    "tests": "Whether you keep a running count that starts at n and falls only when a union really joins two groups.",
+    "trap": "Counting only nodes that appear in edges: n = 5 with one edge has 4 components, because isolated nodes count."
+  },
+  "graph-valid-tree": {
+    "relates": "It uses the unions of Number of Connected Components and demands two things: no union fails, and one group is left.",
+    "tests": "Whether you know that a tree is 'connected and no cycle', which also means exactly n - 1 edges.",
+    "trap": "Checking only the edge count: n = 4 with the triangle 0-1, 1-2, 2-0 has 3 edges, but node 3 is alone."
+  },
+  "redundant-connection": {
+    "relates": "It is the cycle check of Graph Valid Tree, but the edge whose union fails is the answer instead of a reason to stop.",
+    "tests": "Whether you see that edges read in order make the first failing union also the last edge of the only cycle.",
+    "trap": "Creating n parent entries for nodes labelled 1 to n: the last label is out of range. Use n + 1."
+  },
+  "redundant-connection-ii": {
+    "relates": "It keeps the cycle check of Redundant Connection, but directed edges add a second fault: a node with two parents.",
+    "tests": "Whether you list the cases (two parents, a cycle, or both) before coding, instead of patching the undirected solution.",
+    "trap": "Returning the edge that closes the cycle: in [[2,1],[3,1],[4,2],[1,4]] the answer is [2,1], because node 1 has two parents."
+  },
+  "number-of-operations-to-make-network-connected": {
+    "relates": "It counts groups as in Number of Connected Components; joining g groups needs g - 1 cables taken from redundant ones.",
+    "tests": "Whether you prove that total cables >= n - 1 is enough, instead of tracking which cables are spare.",
+    "trap": "Skipping that check: 6 computers with only 4 cables can never be joined, so the answer is -1 whatever the groups are."
+  },
+  "number-of-islands-ii": {
+    "relates": "It keeps the running count of Number of Connected Components, but cells switch on one at a time and are joined with up to four neighbours.",
+    "tests": "Whether you see why repeating a flood fill per added cell is too slow, and why growing groups suit Union-Find.",
+    "trap": "Adding the same position twice: the count rises again although the cell is already land. Report the old count instead."
+  },
+  "satisfiability-of-equality-equations": {
+    "relates": "It uses Number of Connected Components on 26 letters: all '==' build the groups, and then each '!=' is tested against them.",
+    "tests": "Whether you see that equality chains through other letters while inequality does not, so the two kinds need separate passes.",
+    "trap": "Working in one pass: for ['a!=b','b==a'] the first rule looks fine when read, and the contradiction is missed."
+  },
+  "accounts-merge": {
+    "relates": "It is Number of Connected Components where accounts are nodes and a shared email is the edge, plus a step that collects each group.",
+    "tests": "Whether you map emails to owners to find the edges, instead of comparing every pair of accounts.",
+    "trap": "Merging by name: two different people can both be called John. Only a shared email proves that they are the same."
+  },
+  "smallest-string-with-swaps": {
+    "relates": "It builds and collects groups like Accounts Merge, but the members are indexes, and each group's letters are sorted and put back.",
+    "tests": "Whether you see that repeated swaps inside one connected group can produce any order of its letters.",
+    "trap": "Putting the sorted letters back in the order the indexes were collected: the indexes of the group must also be ascending."
+  }
+}

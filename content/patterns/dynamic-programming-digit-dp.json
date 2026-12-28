@@ -1,0 +1,49 @@
+{
+  "id": "dynamic-programming-digit-dp",
+  "idea": "To count numbers from 0 to n with some digit property, build them one digit at a time from the left. While the digits so far equal the start of n, the next digit may not exceed n's digit; this is the 'tight' case. Once you place a smaller digit, the number is below n whatever follows, so all later digits are free. Free prefixes with the same property so far have the same number of completions, so one stored result serves them all. That reduces up to 10^18 numbers to a few hundred or a few thousand states.",
+  "signals": [
+    "Count the numbers from 1 to n, or from low to high, whose digits have some property",
+    "n is very large: 10^9, 10^18, or given as a string",
+    "The property depends on digits: digit sum, repeated digits, or which digits are used",
+    "Find the k-th number in dictionary order (count how many share a prefix)"
+  ],
+  "not_when": [
+    "n is small, up to about a million: check every number directly.",
+    "The property is about divisors or primes, not digits: use a sieve or number theory.",
+    "You build the largest or smallest number by removing digits: use a greedy monotonic stack."
+  ],
+  "template": {
+    "python": "from functools import lru_cache\n\ndef count_digit_one(n):                    # how many 1s are written in 0 .. n\n    digits = list(map(int, str(n)))\n\n    @lru_cache(None)\n    def go(i, tight, ones):                # ones: the state built so far\n        if i == len(digits):\n            return ones\n        top = digits[i] if tight else 9    # tight: we still match n, so stop at its digit\n        total = 0\n        for d in range(top + 1):\n            total += go(i + 1, tight and d == top, ones + (d == 1))\n        return total\n\n    return go(0, True, 0)\n\ndef count_unique(n):                       # numbers in 0 .. n with no repeated digit\n    digits = list(map(int, str(n)))\n\n    @lru_cache(None)\n    def go(i, tight, started, used):       # used: bitmask of digits already placed\n        if i == len(digits):\n            return 1                       # one finished number (never started means 0)\n        top = digits[i] if tight else 9\n        total = 0\n        for d in range(top + 1):\n            now_started = started or d > 0           # leading zeros are not digits\n            if now_started and used & (1 << d):\n                continue\n            now_used = used | (1 << d) if now_started else 0\n            total += go(i + 1, tight and d == top, now_started, now_used)\n        return total\n\n    return go(0, True, False, 0)\n",
+    "cpp": "class DigitOne {                           // how many 1s are written in 0 .. n\n    string digits;\n    long long memo[20][2][20];\n\n    long long go(size_t i, bool tight, int ones) {   // ones: the state built so far\n        if (i == digits.size()) return ones;\n        long long& total = memo[i][tight][ones];\n        if (total != -1) return total;\n        total = 0;\n        int top = tight ? digits[i] - '0' : 9;       // tight: we still match n, so stop at its digit\n        for (int d = 0; d <= top; d++)\n            total += go(i + 1, tight && d == top, ones + (d == 1));\n        return total;\n    }\n\npublic:\n    long long count(long long n) {\n        digits = to_string(n);\n        memset(memo, -1, sizeof memo);\n        return go(0, true, 0);\n    }\n};\n\nclass UniqueDigits {                       // numbers in 0 .. n with no repeated digit\n    string digits;\n    long long memo[20][2][2][1 << 10];\n\n    long long go(size_t i, bool tight, bool started, int used) {  // used: bitmask of digits already placed\n        if (i == digits.size()) return 1;  // one finished number (never started means 0)\n        long long& total = memo[i][tight][started][used];\n        if (total != -1) return total;\n        total = 0;\n        int top = tight ? digits[i] - '0' : 9;\n        for (int d = 0; d <= top; d++) {\n            bool nowStarted = started || d > 0;      // leading zeros are not digits\n            if (nowStarted && (used & (1 << d))) continue;\n            int nowUsed = nowStarted ? used | (1 << d) : 0;\n            total += go(i + 1, tight && d == top, nowStarted, nowUsed);\n        }\n        return total;\n    }\n\npublic:\n    long long count(long long n) {\n        digits = to_string(n);\n        memset(memo, -1, sizeof memo);\n        return go(0, true, false, 0);\n    }\n};\n"
+  },
+  "template_notes": "Small example: count the 1s written in 0 to 25. The first digit can be 0, 1 or 2. With 0, the second digit is free and gives a single 1 (the number 1). With 1, the second digit is free: ten numbers have the first 1, and 11 adds another, so 11. With 2 we still match n, so the second digit stops at 5, and only 21 counts, so 1. The total is 13. What varies: the state you carry. It may be a count of ones, a digit sum, a mask of used digits, or nothing at all when the only rule is 'use these digits'. Add 'started' when leading zeros would break the rule: 7 may be written as 007, but it does not repeat the digit 0. What never varies: the position, the tight flag, digits up to n's digit when tight and up to 9 when not. For a range, compute count(high) - count(low - 1). For the k-th number in dictionary order, turn it around: count the numbers under each prefix, skip whole prefixes while k is larger, and then add a digit.",
+  "pitfalls": [
+    "Passing tight on without checking d == top. After a smaller digit, every later digit is free.",
+    "Treating leading zeros as real digits, which breaks 'no repeated digit' and 'digits from a given set'.",
+    "Keeping the memo between two values of n. The tight states belong to one n, so clear it.",
+    "Off by one: this count includes 0. Subtract it if the question starts at 1 and 0 has the property."
+  ],
+  "base": "numbers-at-most-n-given-digit-set",
+  "relations": [
+    {
+      "from": "numbers-at-most-n-given-digit-set",
+      "to": "number-of-digit-one",
+      "change": "all digits allowed; carry the count of ones"
+    },
+    {
+      "from": "number-of-digit-one",
+      "to": "count-of-integers",
+      "change": "carry digit sum; subtract two upper bounds"
+    },
+    {
+      "from": "numbers-at-most-n-given-digit-set",
+      "to": "count-numbers-with-unique-digits",
+      "change": "no tight bound; carry which digits are used"
+    },
+    {
+      "from": "numbers-at-most-n-given-digit-set",
+      "to": "k-th-smallest-in-lexicographical-order",
+      "change": "count per prefix; skip prefixes to reach k"
+    }
+  ]
+}

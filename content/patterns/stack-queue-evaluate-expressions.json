@@ -1,0 +1,54 @@
+{
+  "id": "stack-queue-evaluate-expressions",
+  "idea": "An operator can only be applied once its right-hand number is complete, so remember the last operator and act when the next one appears. Multiplication and division bind tightly, so they are applied to the newest term at once. Plus and minus may have to wait, so their numbers are pushed as signed terms and added up at the end. A bracket is a whole expression in the place of one number: put the outer state aside, evaluate the inside in the same way, and carry on with its value.",
+  "signals": [
+    "A string holding numbers, operators and perhaps brackets",
+    "Operators with different priority",
+    "Postfix (reverse Polish) tokens",
+    "Nested groups with a multiplier, as in a chemical formula"
+  ],
+  "not_when": [
+    "Only check whether brackets match: the matching-pairs stack is enough.",
+    "Find all ways to add operators to reach a target: use backtracking.",
+    "Decode nested repeats like 3[ab]: the same idea of saving outer state, but it builds text (unfinished work on a stack)."
+  ],
+  "template": {
+    "python": "def apply_op(terms, op, num):\n    if op == \"+\":\n        terms.append(num)\n    elif op == \"-\":\n        terms.append(-num)\n    elif op == \"*\":\n        terms.append(terms.pop() * num)    # binds to the newest term at once\n    else:\n        terms.append(int(terms.pop() / num))    # truncate towards zero\n\ndef calculate(s):                          # + - * / and brackets\n    outer = []                             # states waiting for a bracket to close\n    terms = []                             # signed terms, added up at the end\n    op = \"+\"                               # the operator before the current number\n    num = 0\n    for ch in s + \"+\":                     # the extra + applies the last number\n        if ch == \" \":\n            continue\n        if ch.isdigit():\n            num = num * 10 + int(ch)\n        elif ch == \"(\":\n            outer.append((terms, op))\n            terms = []\n            op = \"+\"\n        else:                              # operator or \")\": the number is complete\n            apply_op(terms, op, num)\n            if ch == \")\":\n                num = sum(terms)           # the group acts as one number\n                terms, op = outer.pop()\n            else:\n                op = ch\n                num = 0\n    return sum(terms)\n\ndef eval_postfix(tokens):\n    stack = []\n    for token in tokens:\n        if token not in (\"+\", \"-\", \"*\", \"/\"):\n            stack.append(int(token))\n            continue\n        right = stack.pop()                # popped first, so it is the right operand\n        left = stack.pop()\n        if token == \"+\":\n            stack.append(left + right)\n        elif token == \"-\":\n            stack.append(left - right)\n        elif token == \"*\":\n            stack.append(left * right)\n        else:\n            stack.append(int(left / right))\n    return stack[0]\n",
+    "cpp": "void applyOp(vector<int>& terms, char op, int num) {\n    if (op == '+')\n        terms.push_back(num);\n    else if (op == '-')\n        terms.push_back(-num);\n    else if (op == '*')\n        terms.back() *= num;               // binds to the newest term at once\n    else\n        terms.back() /= num;               // C++ truncates towards zero\n}\n\nint calculate(const string& s) {           // + - * / and brackets\n    vector<pair<vector<int>, char>> outer;  // states waiting for a bracket to close\n    vector<int> terms;                     // signed terms, added up at the end\n    char op = '+';                         // the operator before the current number\n    int num = 0;\n    for (char ch : s + \"+\") {              // the extra + applies the last number\n        if (ch == ' ')\n            continue;\n        if (isdigit(ch)) {\n            num = num * 10 + (ch - '0');\n        } else if (ch == '(') {\n            outer.push_back({terms, op});\n            terms.clear();\n            op = '+';\n        } else {                           // operator or ')': the number is complete\n            applyOp(terms, op, num);\n            if (ch == ')') {\n                num = accumulate(terms.begin(), terms.end(), 0);  // acts as one number\n                terms = outer.back().first;\n                op = outer.back().second;\n                outer.pop_back();\n            } else {\n                op = ch;\n                num = 0;\n            }\n        }\n    }\n    return accumulate(terms.begin(), terms.end(), 0);\n}\n\nint evalPostfix(const vector<string>& tokens) {\n    vector<int> stack;\n    for (const string& token : tokens) {\n        if (token != \"+\" && token != \"-\" && token != \"*\" && token != \"/\") {\n            stack.push_back(stoi(token));\n            continue;\n        }\n        int right = stack.back(); stack.pop_back();  // popped first: the right operand\n        int left = stack.back(); stack.pop_back();\n        if (token == \"+\")\n            stack.push_back(left + right);\n        else if (token == \"-\")\n            stack.push_back(left - right);\n        else if (token == \"*\")\n            stack.push_back(left * right);\n        else\n            stack.push_back(left / right);\n    }\n    return stack[0];\n}\n"
+  },
+  "template_notes": "What varies is what a finished group gives (a number, a count per atom, a tree node) and which operators exist. What never varies: finish the current number when an operator or closing bracket arrives, apply the operator that came before it, then store the new one. Postfix needs no priorities, because the token order already contains them. With only plus and minus you can keep one running result and sign instead of a list of terms. The added '+' at the end makes sure that the last number is applied.",
+  "pitfalls": [
+    "Numbers with several digits: num = num * 10 + digit, and reset it only when an operator arrives.",
+    "Forgetting the last number, because no operator follows it.",
+    "Division truncates towards zero: in Python -3 // 2 is -2, so use int(a / b). C++ already truncates.",
+    "Postfix order: the first value popped is the right operand. a - b and a / b come out wrong otherwise."
+  ],
+  "base": "evaluate-reverse-polish-notation",
+  "relations": [
+    {
+      "from": "evaluate-reverse-polish-notation",
+      "to": "basic-calculator-ii",
+      "change": "infix: apply * and / immediately, delay +/-"
+    },
+    {
+      "from": "basic-calculator-ii",
+      "to": "basic-calculator",
+      "change": "brackets, no priority: stack outer result and sign"
+    },
+    {
+      "from": "basic-calculator",
+      "to": "basic-calculator-iii",
+      "change": "add * and /: stack all outer terms"
+    },
+    {
+      "from": "basic-calculator",
+      "to": "number-of-atoms",
+      "change": "groups give atom counts; multiplier follows the bracket"
+    },
+    {
+      "from": "evaluate-reverse-polish-notation",
+      "to": "design-an-expression-tree-with-evaluate-function",
+      "change": "push nodes instead of numbers; evaluate later"
+    }
+  ]
+}

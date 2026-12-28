@@ -1,0 +1,74 @@
+{
+  "id": "graphs-topological-sort",
+  "idea": "A task can go next exactly when nothing it depends on is still waiting, so keep a count of unmet prerequisites per node (its in-degree). Take any node whose count is 0, output it, and lower the count of everything that depended on it. Any graph without a cycle always has such a node: walk backwards along edges and you must stop somewhere. In a cycle every node waits for another, so those counts never reach 0, and fewer than n nodes come out. One loop therefore gives both the order and the cycle check.",
+  "signals": [
+    "Prerequisites, dependencies, build order or 'must come before'",
+    "Is there a cycle in a directed graph",
+    "Work out an order from pairwise rules, such as letters from sorted words",
+    "A longest path or a count over a graph promised to have no cycles"
+  ],
+  "not_when": [
+    "The edges are undirected and you want a cycle: use Union-Find, or DFS with the parent.",
+    "Items only have a start and end time, not dependencies: sort them or use a heap.",
+    "You need the shortest path and the graph may contain cycles: BFS or Dijkstra."
+  ],
+  "template": {
+    "python": "def topo_order(n, edges):              # edge (a, b): a must come before b\n    after = [[] for _ in range(n)]\n    need = [0] * n                     # prerequisites still unmet\n    for a, b in edges:\n        after[a].append(b)\n        need[b] += 1\n    q = deque(v for v in range(n) if need[v] == 0)\n    order = []\n    while q:\n        node = q.popleft()\n        order.append(node)\n        for nxt in after[node]:\n            need[nxt] -= 1\n            if need[nxt] == 0:         # its last prerequisite is done\n                q.append(nxt)\n    return order if len(order) == n else []    # short order: there is a cycle\n\ndef longest_path(n, edges):            # most edges on any path; graph has no cycle\n    after = [[] for _ in range(n)]\n    for a, b in edges:\n        after[a].append(b)\n    best = [0] * n\n    for node in topo_order(n, edges):  # best[node] is final when we get here\n        for nxt in after[node]:\n            best[nxt] = max(best[nxt], best[node] + 1)\n    return max(best)\n",
+    "cpp": "vector<int> topoOrder(int n, const vector<pair<int, int>>& edges) {\n    vector<vector<int>> after(n);      // edge (a, b): a must come before b\n    vector<int> need(n);               // prerequisites still unmet\n    for (auto [a, b] : edges) {\n        after[a].push_back(b);\n        need[b]++;\n    }\n    queue<int> q;\n    for (int v = 0; v < n; v++)\n        if (need[v] == 0) q.push(v);\n    vector<int> order;\n    while (!q.empty()) {\n        int node = q.front(); q.pop();\n        order.push_back(node);\n        for (int nxt : after[node])\n            if (--need[nxt] == 0)      // its last prerequisite is done\n                q.push(nxt);\n    }\n    if ((int)order.size() < n) return {};      // short order: there is a cycle\n    return order;\n}\n\nint longestPath(int n, const vector<pair<int, int>>& edges) {  // graph has no cycle\n    vector<vector<int>> after(n);\n    for (auto [a, b] : edges)\n        after[a].push_back(b);\n    vector<int> best(n);               // most edges on a path ending at each node\n    for (int node : topoOrder(n, edges))       // best[node] is final when we get here\n        for (int nxt : after[node])\n            best[nxt] = max(best[nxt], best[node] + 1);\n    return *max_element(best.begin(), best.end());\n}\n"
+  },
+  "template_notes": "What varies is where the edges come from (given, taken from the first different letter of neighbouring words, or from which colour covers which), and what you carry along them (nothing, a longest distance, a set of ancestors). What never varies: in-degrees first, then a queue of zeros. Because every edge points forward in the order, a node's value is final by the time it is popped, which is why longest_path needs one pass. A smallest-label order swaps the queue for a min-heap; a unique order means the queue never holds two nodes.",
+  "pitfalls": [
+    "Reversing the edge. For [a, b] meaning 'b before a', the edge is b -> a and a's in-degree grows.",
+    "Not checking len(order) == n. A cycle gives a short order, not an error.",
+    "Alien Dictionary: only the first different letter gives an edge, and 'abc' before 'ab' is invalid input.",
+    "Alien Dictionary with a set of edges: count a repeated edge once, in both the list and the in-degree."
+  ],
+  "base": "course-schedule",
+  "relations": [
+    {
+      "from": "course-schedule",
+      "to": "course-schedule-ii",
+      "change": "return the pop order, not only its length"
+    },
+    {
+      "from": "course-schedule",
+      "to": "find-eventual-safe-states",
+      "change": "reverse the edges; peel from out-degree 0"
+    },
+    {
+      "from": "find-eventual-safe-states",
+      "to": "minimum-height-trees",
+      "change": "undirected: peel leaves until two or fewer remain"
+    },
+    {
+      "from": "course-schedule-ii",
+      "to": "alien-dictionary",
+      "change": "derive edges from the first different letter"
+    },
+    {
+      "from": "course-schedule-ii",
+      "to": "sequence-reconstruction",
+      "change": "order must be unique: queue never holds two"
+    },
+    {
+      "from": "course-schedule-ii",
+      "to": "build-a-matrix-with-conditions",
+      "change": "sort rows and columns separately, then combine positions"
+    },
+    {
+      "from": "course-schedule",
+      "to": "strange-printer-ii",
+      "change": "edges come from colours covering another's bounding box"
+    },
+    {
+      "from": "course-schedule-ii",
+      "to": "longest-path-in-a-dag",
+      "change": "relax best distances along the order"
+    },
+    {
+      "from": "longest-path-in-a-dag",
+      "to": "course-schedule-iv",
+      "change": "carry prerequisite sets instead of distances"
+    }
+  ]
+}

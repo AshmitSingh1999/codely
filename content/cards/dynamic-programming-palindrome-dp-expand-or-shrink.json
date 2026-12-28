@@ -1,0 +1,22 @@
+{
+  "longest-palindromic-substring": {
+    "relates": "It is the plainest form: expand from each of the 2n - 1 centres and keep the widest match.",
+    "tests": "Whether you pick centre expansion with O(1) space over the full table, and can explain why both take O(n^2) time.",
+    "trap": "Expanding only from single letters: 'cbbd' then gives length 1 and misses 'bb', whose centre lies between two letters."
+  },
+  "palindromic-substrings": {
+    "relates": "It uses the same expansion as Longest Palindromic Substring, but adds one for every successful step instead of remembering the widest.",
+    "tests": "Whether you see that each successful expansion step is exactly one new palindrome, so no table or set of substrings is needed.",
+    "trap": "Collecting palindromes in a set: 'aaa' has 6 by position, but a set holds only 'a', 'aa' and 'aaa'."
+  },
+  "longest-palindromic-subsequence": {
+    "relates": "Unlike Longest Palindromic Substring, letters may be skipped, so fixed centres fail and dp on the two ends takes their place.",
+    "tests": "Whether you can argue that matching ends are always safe to use, and fill rows so the inner range is ready.",
+    "trap": "Filling i upwards: dp[i][j] needs row i + 1, so on 'bbbab' it reads zeros and gives 2 instead of 4."
+  },
+  "count-different-palindromic-subsequences": {
+    "relates": "It keeps the two-ended ranges of Longest Palindromic Subsequence, but counts different strings, so overlaps are subtracted and repeated end letters need three cases.",
+    "tests": "Whether you can turn 'different' into exact cases: no, one, or several copies of the end letter strictly inside the range.",
+    "trap": "Counting by position: 'aaa' has 7 palindromic subsequences by index, but only 3 different ones."
+  }
+}

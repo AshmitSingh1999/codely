@@ -1,0 +1,183 @@
+=== meta
+{"entry": "longestStrChain", "sample": [["acb", "b", "xacb", "cb", "ab", "d"]], "view": {"word": ["k"], "order": ["i", "j"], "dp": ["i", "j"]}}
+=== summary
+A word can follow another in a chain if you get it by inserting exactly one letter somewhere, without reordering the rest. From a list of words, build the longest chain, in any order you like, and return how many words it has.
+=== spot
+A longest chain where each link depends only on the word before it: longest increasing subsequence with a different "comes before" rule. Words are short (at most 16 letters) but there are many of them, so it is cheaper to generate a word's possible predecessors than to compare all pairs.
+=== hints
+- Along a chain, what happens to the word length at each step? In which order could you process the words so that everything a word may build on is already done?
+- The best chain ending at a word is one more than the best chain ending at any of its predecessors. Given a word of length L, how many predecessors can it have at most?
+- Go through the words from short to long and keep a map from word to its best chain length. For each word, remove one letter at a time, look the shorter word up in the map, and take the best result plus one. The answer is the largest value stored.
+=== mistakes
+- Forgetting to sort by length. A word handled before its predecessor misses it and starts a new chain.
+- Checking only that all letters of the shorter word occur in the longer one. The order counts: "ab" is not a predecessor of "bca".
+- Comparing every pair when the list is long. With 1,000 words that is about half a million comparisons; removing letters needs at most 16 lookups per word.
+- Assuming the chain must follow the order of the input. It does not, which is why sorting is allowed.
+=== followups
+- Return the chain: store the predecessor that gave the best result with each word, and walk back.
+- Words may also change by replacing a letter (LC 127, Word Ladder): length no longer gives an order, so use BFS.
+- Words arrive over time, in any order: a new word can sit in the middle of old chains, so the answers of longer words must be updated as well.
+=== cases
+[["a", "b", "ba", "bca", "bda", "bdca"]] => 4
+[["xbc", "pcxbcf", "xb", "cxbc", "pcxbc"]] => 5
+[["abcd", "dbqca"]] => 1
+[["z"]] => 1
+[["acb", "b", "xacb", "cb", "ab", "d"]] => 4
+[["ab", "ba"]] => 1
+[["ab", "bca"]] => 1
+=== gen
+```python
+def gen(rng):
+    words = {"".join(rng.choice("ab") for _ in range(rng.randint(1, 3)))}
+    for _ in range(rng.randint(0, 8)):
+        w = rng.choice(sorted(words))
+        k = rng.randint(0, len(w))
+        words.add(w[:k] + rng.choice("abc") + w[k:])
+    words = sorted(words)
+    rng.shuffle(words)
+    return [words]
+```
+=== approach | Plain recursion: try every next word | O(C·n·L), C = number of chains | O(L)
+`chain(word)` is the length of the longest chain that starts with `word`. Scan the whole list for words that are one letter longer and contain it, and continue from each. `fits` checks this with one pass: walk through the longer word and match the letters of the shorter one in order. Chains that meet at the same word are explored again each time, and with n words of up to L letters there can be a huge number of them.
+```python
+def longestStrChain(words):
+    def fits(short, long):  #@a
+        if len(long) != len(short) + 1:  #@b
+            return False  #@c
+        matched = 0  #@d
+        for ch in long:  #@e
+            if matched < len(short) and short[matched] == ch:  #@f
+                matched += 1  #@g
+        return matched == len(short)  #@h
+
+    def chain(word):  #@i
+        best = 1  #@j
+        for other in words:  #@k
+            if fits(word, other):  #@l
+                best = max(best, 1 + chain(other))  #@m
+        return best  #@n
+
+    longest = 0  #@o
+    for word in words:  #@p
+        longest = max(longest, chain(word))  #@q
+    return longest  #@r
+```
+```cpp
+class Solution {
+    bool fits(const string& shorter, const string& longer) {  //@a
+        if (longer.size() != shorter.size() + 1)  //@b
+            return false;  //@c
+        size_t matched = 0;  //@d
+        for (char ch : longer) {  //@e
+            if (matched < shorter.size() && shorter[matched] == ch)  //@f
+                matched++;  //@g
+        }
+        return matched == shorter.size();  //@h
+    }
+
+    int chain(const string& word, const vector<string>& words) {  //@i
+        int best = 1;  //@j
+        for (const string& other : words) {  //@k
+            if (fits(word, other))  //@l
+                best = max(best, 1 + chain(other, words));  //@m
+        }
+        return best;  //@n
+    }
+
+public:
+    int longestStrChain(vector<string>& words) {
+        int longest = 0;  //@o
+        for (const string& word : words)  //@p
+            longest = max(longest, chain(word, words));  //@q
+        return longest;  //@r
+    }
+};
+```
+=== approach | Table over pairs, like LIS | O(n²·L) | O(n)
+Sort the words by length. `dp[i]` is the length of the longest chain that ends with `order[i]`. Every possible predecessor is shorter and therefore already finished, so check each earlier word `j` and extend its chain if it fits. This is the quadratic longest increasing subsequence with `fits` in place of "smaller than".
+```python
+def longestStrChain(words):
+    def fits(short, long):  #@a
+        if len(long) != len(short) + 1:  #@b
+            return False  #@c
+        matched = 0  #@d
+        for ch in long:  #@e
+            if matched < len(short) and short[matched] == ch:  #@f
+                matched += 1  #@g
+        return matched == len(short)  #@h
+
+    order = sorted(words, key=len)  #@i
+    dp = [1] * len(order)  #@j
+    for i in range(len(order)):  #@k
+        for j in range(i):  #@l
+            if fits(order[j], order[i]):  #@m
+                dp[i] = max(dp[i], dp[j] + 1)  #@n
+    return max(dp)  #@o
+```
+```cpp
+class Solution {
+    bool fits(const string& shorter, const string& longer) {  //@a
+        if (longer.size() != shorter.size() + 1)  //@b
+            return false;  //@c
+        size_t matched = 0;  //@d
+        for (char ch : longer) {  //@e
+            if (matched < shorter.size() && shorter[matched] == ch)  //@f
+                matched++;  //@g
+        }
+        return matched == shorter.size();  //@h
+    }
+
+public:
+    int longestStrChain(vector<string>& words) {
+        vector<string> order = words;  //@i
+        stable_sort(order.begin(), order.end(),  //@i
+                    [](const string& a, const string& b) { return a.size() < b.size(); });  //@i
+        vector<int> dp(order.size(), 1);  //@j
+        for (int i = 0; i < (int)order.size(); i++) {  //@k
+            for (int j = 0; j < i; j++) {  //@l
+                if (fits(order[j], order[i]))  //@m
+                    dp[i] = max(dp[i], dp[j] + 1);  //@n
+            }
+        }
+        return *max_element(dp.begin(), dp.end());  //@o
+    }
+};
+```
+=== approach | Remove one letter and look it up | O(n log n + n·L²) | O(n·L)
+Turn the search around. Instead of asking every earlier word whether it fits, build the at most L possible predecessors by removing one letter, and look each one up. `best[word]` is the length of the longest chain that ends with `word`. Shorter words come first, so any predecessor in the list already has its final value. Building one shorter word costs O(L), which gives L² per word.
+```python
+def longestStrChain(words):
+    best = {}  #@a
+    longest = 0  #@b
+    for word in sorted(words, key=len):  #@c
+        length = 1  #@d
+        for k in range(len(word)):  #@e
+            shorter = word[:k] + word[k + 1:]  #@f
+            if shorter in best:  #@g
+                length = max(length, best[shorter] + 1)  #@h
+        best[word] = length  #@i
+        longest = max(longest, length)  #@j
+    return longest  #@k
+```
+```cpp
+class Solution {
+public:
+    int longestStrChain(vector<string>& words) {
+        unordered_map<string, int> best;  //@a
+        int longest = 0;  //@b
+        stable_sort(words.begin(), words.end(),  //@c
+                    [](const string& a, const string& b) { return a.size() < b.size(); });  //@c
+        for (const string& word : words) {  //@c
+            int length = 1;  //@d
+            for (int k = 0; k < (int)word.size(); k++) {  //@e
+                string shorter = word.substr(0, k) + word.substr(k + 1);  //@f
+                if (best.count(shorter))  //@g
+                    length = max(length, best[shorter] + 1);  //@h
+            }
+            best[word] = length;  //@i
+            longest = max(longest, length);  //@j
+        }
+        return longest;  //@k
+    }
+};
+```

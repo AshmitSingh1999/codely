@@ -1,0 +1,22 @@
+{
+  "my-calendar-iii": {
+    "relates": "It is the plain form: each booking adds 1 to a range and the answer is the root's max, though a difference map is shorter here.",
+    "tests": "Whether you can connect overlap depth to range add with a global max, and compare that with sweeping sorted +1 and -1 events.",
+    "trap": "Treating the end as included: book(10, 20) and then book(20, 30) must report 1, so the update covers start to end - 1."
+  },
+  "falling-squares": {
+    "relates": "It keeps the range max of My Calendar III, but each step first queries the max under the square and then assigns that height plus the side.",
+    "tests": "Whether you see that the pending note must now replace the old value, not add to it, and that this order of query and update matters.",
+    "trap": "Letting edges touch: a square [1, 2] covers [1, 3), so one landing at x = 3 does not rest on it."
+  },
+  "range-module": {
+    "relates": "Like Falling Squares it assigns to a whole range, but the value is only tracked or not, and queries ask for full coverage; sorted disjoint intervals also work.",
+    "tests": "Whether you can choose between a lazy tree and a sorted interval list, and handle splitting when a removal cuts an interval in two.",
+    "trap": "Losing a piece on removal: after add [10, 20) and remove [14, 16), both [10, 14) and [16, 20) must still be tracked."
+  },
+  "rectangle-area-ii": {
+    "relates": "It uses the range add of My Calendar III on y while sweeping x, but each node stores covered length, and rectangles are later removed exactly as added.",
+    "tests": "Whether you can reduce a two-dimensional area to one-dimensional covered length multiplied by the distance between events.",
+    "trap": "Using int for width times covered length: the single rectangle [0, 0, 10^9, 10^9] has area 10^18, so multiply in 64 bits before the modulus."
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "generate-parentheses": {
+    "relates": "The plainest slot filling: 2n positions, two choices each, and two counters are enough to reject bad prefixes.",
+    "tests": "Whether you find the exact prefix rule, open < n and close < open, so that no invalid string is ever built.",
+    "trap": "Allowing a close whenever close < n: for n = 1 this produces ')(' as well as '()'."
+  },
+  "remove-invalid-parentheses": {
+    "relates": "Uses the balance check of Generate Parentheses, but letters are given: each bracket is kept or dropped within a precomputed removal count.",
+    "tests": "Whether you first count the unmatched brackets of each kind, so the search tries only the minimum number of removals.",
+    "trap": "Producing the same string twice: in '())' dropping either ')' gives '()', so skip equal neighbours or use a set."
+  },
+  "n-queens": {
+    "relates": "Moves from the slots of Generate Parentheses to board rows, and replaces the two counters with sets for columns and diagonals.",
+    "tests": "Whether you represent both diagonals as r - c and r + c, which makes each safety check O(1).",
+    "trap": "Indexing an array by r - c in C++: it is negative above the main diagonal, so add n first."
+  },
+  "n-queens-ii": {
+    "relates": "The same search as N-Queens, but it returns a count, so there is no board to build or copy.",
+    "tests": "Whether you drop unneeded state and replace the three sets with bit masks that shift by one each row.",
+    "trap": "Doubling half the first row for symmetry with odd n: the middle column must be counted once, as with n = 5."
+  },
+  "sudoku-solver": {
+    "relates": "Keeps the conflict sets of N-Queens, now for row, column and box, but stops at the first full board.",
+    "tests": "Whether you pass success back up the recursion, and speed it up by filling the cell with fewest options first.",
+    "trap": "Clearing the cell after a successful call: the solved board is erased on the way back unless you return at once."
+  },
+  "m-coloring-problem": {
+    "relates": "Replaces the rows of N-Queens with vertices and columns with colours; only colours of neighbouring vertices are forbidden.",
+    "tests": "Whether you see that unused colours are interchangeable, so trying one new colour per vertex is enough.",
+    "trap": "Storing edge 0-1 only under vertex 0: when vertex 1 is coloured later, the clash is never seen."
+  },
+  "graph-coloring-minimum-colors": {
+    "relates": "Runs the search of M-Coloring Problem without a fixed m, keeping the fewest colours found and stopping branches that cannot improve.",
+    "tests": "Whether you know this is NP-hard and that greedy colouring gives only an upper bound, useful for pruning.",
+    "trap": "Trusting greedy order: on the path A-B-C-D, colouring A, D, B, C uses 3 colours, but 2 are enough."
+  },
+  "partition-to-k-equal-sum-subsets": {
+    "relates": "As in Generate Parentheses, each slot takes a choice under a limit: numbers go into buckets capped at total / k.",
+    "tests": "Whether you find the prunings that matter, sorting descending and trying one empty bucket, or offer bitmask DP instead.",
+    "trap": "Trying every empty bucket: for [2,2,2,2,3,4,5] and k = 4, the same failure repeats under different bucket names."
+  },
+  "matchsticks-to-square": {
+    "relates": "Exactly Partition to K Equal Sum Subsets with k = 4: sticks are the numbers and sides are the buckets.",
+    "tests": "Whether you recognise the reduction through the geometry story and reuse the capped-bucket search unchanged.",
+    "trap": "Stopping at 'the total is divisible by 4': [3,3,3,3,4] sums to 16 but cannot form sides of 4."
+  },
+  "optimal-account-balancing": {
+    "relates": "Like Partition to K Equal Sum Subsets, it searches over assignments, but each choice settles a debt against an opposite balance.",
+    "tests": "Whether you reduce transactions to net balances first, then see that every group summing to zero saves one transfer.",
+    "trap": "Answering people minus one: balances 5, -5, 3, -3 split into two zero groups and need only 2 transfers."
+  }
+}

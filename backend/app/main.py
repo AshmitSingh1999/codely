@@ -1,10 +1,12 @@
-"""HTTP API. Listens on 127.0.0.1 only (see start.sh)."""
+"""HTTP API. Listens on 127.0.0.1 only (see start.sh and docker/run.sh)."""
 import io
 import json
 import re
 from contextlib import asynccontextmanager
-from datetime import date, datetime
+from contextvars import ContextVar
+from datetime import date, datetime, timedelta
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 import openpyxl
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -24,8 +26,14 @@ async def lifespan(_):
         if not db.one(con, "SELECT 1 x FROM questions LIMIT 1"):
             importer.run(con, db.CONTENT / "tracker.xlsx")
             planner.seed_design(con)
+            if date.today() > planner.START:  # installed later: a 30-day plan from today
+                planner.set_dates(con, date.today(), date.today() + timedelta(days=29))
+        importer.build_dsa_queue(con)  # picks up queue changes from newer versions; keeps progress
     agent.recover()
     yield
+
+
+ZONE = ContextVar("zone", default=None)  # the browser's time zone; in Docker the server's own clock is UTC
 
 
 app = FastAPI(title="Prep Forge", lifespan=lifespan)
@@ -38,11 +46,15 @@ async def local_only(req: Request, call_next):
     origin = req.headers.get("origin")
     if host not in ("127.0.0.1", "localhost", "testserver") or (origin and not re.fullmatch(r"http://(127\.0\.0\.1|localhost)(:\d+)?", origin)):
         return JSONResponse({"detail": "This app only answers its own pages."}, 403)
+    try:
+        ZONE.set(ZoneInfo(req.headers.get("x-timezone") or ""))
+    except (ValueError, OSError, LookupError):
+        ZONE.set(None)
     return await call_next(req)
 
 
 def today():
-    return date.today()
+    return datetime.now(ZONE.get()).date()
 
 
 def missing(what):
@@ -53,6 +65,8 @@ def missing(what):
 class Settings(BaseModel):
     language: Literal["python", "cpp"] | None = None
     hours: float | None = Field(None, ge=1, le=14)
+    start: date | None = None
+    end: date | None = None
 
 
 @app.get("/api/settings")
@@ -66,7 +80,13 @@ def settings():
 @app.put("/api/settings")
 def save_settings(s: Settings):
     with db.session() as con:
-        for k, v in s.model_dump(exclude_none=True).items():
+        if s.start or s.end:
+            a, b = planner.dates(con)
+            a, b = s.start or a, s.end or b
+            if not 6 <= (b - a).days <= 365:
+                raise HTTPException(400, "The plan must be between 7 days and a year long.")
+            planner.set_dates(con, a, b)
+        for k, v in s.model_dump(exclude_none=True, exclude={"start", "end"}).items():
             db.set_setting(con, k, v)
     return settings()
 
@@ -99,6 +119,9 @@ def get_today():
                 i.update(q or {})
         out.update(starts_in=max(0, (start - d).days), pace=planner.pace(con, d),
                    due=len(planner._due(con, first)), proposal=planner.drop_proposal(con, first))
+        if out["hours"] is None:
+            cal = planner.forecast(con, first)
+            out["preview"] = next((x["items"] for x in cal["calendar"] + cal["later"]), [])
         return out
 
 
@@ -174,7 +197,7 @@ def _with_status(con, qs):
 def pattern(pid: str):
     with db.session() as con:
         p = db.one(con, "SELECT * FROM patterns WHERE id=?", pid) or missing("Pattern")
-        return {**p, "lesson": catalog.load("patterns", pid), "questions": _with_status(con, catalog.related(con, pid)),
+        return {**p, "lesson": catalog.load("patterns", pid), "cards": catalog.load("cards", pid) or {}, "questions": _with_status(con, catalog.related(con, pid)),
                 "note": note_body(con, "pattern", pid),
                 "done": bool(db.one(con, "SELECT 1 x FROM queue WHERE kind='lesson' AND ref=? AND status='done'", pid))}
 
@@ -220,7 +243,7 @@ def question(qid: str):
         if g:
             for k in ("gen", "check", "py_driver", "cpp_driver"):
                 g.pop(k, None)
-        return {**_with_status(con, [q])[0], "content": g, "note_mine": note_body(con, "question", qid),
+        return {**_with_status(con, [q])[0], "content": g, "card": (catalog.load("cards", q["pattern_id"]) or {}).get(qid), "note_mine": note_body(con, "question", qid),
                 "review": db.one(con, "SELECT * FROM reviews WHERE question_id=?", qid),
                 "attempts": db.rows(con, "SELECT * FROM attempts WHERE question_id=? ORDER BY id DESC", qid)}
 
@@ -336,6 +359,15 @@ def tree_for(con, pid):
     return qs, qs[0]["id"], [{"from": qs[0]["id"], "to": q["id"], "change": ""} for q in qs[1:]]
 
 
+def best(qid):
+    """Cost of the final approach and how much its guide was tested."""
+    g = catalog.load("dsa", qid)
+    if not g or not g["verified"]:
+        return {}
+    a = g["approaches"][-1]
+    return {"time": a["time"], "space": a["space"], "tested": sum((g.get("tested") or {}).values())}
+
+
 @app.get("/api/canvas/{scope}/{ref}")
 def canvas(scope: Literal["pattern", "topic"], ref: str):
     with db.session() as con:
@@ -347,6 +379,7 @@ def canvas(scope: Literal["pattern", "topic"], ref: str):
             title = groups[0]["topic"] if groups else missing("Topic")
         gen = []
         for p in groups:
+            cards = catalog.load("cards", p["id"]) or {}
             qs, base, rel = tree_for(con, p["id"])
             if scope == "topic":  # keep the topic map readable: planned questions only
                 keep = {q["id"] for q in qs if q["section"] != "Not in plan"}
@@ -364,7 +397,8 @@ def canvas(scope: Literal["pattern", "topic"], ref: str):
                         fixed.append({**r, "from": src})
                 rel = fixed
             gen.append({"id": p["id"], "name": p["name"], "tier": p["tier"], "spot": p["spot"], "base": base, "relations": rel,
-                        "questions": [{k: q[k] for k in ("id", "lc", "title", "difficulty", "section", "role", "status", "guide")} for q in qs]})
+                        "questions": [{**{k: q[k] for k in ("id", "lc", "title", "difficulty", "section", "role", "status", "guide")},
+                                       "card": cards.get(q["id"]), **best(q["id"])} for q in qs]})
         r = db.one(con, "SELECT data FROM canvases WHERE id=?", f"{scope}/{ref}")
         return {"title": title, "groups": gen, "saved": json.loads(r["data"]) if r else None}
 
@@ -399,14 +433,18 @@ def dashboard():
                            AVG(outcome='cold')*100.0 cold FROM attempts""")
         d = today().isoformat()
         return {**t, "due": db.one(con, "SELECT COUNT(*) n FROM reviews WHERE due<=?", d)["n"],
-                "scheduled": db.one(con, "SELECT COUNT(*) n FROM queue WHERE kind='question' AND status!='dropped'")["n"],
+                "scheduled": db.one(con, "SELECT COUNT(*) n FROM queue WHERE kind='question' AND status!='dropped' AND priority!=4")["n"],
                 "pace": planner.pace(con, today()),
                 "mistakes": {m: db.one(con, "SELECT COUNT(*) n FROM attempts WHERE mistake=?", m)["n"] for m in MISTAKES},
                 "topics": db.rows(con, """SELECT q.topic,COUNT(DISTINCT q.id) planned,COUNT(DISTINCT a.question_id) solved,
                     COUNT(a.id) attempts,COALESCE(SUM(a.outcome='cold'),0) cold FROM questions q
-                    JOIN queue k ON k.kind='question' AND k.ref=q.id AND k.status!='dropped'
+                    JOIN queue k ON k.kind='question' AND k.ref=q.id AND k.status!='dropped' AND k.priority!=4
                     LEFT JOIN attempts a ON a.question_id=q.id GROUP BY q.topic ORDER BY planned DESC"""),
                 "upcoming": db.rows(con, "SELECT q.id,q.title,q.topic,r.due FROM reviews r JOIN questions q ON q.id=r.question_id ORDER BY r.due LIMIT 10"),
+                "patterns": db.rows(con, """SELECT p.id,p.topic,p.name,p.tier,COUNT(k.question_id) picks,COUNT(r.question_id) tried,
+                    MIN(COALESCE(r.streak,-1)) low,EXISTS(SELECT 1 FROM queue l WHERE l.kind='lesson' AND l.ref=p.id AND l.status='done') read
+                    FROM patterns p LEFT JOIN picks k ON k.pattern_id=p.id LEFT JOIN reviews r ON r.question_id=k.question_id
+                    WHERE p.in_sheet=1 GROUP BY p.id ORDER BY p.tier,p.seq"""),
                 "daily": db.rows(con, "SELECT date,COUNT(*) n,SUM(minutes) minutes FROM attempts GROUP BY date ORDER BY date")}
 
 
@@ -443,6 +481,14 @@ class Research(BaseModel):
     company: str = Field("", max_length=80)
 
 
+class Pack(BaseModel):
+    company: str = Field(min_length=1, max_length=80)
+    role: str = Field(min_length=1, max_length=120)
+    stage: str = Field("", max_length=120)
+    posting: str = Field("", max_length=12000)
+    background: str = Field("", max_length=12000)
+
+
 def _job(r):
     return {**r, "result": json.loads(r["result"]) if r["result"] else None}
 
@@ -451,7 +497,7 @@ def _job(r):
 def digests():
     with db.session() as con:
         js = [_job(j) for j in db.rows(con, "SELECT * FROM jobs WHERE kind LIKE 'research:%' ORDER BY id DESC LIMIT 30")]
-        added = {r["ref"] for r in db.rows(con, "SELECT ref FROM queue WHERE kind IN ('found','question')")}
+        added = {r["ref"] for r in db.rows(con, "SELECT ref FROM queue WHERE kind IN ('found','question') AND priority!=4 AND status!='dropped'")}
         for j in js:
             for i, f in enumerate((j["result"] or {}).get("findings", [])):
                 f["added"] = found_ref(con, j["id"], i, f)[1] in added
@@ -466,6 +512,27 @@ def run_research(r: Research):
         if db.one(con, "SELECT 1 x FROM jobs WHERE status='running' AND kind LIKE 'research:%'"):
             raise HTTPException(409, "A research run is already in progress.")
     return {"id": agent.research(r.mode, r.company.strip(), today().isoformat())}
+
+
+@app.get("/api/interview")
+def packs():
+    with db.session() as con:
+        return {"crew": sorted(agent.crew()), "packs": [_job(j) for j in db.rows(con, "SELECT * FROM jobs WHERE kind='interview' ORDER BY id DESC LIMIT 20")]}
+
+
+@app.post("/api/interview")
+def run_pack(p: Pack):
+    if not p.company.strip() or not p.role.strip():
+        raise HTTPException(400, "Type the company and the role first.")
+    with db.session() as con:
+        if db.one(con, "SELECT 1 x FROM jobs WHERE status='running' AND kind='interview'"):
+            raise HTTPException(409, "An interview pack is already being prepared.")
+        stories = db.rows(con, "SELECT q.title,n.body FROM notes n JOIN queue q ON q.kind='story' AND q.ref=n.ref WHERE n.kind='story' AND n.body!=''")
+        topics = db.rows(con, """SELECT q.topic,COUNT(*) attempts,SUM(a.outcome='cold') solved_alone FROM attempts a
+                                 JOIN questions q ON q.id=a.question_id GROUP BY q.topic""")
+        _, end = planner.dates(con)
+    return {"id": agent.interview_pack({**p.model_dump(), "stories": stories, "practice_so_far": topics,
+                                        "today": today().isoformat(), "plan_ends": end.isoformat()})}
 
 
 def found_ref(con, job, i, f):
@@ -492,7 +559,7 @@ def add_finding(a: Add):
         seq = (db.one(con, f"SELECT MIN(seq) s FROM queue WHERE status='todo' AND track{'=' if dsa else '!='}'dsa'")["s"] or 1)
         # Goes to the front of its track, and survives queue rebuilds (priority 9 is skipped by them).
         con.execute("""INSERT INTO queue(track,kind,ref,title,minutes,priority,seq) VALUES(?,?,?,?,?,9,?)
-                       ON CONFLICT(kind,ref) DO UPDATE SET status=CASE status WHEN 'done' THEN 'done' ELSE 'todo' END, seq=excluded.seq""",
+                       ON CONFLICT(kind,ref) DO UPDATE SET status=CASE status WHEN 'done' THEN 'done' ELSE 'todo' END, seq=excluded.seq, priority=9""",
                     ("dsa" if dsa else "hld" if f["kind"] != "lld" else "lld", kind, ref, q["title"] if q else f["title"],
                      importer.MINUTES[q["difficulty"]] if q else 30, seq - 1))
         return {"kind": kind, "ref": ref}
@@ -531,7 +598,7 @@ def new_mock():
         # Unseen, free, and not already waiting in the plan, from patterns already studied where possible.
         qs = db.rows(con, """SELECT q.id,q.topic FROM questions q WHERE q.difficulty='Medium' AND q.premium=0 AND q.url LIKE '%leetcode%'
             AND q.section!='Not in plan' AND q.id NOT IN (SELECT question_id FROM attempts) AND q.id NOT IN (SELECT q1 FROM mocks)
-            AND q.id NOT IN (SELECT q2 FROM mocks) AND q.id NOT IN (SELECT ref FROM queue WHERE kind='question')
+            AND q.id NOT IN (SELECT q2 FROM mocks) AND q.id NOT IN (SELECT ref FROM queue WHERE kind='question' AND priority!=4)
             ORDER BY (SELECT COUNT(*) FROM queue k WHERE k.kind='lesson' AND k.ref=q.pattern_id AND k.status='done') DESC, RANDOM()""")
         a = qs[0]
         b = next((q for q in qs[1:] if q["topic"] != a["topic"]), qs[1])

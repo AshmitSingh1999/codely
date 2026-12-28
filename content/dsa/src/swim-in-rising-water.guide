@@ -1,0 +1,130 @@
+=== meta
+{"entry": "swimInWater", "sample": [[[2, 0, 8], [7, 1, 5], [6, 3, 4]]], "view": {"grid": [["r", "c"]], "seen": [["r", "c"]]}}
+=== summary
+Each cell of an n × n grid has a distinct height from 0 to n² - 1. At time t the water level is t, and you can move between side-by-side cells once both are at or below that level. Movement itself takes no time. Return the earliest time you can get from the top-left to the bottom-right cell.
+=== spot
+A path costs as much as its highest cell, not the sum of its cells, and you want the path whose highest cell is lowest. "Minimise the maximum along a path" is Dijkstra with `max` in place of `+`.
+=== hints
+- Take one fixed path. When does it become swimmable? Which single cell on it decides?
+- You want the path with the lowest highest cell. Imagine always stepping next onto the lowest cell that borders the region you have already reached: when could that ever be a bad choice?
+- Keep a min-heap of border cells keyed by the water level needed to reach them, starting with the first cell at its own height. Pop the smallest; if it is the last cell, its level is the answer. Otherwise push each unseen neighbour with the larger of the current level and the neighbour's height.
+=== mistakes
+- Adding heights together, as in ordinary shortest path. The cost of a path is its maximum.
+- Pushing only the neighbour's height, not the larger of it and the current level. After crossing a height 7, stepping down to a 3 still needs level 7.
+- Starting from 0 and ignoring the first cell's height. You cannot leave the start until the water covers it.
+=== followups
+- Solve it with binary search on the level plus a flood fill: O(n² log n) as well, and often easier to explain.
+- Solve it with union-find: heights are distinct, so uncover cells in order of height, join them to uncovered neighbours, and stop when the two corners connect.
+- The cost of a step is the height difference between the two cells (LC 1631, Path With Minimum Effort). A cell can then be reached with different costs from different sides, so do not mark it seen when pushing; use the standard best-distance check.
+=== cases
+[[[0, 2], [1, 3]]] => 3
+[[[0]]] => 0
+[[[3, 2], [0, 1]]] => 3
+[[[0, 1, 2], [8, 7, 3], [6, 5, 4]]] => 4
+[[[0, 1, 2, 3, 4], [24, 23, 22, 21, 5], [12, 13, 14, 15, 16], [11, 17, 18, 19, 20], [10, 9, 8, 7, 6]]] => 16
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(1, 5)
+    h = list(range(n * n))
+    rng.shuffle(h)
+    return [[h[i * n:(i + 1) * n] for i in range(n)]]
+```
+=== approach | Brute force: test each water level | O(n⁴) | O(n²)
+Raise the level one step at a time and flood fill from the start until the last cell is reached. There are up to n² levels and each fill can visit n² cells.
+```python
+def swimInWater(grid):
+    n = len(grid)  #@a
+
+    def can_cross(level):  #@b
+        seen = [[False] * n for _ in range(n)]  #@c
+        seen[0][0] = True  #@d
+        stack = [(0, 0)]  #@e
+        while stack:  #@f
+            r, c = stack.pop()  #@g
+            for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):  #@h
+                if 0 <= nr < n and 0 <= nc < n and not seen[nr][nc] and grid[nr][nc] <= level:  #@i
+                    seen[nr][nc] = True  #@j
+                    stack.append((nr, nc))  #@k
+        return seen[n - 1][n - 1]  #@l
+
+    level = grid[0][0]  #@m
+    while not can_cross(level):  #@n
+        level += 1  #@o
+    return level  #@p
+```
+```cpp
+class Solution {
+    bool canCross(vector<vector<int>>& grid, int level) {  //@b
+        int n = grid.size();  //@a
+        vector<vector<bool>> seen(n, vector<bool>(n, false));  //@c
+        seen[0][0] = true;  //@d
+        vector<pair<int, int>> stack = {{0, 0}};  //@e
+        while (!stack.empty()) {  //@f
+            auto [r, c] = stack.back();  //@g
+            stack.pop_back();  //@g
+            int next[4][2] = {{r + 1, c}, {r - 1, c}, {r, c + 1}, {r, c - 1}};  //@h
+            for (auto& cell : next) {  //@h
+                int nr = cell[0], nc = cell[1];  //@h
+                if (nr >= 0 && nr < n && nc >= 0 && nc < n && !seen[nr][nc] && grid[nr][nc] <= level) {  //@i
+                    seen[nr][nc] = true;  //@j
+                    stack.push_back({nr, nc});  //@k
+                }
+            }
+        }
+        return seen[n - 1][n - 1];  //@l
+    }
+public:
+    int swimInWater(vector<vector<int>>& grid) {
+        int level = grid[0][0];  //@m
+        while (!canCross(grid, level))  //@n
+            level++;  //@o
+        return level;  //@p
+    }
+};
+```
+=== approach | Dijkstra on the highest cell so far | O(n² log n) | O(n²)
+Grow the reached region through its cheapest border cell. The popped level never goes down, so when the last cell is popped no path with a lower maximum can exist. Marking a cell as seen when it is pushed is safe here, unlike in ordinary Dijkstra: its cost is max(level, its height), and the first neighbour to reach it is popped with the lowest level.
+```python
+def swimInWater(grid):
+    n = len(grid)  #@a
+    seen = [[False] * n for _ in range(n)]  #@b
+    seen[0][0] = True  #@c
+    heap = [(grid[0][0], 0, 0)]  #@d
+    while heap:  #@e
+        level, r, c = heappop(heap)  #@f
+        if r == n - 1 and c == n - 1:  #@g
+            return level  #@h
+        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):  #@i
+            if 0 <= nr < n and 0 <= nc < n and not seen[nr][nc]:  #@j
+                seen[nr][nc] = True  #@k
+                heappush(heap, (max(level, grid[nr][nc]), nr, nc))  #@l
+    return -1  #@m
+```
+```cpp
+class Solution {
+public:
+    int swimInWater(vector<vector<int>>& grid) {
+        int n = grid.size();  //@a
+        vector<vector<bool>> seen(n, vector<bool>(n, false));  //@b
+        seen[0][0] = true;  //@c
+        priority_queue<array<int, 3>, vector<array<int, 3>>, greater<>> heap;  //@d
+        heap.push({grid[0][0], 0, 0});  //@d
+        while (!heap.empty()) {  //@e
+            auto [level, r, c] = heap.top();  //@f
+            heap.pop();  //@f
+            if (r == n - 1 && c == n - 1)  //@g
+                return level;  //@h
+            int next[4][2] = {{r + 1, c}, {r - 1, c}, {r, c + 1}, {r, c - 1}};  //@i
+            for (auto& cell : next) {  //@i
+                int nr = cell[0], nc = cell[1];  //@i
+                if (nr >= 0 && nr < n && nc >= 0 && nc < n && !seen[nr][nc]) {  //@j
+                    seen[nr][nc] = true;  //@k
+                    heap.push({max(level, grid[nr][nc]), nr, nc});  //@l
+                }
+            }
+        }
+        return -1;  //@m
+    }
+};
+```

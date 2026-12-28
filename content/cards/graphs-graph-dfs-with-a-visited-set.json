@@ -1,0 +1,37 @@
+{
+  "keys-and-rooms": {
+    "relates": "It is the plainest form: rooms are nodes, keys are directed edges, and you compare the number of visited rooms with n.",
+    "tests": "Whether you recognise a graph in a story, where the input already is the adjacency list.",
+    "trap": "Collecting keys from all rooms: in [[1,3],[3,0,1],[2],[0]], the only key to room 2 is locked inside room 2."
+  },
+  "clone-graph": {
+    "relates": "It is the walk of Keys and Rooms with the visited set turned into a map from each original node to its copy.",
+    "tests": "Whether you see that one map solves both problems: stopping at cycles and finding a copy that already exists.",
+    "trap": "Storing the copy after visiting the neighbours: two connected nodes then call each other forever."
+  },
+  "evaluate-division": {
+    "relates": "It searches from one node like Keys and Rooms, but stops at the target and multiplies the ratios on the edges of the path.",
+    "tests": "Whether you find the graph in a list of equations and add each edge both ways, with 1 / w backwards.",
+    "trap": "Answering 1 for x / x when x never appeared in the equations; the expected answer is -1."
+  },
+  "reorder-routes-to-make-all-paths-lead-to-the-city-zero": {
+    "relates": "It visits all nodes like Keys and Rooms, but walks roads both ways and counts each road that points away from city 0.",
+    "tests": "Whether you store the original direction with the edge, so you can walk a tree that is not fully reachable.",
+    "trap": "Following only the given directions: with roads 1 to 0 and 1 to 2, nothing leaves city 0 and the count stays 0."
+  },
+  "all-paths-from-source-to-target": {
+    "relates": "It has the same input as Keys and Rooms, but there are no cycles, so the visited set is replaced by a path that is undone.",
+    "tests": "Whether you see that listing all paths needs backtracking, and that the output itself can be exponential.",
+    "trap": "Keeping a visited set: in [[1,2],[3],[3],[]], node 3 is blocked after the first path and [0,2,3] is lost."
+  },
+  "time-needed-to-inform-all-employees": {
+    "relates": "It walks from one root like Keys and Rooms, but a tree needs no visited set; each call carries time and the maximum wins.",
+    "tests": "Whether you model parallel work correctly: branches run at the same time, so the slowest chain decides.",
+    "trap": "Adding the times of all managers: two managers under the head inform their teams at the same time, not in turn."
+  },
+  "nested-list-weight-sum": {
+    "relates": "It carries depth down as Time Needed to Inform All Employees carries time, but adds values; a nested list has no cycles, so no visited set.",
+    "tests": "Whether you pass context down as a parameter and can adapt it when weights are counted from the bottom instead.",
+    "trap": "Starting depth at 0 instead of 1: [[1,1],2,[1,1]] then gives 4 instead of 10."
+  }
+}

@@ -1,0 +1,104 @@
+=== meta
+{"entry": "eraseOverlapIntervals", "sample": [[[1, 4], [2, 3], [3, 5], [4, 6], [6, 8]]]}
+=== summary
+Given a set of intervals, find the smallest number to delete so that no two of the remaining ones overlap. Intervals that only touch at an endpoint do not overlap.
+=== spot
+"Remove the fewest so nothing overlaps" is the same as "keep the most that fit together". Choosing the largest set of compatible intervals is the classic sort-by-end greedy.
+=== hints
+- Turn the question around: every interval you do not delete is one you keep. What does the largest set of intervals that can be kept tell you?
+- Among all the intervals that could come first in the kept set, which one leaves the most room for everything after it? Its start and its length do not matter for that.
+- Order the intervals by where they end. Go through them once, remembering where the last kept interval ends. Keep an interval if it starts at or after that point; otherwise count it as deleted.
+=== mistakes
+- Sorting by start and always keeping the earliest starter. In [1, 10], [2, 3], [4, 5] that keeps one long interval and deletes two, when deleting only the long one is enough. (Sorting by start does work if, on a clash, you keep whichever ends sooner.)
+- Treating touching intervals as a clash. [1, 2] and [2, 3] can both stay, so the test is `start >= last_end`, not `start > last_end`.
+- Moving `last_end` forward when an interval is deleted. A deleted interval takes up no room.
+- Writing the C++ comparator with `<=`. A sort comparator must return false for equal elements; otherwise the behaviour is undefined.
+=== followups
+- Fewest arrows that burst all balloons (LC 452): the same greedy, counting kept groups, but touching balloons do share an arrow.
+- Each interval has a profit and you want the largest total (LC 1235): greedy fails; sort by end and use DP with binary search.
+- Fewest rooms so that every meeting can take place (LC 253): nothing is deleted, so track how many overlap at once.
+=== cases
+[[[1, 2], [2, 3], [3, 4], [1, 3]]] => 1
+[[[1, 2], [1, 2], [1, 2]]] => 2
+[[[1, 2], [2, 3]]] => 0
+[[[1, 10], [2, 3], [4, 5]]] => 1
+[[[5, 7]]] => 0
+[[[-5, -1], [-3, 2], [-1, 0], [0, 4]]] => 1
+[[[1, 4], [2, 3], [3, 5], [4, 6], [6, 8]]] => 2
+=== gen
+```python
+def gen(rng):
+    out = []
+    for _ in range(rng.randint(1, 8)):
+        start = rng.randint(-6, 8)
+        out.append([start, start + rng.randint(1, 6)])
+    return [out]
+```
+=== approach | Brute force: keep or delete each one | O(2ⁿ) | O(n)
+Sort by start, then decide for each interval in turn whether to delete it or, if it fits after the last kept one, keep it. Take the choice that keeps more. This makes no clever claim, so it is a safe reference for the greedy version.
+```python
+def eraseOverlapIntervals(intervals):
+    intervals.sort()  #@a
+
+    def most_kept(i, free_from):  #@b
+        if i == len(intervals):  #@c
+            return 0  #@d
+        best = most_kept(i + 1, free_from)  #@e
+        start, end = intervals[i]  #@f
+        if start >= free_from:  #@g
+            best = max(best, 1 + most_kept(i + 1, end))  #@h
+        return best  #@i
+
+    return len(intervals) - most_kept(0, -inf)  #@j
+```
+```cpp
+class Solution {
+    int mostKept(int i, int freeFrom, const vector<vector<int>>& intervals) {  //@b
+        if (i == (int)intervals.size())  //@c
+            return 0;  //@d
+        int best = mostKept(i + 1, freeFrom, intervals);  //@e
+        int start = intervals[i][0], end = intervals[i][1];  //@f
+        if (start >= freeFrom)  //@g
+            best = max(best, 1 + mostKept(i + 1, end, intervals));  //@h
+        return best;  //@i
+    }
+
+public:
+    int eraseOverlapIntervals(vector<vector<int>>& intervals) {
+        sort(intervals.begin(), intervals.end());  //@a
+        return (int)intervals.size() - mostKept(0, INT_MIN, intervals);  //@j
+    }
+};
+```
+=== approach | Greedy: keep whatever ends first | O(n log n) | O(n)
+Sort by end and keep every interval that starts at or after the end of the last kept one. **Why this is safe:** let E be the interval that ends first. Take any best answer and swap its first interval for E. E ends no later, so it still fits before all the others, and the count is unchanged. So some best answer contains E. Remove everything that clashes with E and repeat the argument on what is left. The space is for sorting (Python copies up to n references; C++ `sort` needs only O(log n)).
+```python
+def eraseOverlapIntervals(intervals):
+    intervals.sort(key=lambda interval: interval[1])  #@a
+    deleted = 0  #@b
+    last_end = -inf  #@c
+    for start, end in intervals:  #@d
+        if start >= last_end:  #@e
+            last_end = end  #@f
+        else:
+            deleted += 1  #@g
+    return deleted  #@h
+```
+```cpp
+class Solution {
+public:
+    int eraseOverlapIntervals(vector<vector<int>>& intervals) {
+        sort(intervals.begin(), intervals.end(),  //@a
+             [](const vector<int>& a, const vector<int>& b) { return a[1] < b[1]; });  //@a
+        int deleted = 0;  //@b
+        int lastEnd = INT_MIN;  //@c
+        for (const auto& interval : intervals) {  //@d
+            if (interval[0] >= lastEnd)  //@e
+                lastEnd = interval[1];  //@f
+            else
+                deleted++;  //@g
+        }
+        return deleted;  //@h
+    }
+};
+```

@@ -1,0 +1,52 @@
+{
+ "search-insert-position": {
+  "relates": "Plainest form: it returns the first index where a[i] >= target, with no extra check or adjustment afterwards.",
+  "tests": "Whether you can write a half-open boundary search that handles a found value and a missing value in the same way.",
+  "trap": "Starting hi at n - 1: for [1, 3, 5, 6] and target 7 the answer is 4, which that range can never return."
+ },
+ "binary-search": {
+  "relates": "Can reuse the boundary search of Search Insert Position, followed by one check that a[lo] is really the target.",
+  "tests": "Whether your loop condition and boundary updates agree, so that every range shrinks and no element is left unchecked.",
+  "trap": "Using a closed range with while lo < hi: for [5] and target 5 the loop never runs and you return -1."
+ },
+ "guess-number-higher-or-lower": {
+  "relates": "Is Binary Search over the numbers 1..n, with the array comparison replaced by a call to guess(mid).",
+  "tests": "Whether you see that binary search needs only a three-way answer about mid, not an actual array.",
+  "trap": "Misreading the sign: guess(mid) = -1 means the hidden number is lower than mid, so the upper end must move."
+ },
+ "find-first-and-last-position-of-element-in-sorted-array": {
+  "relates": "Runs the search of Search Insert Position twice, for the first value >= target and the first value > target; the last position is one before that.",
+  "tests": "Whether you turn \"last occurrence\" into a second first-true condition instead of writing a separate, differently shaped search.",
+  "trap": "Finding any match and walking outwards: on an array filled with the target, the walk takes O(n) and breaks the required O(log n)."
+ },
+ "time-based-key-value-store": {
+  "relates": "Searches each key's timestamps like Search Insert Position, but for the first time > t, and the answer is the entry just before it.",
+  "tests": "Whether you use the fact that timestamps only increase, so appending keeps each key's list sorted without any work.",
+  "trap": "Reading before the first write: the entry before position 0 is index -1, which in Python silently returns the newest value instead of \"\"."
+ },
+ "snapshot-array": {
+  "relates": "Gives every array index its own history like a key in Time Based Key-Value Store, with snap ids as the timestamps.",
+  "tests": "Whether you store only what changed, so snap() just raises a counter and get() does the searching.",
+  "trap": "Copying the whole array in snap(): every call then costs the full length in time and memory, even if one index changed."
+ },
+ "random-pick-with-weight": {
+  "relates": "Builds prefix sums of the weights, then uses Search Insert Position to find the first prefix sum >= a random number.",
+  "tests": "Whether you can turn probabilities into lengths on a line, so that a uniform draw lands on index i in proportion to w[i].",
+  "trap": "Drawing from 0..total instead of 1..total: with w = [1, 3], index 0 gets 2 of 5 outcomes instead of 1 of 4."
+ },
+ "find-k-closest-elements": {
+  "relates": "Keeps the boundary search of Search Insert Position, but searches the window's start in 0..n - k and compares the distances at its two ends.",
+  "tests": "Whether you can search for a window instead of an element, so finding its start takes only O(log(n - k)) steps.",
+  "trap": "Using absolute distances: for [1,1,2,2,2,2,2,3,3], k = 3, x = 3, two 2s tie and the search moves left; compare x - a[mid] with a[mid+k] - x."
+ },
+ "sqrtx": {
+  "relates": "Has no array: it runs Search Insert Position over the integers for the first m with m * m > x and returns m - 1.",
+  "tests": "Whether you see that \"round down\" means the last true value, one step before the first false one.",
+  "trap": "Returning the boundary itself: for x = 8 the first m with m * m > 8 is 3, but the answer is 2."
+ },
+ "valid-perfect-square": {
+  "relates": "Finds the integer root as in Sqrt(x), then adds one exact test: does m * m equal num?",
+  "tests": "Whether you can answer with integers only, so the result does not depend on floating-point rounding.",
+  "trap": "Computing mid * mid as int in C++: for num = 2147483647 the first middle value squared already overflows; use long long."
+ }
+}

@@ -1,0 +1,115 @@
+=== meta
+{"entry": "subsetsWithDup", "compare": "sorted2", "sample": [[5, 2, 5]], "view": {"nums": ["i", "start"]}}
+=== summary
+Return every different subset of a list that may contain equal numbers. Subsets with the same numbers count as one, no matter which copies were used.
+=== spot
+"All subsets" is backtracking with a start index. The words "may contain duplicates" together with "no repeated answers" add one standard step: sort so equal numbers are neighbours, and at each level try each value only once.
+=== hints
+- With [5, 5], which two different selections of positions give the same subset? What do they have in common?
+- Collecting everything in a set works but builds each repeat first. If equal numbers sit next to each other, you can tell while choosing that a pick would repeat an earlier one.
+- Sort. Use the usual subset backtracking, where one loop tries all candidates for the next slot. In that loop, skip a number equal to the one just before it, unless it is the first candidate of the loop.
+=== mistakes
+- Writing the skip condition with `i > 0` instead of `i > start`. When `i == start`, the equal number before it is already in the path, not a rejected sibling. Skipping it loses subsets such as [5, 5].
+- Forgetting to sort. Equal numbers may then be apart, and comparing neighbours misses them.
+- Skipping every number that has an equal neighbour. The first copy must still be tried at each level.
+- Removing duplicates from the input first. That also loses the subsets that need several copies.
+=== followups
+- Pick numbers that reach a target, each used once (LC 40): the same skip rule plus a remaining sum.
+- All orderings of numbers with duplicates (LC 47): there is no start index, so track used positions and require the equal neighbour to be used first.
+- Count the different subsets only: multiply (count + 1) over the different values.
+- Avoid the skip rule: group equal values, and decide for each value how many copies to take.
+=== cases
+[[1, 2, 2]] => [[], [1], [2], [1, 2], [2, 2], [1, 2, 2]]
+[[0]] => [[], [0]]
+[[3, 3, 3]] => [[], [3], [3, 3], [3, 3, 3]]
+[[2, 1, 2]] => [[], [1], [2], [1, 2], [2, 2], [1, 2, 2]]
+[[-1, 4]] => [[], [-1], [4], [-1, 4]]
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(-1, 3) for _ in range(rng.randint(1, 7))]]
+```
+=== approach | Build all 2^n, drop repeats with a set | O(n log n + n·2^n) | O(n·2^n)
+Sort first, so that equal subsets come out as identical lists. Then build one list per bit mask and keep only those not seen before. The set holds a second copy of every answer, and a list of all-equal numbers builds 2^n subsets to keep n + 1. In C++ an ordered set adds a further factor of up to n, because its lookups take O(n) comparisons.
+```python
+def subsetsWithDup(nums):
+    nums.sort()  #@a
+    seen = set()  #@b
+    found = []  #@c
+    for mask in range(1 << len(nums)):  #@d
+        subset = []  #@e
+        for i in range(len(nums)):  #@f
+            if mask >> i & 1:  #@g
+                subset.append(nums[i])  #@h
+        if tuple(subset) not in seen:  #@i
+            seen.add(tuple(subset))  #@j
+            found.append(subset)  #@k
+    return found  #@l
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> subsetsWithDup(vector<int>& nums) {
+        sort(nums.begin(), nums.end());  //@a
+        set<vector<int>> seen;  //@b
+        vector<vector<int>> found;  //@c
+        for (int mask = 0; mask < (1 << nums.size()); mask++) {  //@d
+            vector<int> subset;  //@e
+            for (int i = 0; i < (int)nums.size(); i++) {  //@f
+                if (mask >> i & 1)  //@g
+                    subset.push_back(nums[i]);  //@h
+            }
+            if (!seen.count(subset)) {  //@i
+                seen.insert(subset);  //@j
+                found.push_back(subset);  //@k
+            }
+        }
+        return found;  //@l
+    }
+};
+```
+=== approach | Sort and skip equal siblings | O(n·2^n) | O(n) besides the output
+One run of the loop chooses the value for one slot of the subset. Two equal values in the same run would start identical branches, so only the first is used.
+
+Why `i > start` and not `i > 0`: for `i > start`, the equal number at `i - 1` was already tried and removed in this same loop, so taking `i` repeats that branch. For `i == start`, the number at `i - 1` was taken by the caller and is still in the path. Taking the next copy makes a longer subset, not a repeat. In the dry run, watch the second 5 being allowed right after the first 5 was taken, but skipped when the first 5 was only tried and removed.
+```python
+def subsetsWithDup(nums):
+    nums.sort()  #@a
+    found = []  #@b
+    path = []  #@c
+
+    def extend(start):  #@d
+        found.append(path[:])  #@e
+        for i in range(start, len(nums)):  #@f
+            if i > start and nums[i] == nums[i - 1]:  #@g
+                continue  #@h
+            path.append(nums[i])  #@i
+            extend(i + 1)  #@j
+            path.pop()  #@k
+
+    extend(0)  #@l
+    return found  #@m
+```
+```cpp
+class Solution {
+    vector<vector<int>> found;  //@b
+    vector<int> path;  //@c
+
+    void extend(vector<int>& nums, int start) {  //@d
+        found.push_back(path);  //@e
+        for (int i = start; i < (int)nums.size(); i++) {  //@f
+            if (i > start && nums[i] == nums[i - 1])  //@g
+                continue;  //@h
+            path.push_back(nums[i]);  //@i
+            extend(nums, i + 1);  //@j
+            path.pop_back();  //@k
+        }
+    }
+public:
+    vector<vector<int>> subsetsWithDup(vector<int>& nums) {
+        sort(nums.begin(), nums.end());  //@a
+        extend(nums, 0);  //@l
+        return found;  //@m
+    }
+};
+```

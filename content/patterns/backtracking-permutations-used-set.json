@@ -1,0 +1,35 @@
+{
+  "id": "backtracking-permutations-used-set",
+  "idea": "Fill the positions from left to right. At each position, every item that is not yet in the path is a possible choice, so loop over all items, mark one as used, recurse, then unmark it. The path plus the used marks describe the whole state, and undoing both after the call means the next choice starts from exactly the same state. Every ordering corresponds to one sequence of choices, so each is produced exactly once. With duplicate values, different choices can look the same; sort first and force equal items to be used from left to right, so only one of those copies survives.",
+  "signals": [
+    "'All orderings', 'all arrangements' or 'all permutations'",
+    "The order of the chosen items matters: [1,2] and [2,1] are different",
+    "Every item is used exactly once",
+    "n is very small, at most 8 to 10"
+  ],
+  "not_when": [
+    "Order does not matter: use combinations or subsets with a start index, and no used set.",
+    "You need only the count or the best cost of an ordering for n up to about 20: bitmask DP.",
+    "Only the next permutation is asked for: find the pivot, swap, reverse the tail.",
+    "Only the kth permutation is asked for: choose each digit with factorials."
+  ],
+  "template": {
+    "python": "def permute(nums):\n    out, path = [], []\n    used = [False] * len(nums)\n    def go():\n        if len(path) == len(nums):\n            out.append(path[:])         # copy: path keeps changing\n            return\n        for i in range(len(nums)):      # every position looks at all items\n            if used[i]:\n                continue\n            used[i] = True\n            path.append(nums[i])\n            go()\n            path.pop()                  # undo both changes\n            used[i] = False\n    go()\n    return out\n\ndef permute_unique(nums):\n    nums = sorted(nums)                 # equal values stand together\n    out, path = [], []\n    used = [False] * len(nums)\n    def go():\n        if len(path) == len(nums):\n            out.append(path[:])\n            return\n        for i in range(len(nums)):\n            if used[i]:\n                continue\n            if i > 0 and nums[i] == nums[i - 1] and not used[i - 1]:\n                continue                # equal copies are used left to right only\n            used[i] = True\n            path.append(nums[i])\n            go()\n            path.pop()\n            used[i] = False\n    go()\n    return out\n",
+    "cpp": "void go(vector<int>& nums, vector<bool>& used, vector<int>& path, vector<vector<int>>& out) {\n    if (path.size() == nums.size()) {\n        out.push_back(path);            // push_back copies the path\n        return;\n    }\n    for (int i = 0; i < (int)nums.size(); i++) {  // every position looks at all items\n        if (used[i])\n            continue;\n        used[i] = true;\n        path.push_back(nums[i]);\n        go(nums, used, path, out);\n        path.pop_back();                // undo both changes\n        used[i] = false;\n    }\n}\n\nvector<vector<int>> permute(vector<int> nums) {\n    vector<vector<int>> out;\n    vector<int> path;\n    vector<bool> used(nums.size(), false);\n    go(nums, used, path, out);\n    return out;\n}\n\nvoid goUnique(vector<int>& nums, vector<bool>& used, vector<int>& path, vector<vector<int>>& out) {\n    if (path.size() == nums.size()) {\n        out.push_back(path);\n        return;\n    }\n    for (int i = 0; i < (int)nums.size(); i++) {\n        if (used[i])\n            continue;\n        if (i > 0 && nums[i] == nums[i - 1] && !used[i - 1])\n            continue;                   // equal copies are used left to right only\n        used[i] = true;\n        path.push_back(nums[i]);\n        goUnique(nums, used, path, out);\n        path.pop_back();\n        used[i] = false;\n    }\n}\n\nvector<vector<int>> permuteUnique(vector<int> nums) {\n    sort(nums.begin(), nums.end());     // equal values stand together\n    vector<vector<int>> out;\n    vector<int> path;\n    vector<bool> used(nums.size(), false);\n    goUnique(nums, used, path, out);\n    return out;\n}\n"
+  },
+  "template_notes": "What varies: extra rules that skip a choice early, such as the duplicate rule or a condition between neighbours in the path. What never varies: loop over all items from 0, mark, append, recurse, pop, unmark. Compare this with subsets: there a start index prevents looking back, because order does not matter; here you must look back, and the used marks prevent repeats. The duplicate rule reads: skip this copy if its equal left neighbour is not in the path. That fixes one order among equal copies, so each distinct ordering appears once. The output alone has n! lists of length n, so O(n * n!) cannot be avoided.",
+  "pitfalls": [
+    "Appending path itself in Python. All results then show the same list, which is empty at the end.",
+    "Passing a start index as in subsets. Orderings that go back to earlier items are lost.",
+    "Checking duplicates without sorting first.",
+    "Tracking used values instead of used indices when duplicates exist: the second copy could never be chosen."
+  ],
+  "base": "permutations",
+  "relations": [
+    {
+      "from": "permutations",
+      "to": "permutations-ii",
+      "change": "sort; skip a copy whose twin is unused"
+    }
+  ]
+}

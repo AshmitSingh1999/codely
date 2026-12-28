@@ -1,0 +1,17 @@
+{
+  "find-the-kth-largest-integer-in-the-array": {
+    "relates": "It is the plainest form: each string has its own key, (length, text), and an ordinary sort does the rest.",
+    "tests": "Whether you avoid converting 100-digit strings to numbers, and mention a heap or quickselect when only the k-th is needed.",
+    "trap": "Sorting as plain text puts '9' above '10', and removing duplicates is wrong too, because equal numbers count separately."
+  },
+  "verifying-an-alien-dictionary": {
+    "relates": "It gives each word a key like Find the Kth Largest Integer, here a list of letter ranks, but only checks neighbours instead of sorting.",
+    "tests": "Whether you know that comparing neighbours is enough, and build a rank table instead of searching the alphabet each time.",
+    "trap": "Accepting ['apple','app']: all shared letters are equal, so the shorter word must come first and the answer is false."
+  },
+  "largest-number": {
+    "relates": "Unlike Find the Kth Largest Integer it compares two items by their result: a before b if a+b is larger than b+a.",
+    "tests": "Whether you find the right comparison and can argue that it is consistent enough to sort with.",
+    "trap": "Sorting the text in descending order: '30' comes before '3' and gives 303 instead of 330. Also turn '00' into '0'."
+  }
+}

@@ -1,0 +1,164 @@
+=== meta
+{"entry": "numIslands", "sample": [[["1", "1", "0"], ["0", "0", "0"], ["0", "1", "1"]]], "view": {"grid": [["r", "c"], ["i", "j"], ["nr", "nc"]]}}
+=== summary
+A grid holds land ("1") and water ("0"). Land cells that touch up, down, left or right belong to the same island. Count the islands.
+=== spot
+"How many separate groups of touching cells" is counting connected components. The grid is a graph you never have to build: each land cell is a node, and its four neighbours are its edges. One flood per component is enough.
+=== hints
+- If you are standing on land that you have not seen before, how many new islands have you just found? Which other cells must then not be counted again?
+- The first unseen land cell of an island stands for the whole island. Count it once, then use up everything connected to it before moving on.
+- Scan every cell. On land, add one to the count, turn that cell into water, and put it in a queue. While the queue has cells, take one out, and turn each land neighbour into water as you add it to the queue. When the queue is empty, the island is gone and the scan continues.
+=== mistakes
+- Marking a cell when it leaves the queue instead of when it enters. Several neighbours can then add the same cell, and the queue grows far beyond the size of the grid.
+- Comparing with the number 1. The cells are characters, so `grid[r][c] == 1` is never true and the answer is 0.
+- Counting diagonal contact as a connection. Two cells that touch only at a corner are separate islands here.
+- Using plain recursion on a large grid without thinking about depth. A 300 by 300 grid of land can nest 90,000 calls.
+=== followups
+- Largest island instead of the count (LC 695): have each flood report how many cells it used.
+- Land is added one cell at a time and the count is needed after each step (LC 305): flooding again every time is too slow; use union-find.
+- You may not change the input: keep a separate visited grid, or restore the cells afterwards.
+- The grid does not fit in memory: read it row by row and use union-find on the previous and current rows only.
+=== cases
+[[["1", "1", "0"], ["0", "0", "0"], ["0", "1", "1"]]] => 2
+[[["0"]]] => 0
+[[["1"]]] => 1
+[[["1", "0", "1", "1", "0", "1"]]] => 3
+[[["1", "0"], ["0", "1"]]] => 2
+[[["1", "1", "1"], ["1", "0", "1"], ["1", "1", "1"]]] => 1
+[[["1", "0", "1"], ["1", "0", "1"], ["1", "1", "1"]]] => 1
+=== gen
+```python
+def gen(rng):
+    m, n, p = rng.randint(1, 5), rng.randint(1, 5), rng.choice([0.3, 0.5, 0.7])
+    return [[["1" if rng.random() < p else "0" for _ in range(n)] for _ in range(m)]]
+```
+=== approach | Union-find over neighbouring cells | O(m·n·log(m·n)) | O(m·n)
+There is no slower version worth learning here, so this is a different valid approach first. Start by treating every land cell as its own island. Each time two touching cells are in different groups, merge the groups and reduce the count by one. Looking only right and down covers every pair once. Path halving alone gives the logarithmic bound; merging by size as well makes each operation almost constant.
+```python
+def numIslands(grid):
+    m, n = len(grid), len(grid[0])  #@a
+    parent = list(range(m * n))  #@b
+    islands = 0  #@c
+
+    def find(x):  #@d
+        while parent[x] != x:  #@e
+            parent[x] = parent[parent[x]]  #@f
+            x = parent[x]  #@g
+        return x  #@h
+
+    for r in range(m):  #@i
+        for c in range(n):  #@j
+            if grid[r][c] == "1":  #@k
+                islands += 1  #@l
+    for r in range(m):  #@m
+        for c in range(n):  #@n
+            if grid[r][c] == "0":  #@o
+                continue  #@p
+            for nr, nc in ((r + 1, c), (r, c + 1)):  #@q
+                if nr < m and nc < n and grid[nr][nc] == "1":  #@r
+                    a = find(r * n + c)  #@s
+                    b = find(nr * n + nc)  #@t
+                    if a != b:  #@u
+                        parent[a] = b  #@v
+                        islands -= 1  #@w
+    return islands  #@x
+```
+```cpp
+class Solution {
+    vector<int> parent;
+
+    int find(int x) {  //@d
+        while (parent[x] != x) {  //@e
+            parent[x] = parent[parent[x]];  //@f
+            x = parent[x];  //@g
+        }
+        return x;  //@h
+    }
+
+public:
+    int numIslands(vector<vector<char>>& grid) {
+        int m = grid.size(), n = grid[0].size();  //@a
+        parent.resize(m * n);  //@b
+        iota(parent.begin(), parent.end(), 0);  //@b
+        int islands = 0;  //@c
+        for (int r = 0; r < m; r++) {  //@i
+            for (int c = 0; c < n; c++) {  //@j
+                if (grid[r][c] == '1')  //@k
+                    islands++;  //@l
+            }
+        }
+        static constexpr int DIRS[2][2] = {{1, 0}, {0, 1}};
+        for (int r = 0; r < m; r++) {  //@m
+            for (int c = 0; c < n; c++) {  //@n
+                if (grid[r][c] == '0')  //@o
+                    continue;  //@p
+                for (auto [dr, dc] : DIRS) {  //@q
+                    int nr = r + dr, nc = c + dc;  //@q
+                    if (nr < m && nc < n && grid[nr][nc] == '1') {  //@r
+                        int a = find(r * n + c);  //@s
+                        int b = find(nr * n + nc);  //@t
+                        if (a != b) {  //@u
+                            parent[a] = b;  //@v
+                            islands--;  //@w
+                        }
+                    }
+                }
+            }
+        }
+        return islands;  //@x
+    }
+};
+```
+=== approach | Flood each island once (BFS) | O(m·n) | O(m·n)
+Scan the grid. Every land cell the scan meets is the first cell of a new island, because earlier floods have already turned their whole island into water. Each cell enters the queue at most once, so the total work is linear even though there are loops inside loops. The input grid is used as the visited marker and is changed.
+```python
+def numIslands(grid):
+    m, n = len(grid), len(grid[0])  #@a
+    islands = 0  #@b
+    for r in range(m):  #@c
+        for c in range(n):  #@d
+            if grid[r][c] == "1":  #@e
+                islands += 1  #@f
+                grid[r][c] = "0"  #@g
+                queue = deque([(r, c)])  #@h
+                while queue:  #@i
+                    i, j = queue.popleft()  #@j
+                    for nr, nc in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):  #@k
+                        if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] == "1":  #@l
+                            grid[nr][nc] = "0"  #@m
+                            queue.append((nr, nc))  #@n
+    return islands  #@o
+```
+```cpp
+class Solution {
+    static constexpr int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+public:
+    int numIslands(vector<vector<char>>& grid) {
+        int m = grid.size(), n = grid[0].size();  //@a
+        int islands = 0;  //@b
+        for (int r = 0; r < m; r++) {  //@c
+            for (int c = 0; c < n; c++) {  //@d
+                if (grid[r][c] == '1') {  //@e
+                    islands++;  //@f
+                    grid[r][c] = '0';  //@g
+                    queue<pair<int, int>> q;  //@h
+                    q.push({r, c});  //@h
+                    while (!q.empty()) {  //@i
+                        auto [i, j] = q.front();  //@j
+                        q.pop();  //@j
+                        for (auto [di, dj] : DIRS) {  //@k
+                            int nr = i + di, nc = j + dj;  //@k
+                            if (nr >= 0 && nr < m && nc >= 0 && nc < n && grid[nr][nc] == '1') {  //@l
+                                grid[nr][nc] = '0';  //@m
+                                q.push({nr, nc});  //@n
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return islands;  //@o
+    }
+};
+```

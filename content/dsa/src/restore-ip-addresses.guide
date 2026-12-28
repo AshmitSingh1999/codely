@@ -1,0 +1,128 @@
+=== meta
+{"entry": "restoreIpAddresses", "compare": "sorted", "sample": ["10010"], "view": {"s": ["start", "end", "first", "second", "third"]}}
+=== summary
+A string of digits is an IPv4 address whose dots were lost. Return every valid address you get by putting three dots back without changing or reordering the digits. Each of the four parts is a number from 0 to 255 with no extra leading zero.
+=== spot
+"All ways to split a string into valid parts" is backtracking over cut positions, as in Palindrome Partitioning. Here the number of parts is fixed at four and each part has at most three digits, so the search tree has a small constant size.
+=== hints
+- What are the shortest and longest strings that could be an address at all? Exactly when is one part valid?
+- Choose the parts from left to right. Each has at most three possible lengths, and one invalid part makes every completion invalid.
+- Keep a shared list of parts and the current position. With four parts, save the address only if all digits are used, and go back either way. Otherwise try one, two and three digits as the next part; stop at the first invalid part, since a longer one is invalid too. After each valid part, continue from its end and then remove it.
+=== mistakes
+- Rejecting "0" itself. A single zero is valid; only longer parts such as "01" or "00" are not.
+- Accepting four parts while digits are left over, or reaching the end of the string with fewer than four parts.
+- Converting a long piece to a number before checking its length. In C++, `stoi` throws an exception when the number is out of range.
+- Not going back after four parts, so the search tries to add a fifth.
+=== followups
+- Prune more: when the remaining digits cannot fill the remaining parts (fewer than one or more than three per part), stop at once.
+- Validate one given address instead (LC 468): parse it, no search.
+- Restore IPv6 addresses: up to eight groups of one to four hexadecimal digits, with different rules for zeros.
+- Split into k parts in general: only the depth limit changes, but the tree now grows as 3^k.
+=== cases
+["25525511135"] => ["255.255.11.135", "255.255.111.35"]
+["0000"] => ["0.0.0.0"]
+["101023"] => ["1.0.10.23", "1.0.102.3", "10.1.0.23", "10.10.2.3", "101.0.2.3"]
+["123"] => []
+["255255255255"] => ["255.255.255.255"]
+["256256256256"] => []
+["1111111111111"] => []
+["10203"] => ["1.0.20.3", "10.2.0.3"]
+["10010"] => ["1.0.0.10", "10.0.1.0"]
+=== gen
+```python
+def gen(rng):
+    digits = rng.choice(["01", "0125", "0123456789"])
+    return ["".join(rng.choice(digits) for _ in range(rng.randint(1, 13)))]
+```
+=== approach | Try all positions for three dots | O(n⁴) | O(1) besides the output
+There are O(n³) ways to place three dots, and cutting out the four pieces costs O(n). Build the pieces first, then check all of them. Many placements share the same bad first piece, and it is rejected again each time.
+```python
+def restoreIpAddresses(s):
+    found = []  #@a
+    for first in range(1, len(s) - 2):  #@b
+        for second in range(first + 1, len(s) - 1):  #@c
+            for third in range(second + 1, len(s)):  #@d
+                parts = [s[:first], s[first:second], s[second:third], s[third:]]  #@e
+                valid = True  #@f
+                for part in parts:  #@g
+                    if len(part) > 3 or (len(part) > 1 and part[0] == "0") or int(part) > 255:  #@h
+                        valid = False  #@i
+                if valid:  #@j
+                    found.append(".".join(parts))  #@k
+    return found  #@l
+```
+```cpp
+class Solution {
+public:
+    vector<string> restoreIpAddresses(string s) {
+        int n = s.size();
+        vector<string> found;  //@a
+        for (int first = 1; first < n - 2; first++) {  //@b
+            for (int second = first + 1; second < n - 1; second++) {  //@c
+                for (int third = second + 1; third < n; third++) {  //@d
+                    vector<string> parts = {s.substr(0, first), s.substr(first, second - first),  //@e
+                                            s.substr(second, third - second), s.substr(third)};  //@e
+                    bool valid = true;  //@f
+                    for (string& part : parts) {  //@g
+                        if (part.size() > 3 || (part.size() > 1 && part[0] == '0') || stoi(part) > 255)  //@h
+                            valid = false;  //@i
+                    }
+                    if (valid)  //@j
+                        found.push_back(parts[0] + "." + parts[1] + "." + parts[2] + "." + parts[3]);  //@k
+                }
+            }
+        }
+        return found;  //@l
+    }
+};
+```
+=== approach | Backtracking over four parts | O(1): at most 3⁴ part choices | O(1) besides the output
+Choose the parts one by one and drop a branch at its first invalid part. There are four levels with three choices each, so at most 81 complete choices, and every part and address has a bounded length. The running time therefore has a constant limit, whatever the length of the string.
+```python
+def restoreIpAddresses(s):
+    found = []  #@a
+    parts = []  #@b
+
+    def place(start):  #@c
+        if len(parts) == 4:  #@d
+            if start == len(s):  #@e
+                found.append(".".join(parts))  #@f
+            return  #@g
+        for end in range(start + 1, min(start + 3, len(s)) + 1):  #@h
+            part = s[start:end]  #@i
+            if (len(part) > 1 and part[0] == "0") or int(part) > 255:  #@j
+                break  #@k
+            parts.append(part)  #@l
+            place(end)  #@m
+            parts.pop()  #@n
+
+    place(0)  #@o
+    return found  #@p
+```
+```cpp
+class Solution {
+    vector<string> found;  //@a
+    vector<string> parts;  //@b
+
+    void place(string& s, int start) {  //@c
+        if (parts.size() == 4) {  //@d
+            if (start == (int)s.size())  //@e
+                found.push_back(parts[0] + "." + parts[1] + "." + parts[2] + "." + parts[3]);  //@f
+            return;  //@g
+        }
+        for (int end = start + 1; end <= min(start + 3, (int)s.size()); end++) {  //@h
+            string part = s.substr(start, end - start);  //@i
+            if ((part.size() > 1 && part[0] == '0') || stoi(part) > 255)  //@j
+                break;  //@k
+            parts.push_back(part);  //@l
+            place(s, end);  //@m
+            parts.pop_back();  //@n
+        }
+    }
+public:
+    vector<string> restoreIpAddresses(string s) {
+        place(s, 0);  //@o
+        return found;  //@p
+    }
+};
+```

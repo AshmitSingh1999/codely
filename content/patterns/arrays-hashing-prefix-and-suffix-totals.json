@@ -1,0 +1,69 @@
+{
+  "id": "arrays-hashing-prefix-and-suffix-totals",
+  "idea": "Let pre[i] be the total of the first i items. The total of l..r is everything up to r with everything before l taken away: pre[r + 1] - pre[l]. This works for any operation you can undo: minus undoes plus, and xor undoes itself. When you cannot undo it, or division is not allowed, keep a total from the left and one from the right, and combine the two around each position. Either way one pass is paid once and each query costs O(1).",
+  "signals": [
+    "Many sum, count or xor queries over ranges of an array that does not change",
+    "For each position, compare or combine everything on its left with everything on its right",
+    "'Everything except me', especially when division is not allowed",
+    "Sums of rectangles in a fixed matrix"
+  ],
+  "not_when": [
+    "You must count or find subarrays with a given sum: store the prefix sums in a hash map.",
+    "The array changes between queries: use a Fenwick tree or a segment tree.",
+    "Range minimum or maximum: they cannot be undone. Use a sparse table, or a monotonic deque for a moving window."
+  ],
+  "template": {
+    "python": "def build_prefix(a):\n    pre = [0] * (len(a) + 1)\n    for i in range(len(a)):\n        pre[i + 1] = pre[i] + a[i]         # pre[i] = total of the first i items\n    return pre\n\ndef range_sum(pre, l, r):                  # both ends included\n    return pre[r + 1] - pre[l]\n\ndef build_prefix_2d(m):\n    rows, cols = len(m), len(m[0])\n    pre = [[0] * (cols + 1) for _ in range(rows + 1)]\n    for r in range(rows):\n        for c in range(cols):              # overlap counted twice, so remove it once\n            pre[r + 1][c + 1] = m[r][c] + pre[r][c + 1] + pre[r + 1][c] - pre[r][c]\n    return pre\n\ndef rect_sum(pre, r1, c1, r2, c2):\n    return pre[r2 + 1][c2 + 1] - pre[r1][c2 + 1] - pre[r2 + 1][c1] + pre[r1][c1]\n\ndef product_except_self(a):                # no undo: one pass from each side\n    n = len(a)\n    out = [1] * n\n    left = 1\n    for i in range(n):\n        out[i] = left                      # product of everything before i\n        left *= a[i]\n    right = 1\n    for i in range(n - 1, -1, -1):\n        out[i] *= right                    # product of everything after i\n        right *= a[i]\n    return out\n",
+    "cpp": "vector<long long> buildPrefix(const vector<int>& a) {\n    vector<long long> pre(a.size() + 1);\n    for (int i = 0; i < (int)a.size(); i++)\n        pre[i + 1] = pre[i] + a[i];        // pre[i] = total of the first i items\n    return pre;\n}\n\nlong long rangeSum(const vector<long long>& pre, int l, int r) {  // both ends included\n    return pre[r + 1] - pre[l];\n}\n\nvector<vector<long long>> buildPrefix2d(const vector<vector<int>>& m) {\n    int rows = m.size(), cols = m[0].size();\n    vector<vector<long long>> pre(rows + 1, vector<long long>(cols + 1));\n    for (int r = 0; r < rows; r++)\n        for (int c = 0; c < cols; c++)     // overlap counted twice, so remove it once\n            pre[r + 1][c + 1] = m[r][c] + pre[r][c + 1] + pre[r + 1][c] - pre[r][c];\n    return pre;\n}\n\nlong long rectSum(const vector<vector<long long>>& pre, int r1, int c1, int r2, int c2) {\n    return pre[r2 + 1][c2 + 1] - pre[r1][c2 + 1] - pre[r2 + 1][c1] + pre[r1][c1];\n}\n\nvector<int> productExceptSelf(const vector<int>& a) {  // no undo: one pass per side\n    int n = a.size();\n    vector<int> out(n, 1);\n    int left = 1;\n    for (int i = 0; i < n; i++) {\n        out[i] = left;                     // product of everything before i\n        left *= a[i];\n    }\n    int right = 1;\n    for (int i = n - 1; i >= 0; i--) {\n        out[i] *= right;                   // product of everything after i\n        right *= a[i];\n    }\n    return out;\n}\n"
+  },
+  "template_notes": "What varies: what one item adds (its value, 1 for a vowel, a row's running sum) and the operation. What never varies: the extra zero in front, which lets l = 0 work without a special case. Questions that visit each split once need no array: a running left total and the grand total are enough, since right = total - left. In 2D the rectangle subtracts the part above and the part to the left, then adds back the corner that was removed twice.",
+  "pitfalls": [
+    "Mixing sizes: pre has n + 1 entries, and pre[i] does not include a[i].",
+    "Find Pivot Index: update the left total after the check, because the pivot itself belongs to neither side.",
+    "Product Except Self by dividing: a single zero breaks it, and two zeros break the usual patch.",
+    "Overflow in C++: totals can pass 2^31 although each value fits. Use long long."
+  ],
+  "base": "range-sum-query-immutable",
+  "relations": [
+    {
+      "from": "range-sum-query-immutable",
+      "to": "range-sum-query-2d-immutable",
+      "change": "rectangles: subtract two strips, add back the corner"
+    },
+    {
+      "from": "range-sum-query-immutable",
+      "to": "count-vowels-in-substrings",
+      "change": "each vowel adds 1, everything else 0"
+    },
+    {
+      "from": "range-sum-query-immutable",
+      "to": "xor-queries-of-a-subarray",
+      "change": "xor replaces plus, and undoes itself"
+    },
+    {
+      "from": "xor-queries-of-a-subarray",
+      "to": "find-the-original-array-of-prefix-xor",
+      "change": "reverse it: neighbouring prefixes give the item"
+    },
+    {
+      "from": "xor-queries-of-a-subarray",
+      "to": "count-triplets-that-can-form-two-arrays-of-equal-xor",
+      "change": "equal prefixes: every split between them counts"
+    },
+    {
+      "from": "range-sum-query-immutable",
+      "to": "find-pivot-index",
+      "change": "running left total against total minus left"
+    },
+    {
+      "from": "find-pivot-index",
+      "to": "number-of-ways-to-split-array",
+      "change": "test >= and count every split"
+    },
+    {
+      "from": "find-pivot-index",
+      "to": "product-of-array-except-self",
+      "change": "no division allowed: add a suffix pass"
+    }
+  ]
+}

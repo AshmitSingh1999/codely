@@ -1,0 +1,35 @@
+{
+  "id": "heaps-two-heaps-for-the-median",
+  "idea": "The median only needs the values at the middle, so you never have to sort the rest. Split the data into a low half and a high half: a max-heap shows the largest of the low half and a min-heap shows the smallest of the high half. Two invariants make this correct: every value in low is at most every value in high, and low has the same size as high or one more. Then the two tops are exactly the middle values in sorted order. Each insert passes through both heaps, which keeps the first invariant without any case analysis.",
+  "signals": [
+    "Median of a stream or of a moving window",
+    "You keep asking for the middle, or a fixed percentile, while data is being added",
+    "Values must be split into a smaller half and a larger half",
+    "Reads are frequent and must be O(1)"
+  ],
+  "not_when": [
+    "The data is fixed and you ask once: quickselect, O(n) on average.",
+    "The median of two sorted arrays: binary search on the cut.",
+    "You need the kth largest with a fixed k, not the middle: one heap of size k.",
+    "Values come from a small range, such as 0 to 100: count each value and walk the counts."
+  ],
+  "template": {
+    "python": "class MedianFinder:\n    def __init__(self):\n        self.low = []                   # max-heap (negated): smaller half\n        self.high = []                  # min-heap: larger half\n\n    def add_num(self, x):\n        heapq.heappush(self.low, -x)\n        heapq.heappush(self.high, -heapq.heappop(self.low))   # largest of low moves up\n        if len(self.high) > len(self.low):\n            heapq.heappush(self.low, -heapq.heappop(self.high))\n\n    def find_median(self):\n        if len(self.low) > len(self.high):\n            return float(-self.low[0])\n        return (-self.low[0] + self.high[0]) / 2\n\ndef window_medians(nums, k):            # values also leave: delete them lazily\n    low, high = [], []                  # hold (value, index); low is negated\n    live = 0                            # entries of low that are in the window\n    out = []\n    def prune(gone):                    # both tops must be in the window\n        while low and -low[0][1] <= gone:\n            heapq.heappop(low)\n        while high and high[0][1] <= gone:\n            heapq.heappop(high)\n    for i, x in enumerate(nums):\n        if low and (x, i) < (-low[0][0], -low[0][1]):\n            heapq.heappush(low, (-x, -i))\n            live += 1\n        else:\n            heapq.heappush(high, (x, i))\n        if i >= k and (nums[i - k], i - k) <= (-low[0][0], -low[0][1]):\n            live -= 1                   # the leaving value belonged to low\n        prune(i - k)\n        want = (min(i + 1, k) + 1) // 2\n        if live > want:\n            v, j = heapq.heappop(low)\n            heapq.heappush(high, (-v, -j))\n            live -= 1\n        elif live < want:\n            v, j = heapq.heappop(high)\n            heapq.heappush(low, (-v, -j))\n            live += 1\n        prune(i - k)                    # a move can uncover an old entry\n        if i >= k - 1:\n            out.append(float(-low[0][0]) if k % 2 else (-low[0][0] + high[0][0]) / 2)\n    return out\n",
+    "cpp": "class MedianFinder {\n    priority_queue<int> low;            // max-heap: smaller half\n    priority_queue<int, vector<int>, greater<int>> high;  // min-heap: larger half\npublic:\n    void addNum(int x) {\n        low.push(x);\n        high.push(low.top()); low.pop();  // largest of low moves up\n        if (high.size() > low.size()) {\n            low.push(high.top()); high.pop();\n        }\n    }\n    double findMedian() {\n        if (low.size() > high.size())\n            return low.top();\n        return ((double)low.top() + high.top()) / 2;\n    }\n};\n\nvector<double> windowMedians(vector<int>& nums, int k) {  // values also leave: delete them lazily\n    using P = pair<int, int>;           // (value, index)\n    priority_queue<P> low;\n    priority_queue<P, vector<P>, greater<P>> high;\n    int live = 0;                       // entries of low that are in the window\n    vector<double> out;\n    auto prune = [&](int gone) {        // both tops must be in the window\n        while (!low.empty() && low.top().second <= gone)\n            low.pop();\n        while (!high.empty() && high.top().second <= gone)\n            high.pop();\n    };\n    for (int i = 0; i < (int)nums.size(); i++) {\n        P x = {nums[i], i};\n        if (!low.empty() && x < low.top()) {\n            low.push(x);\n            live++;\n        } else {\n            high.push(x);\n        }\n        if (i >= k && P(nums[i - k], i - k) <= low.top())\n            live--;                     // the leaving value belonged to low\n        prune(i - k);\n        int want = (min(i + 1, k) + 1) / 2;\n        if (live > want) {\n            high.push(low.top()); low.pop();\n            live--;\n        } else if (live < want) {\n            low.push(high.top()); high.pop();\n            live++;\n        }\n        prune(i - k);                   // a move can uncover an old entry\n        if (i >= k - 1)\n            out.push_back(k % 2 ? low.top().first : ((double)low.top().first + high.top().first) / 2);\n    }\n    return out;\n}\n"
+  },
+  "template_notes": "What varies: whether values also leave, and which rank you want. For another percentile, change the target size of low. What never varies: the two invariants, order between the heaps and sizes, and restoring both before you read. A heap cannot remove from its middle, so in a window you leave old entries inside and discard them when they reach a top. Then heap sizes no longer tell you the balance; count the live entries yourself. In an interview, first write MedianFinder, then say what changes for the window. In Python a sorted list with bisect is a shorter window solution, but each insert and delete is O(k).",
+  "pitfalls": [
+    "Adding to low or high by comparing with one top only, without handling an empty heap. Passing every value through both heaps avoids this.",
+    "Overflow in C++ when adding two large ints for the average. Convert to double first.",
+    "Forgetting the minus sign in Python's max-heap when you move a value or read the top.",
+    "Using heap sizes for the balance when old entries are still inside."
+  ],
+  "base": "find-median-from-data-stream",
+  "relations": [
+    {
+      "from": "find-median-from-data-stream",
+      "to": "sliding-window-median",
+      "change": "values leave too: lazy deletion, count live entries"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "remove-k-digits": {
+    "relates": "It is the plainest form: a budget of k removals, and a larger digit is dropped as soon as a smaller one follows.",
+    "tests": "Whether you can argue that the leftmost improvement always wins, and so turn the greedy choice into a stack.",
+    "trap": "Finishing too early: '12345' with k = 2 never pops, so cut the end, and '100' with k = 1 must become '0'."
+  },
+  "remove-duplicate-letters": {
+    "relates": "It drops like Remove K Digits, but permission comes from 'this letter appears again later' instead of a budget, and each letter stays once.",
+    "tests": "Whether you combine three conditions, larger, returning later and not already used, and can justify each one.",
+    "trap": "Not skipping letters already on the stack: in 'abacb' the second 'a' pops 'b' and is then stored twice."
+  },
+  "create-maximum-number": {
+    "relates": "It applies Remove K Digits, turned to 'largest', to each array for every split of the length, and merges the two results.",
+    "tests": "Whether you can break a hard question into three small functions: pick the best part, merge, and compare.",
+    "trap": "Merging by the next digit only: with [6,7] and [6,0,4] the sixes tie, and taking the wrong one loses 67604."
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "id": "greedy-furthest-reach",
+  "idea": "When you may move any distance up to a limit, all positions up to some furthest point are reachable, with no holes. So the whole past is one number: `far`. If you ever stand beyond far, you are stuck. For the fewest steps, think of layers: everything reachable with k steps is one block, and the furthest reach from inside that block is the end of the next one. Exchange argument: replace each step of a best plan by the step with the furthest reach from the current block. It covers at least as much, so the plan never needs more steps.",
+  "signals": [
+    "Each position says how far you can go from it: up to a[i], not exactly a[i]",
+    "'Can you reach the end?' or 'the fewest jumps'",
+    "Cover a line from 0 to T with the fewest clips, taps or segments",
+    "Any landing point inside the range is allowed"
+  ],
+  "not_when": [
+    "Jumps have an exact length, so reachable positions have holes: BFS or DP over positions.",
+    "Steps have different costs and you want the lowest total: DP or Dijkstra.",
+    "Jumps may also go backwards, or to equal values: BFS with a visited set.",
+    "You keep the most intervals that do not overlap: sort by end."
+  ],
+  "template": {
+    "python": "def can_jump(nums):\n    far = 0                             # every index 0..far can be reached\n    for i in range(len(nums)):\n        if i > far:\n            return False                # a gap that nothing crosses\n        far = max(far, i + nums[i])\n    return True\n\ndef min_steps(reach, target):           # reach[i]: furthest point if a step starts at i\n    steps = end = far = 0               # end: limit of the current number of steps\n    for i in range(target):             # stop before target: no step is needed there\n        far = max(far, reach[i])\n        if far <= i:\n            return -1                   # cannot get past i\n        if i == end:                    # this layer is used up\n            steps += 1\n            end = far\n    return steps\n\ndef min_jumps(nums):\n    return min_steps([i + x for i, x in enumerate(nums)], len(nums) - 1)\n\ndef min_clips(clips, target):           # clips, taps: the best end for each start\n    reach = [0] * (target + 1)\n    for s, e in clips:\n        if s <= target:\n            reach[s] = max(reach[s], e)\n    return min_steps(reach, target)\n",
+    "cpp": "bool canJump(vector<int>& nums) {\n    int far = 0;                        // every index 0..far can be reached\n    for (int i = 0; i < (int)nums.size(); i++) {\n        if (i > far)\n            return false;               // a gap that nothing crosses\n        far = max(far, i + nums[i]);\n    }\n    return true;\n}\n\nint minSteps(vector<int>& reach, int target) {  // reach[i]: furthest point if a step starts at i\n    int steps = 0, end = 0, far = 0;    // end: limit of the current number of steps\n    for (int i = 0; i < target; i++) {  // stop before target: no step is needed there\n        far = max(far, reach[i]);\n        if (far <= i)\n            return -1;                  // cannot get past i\n        if (i == end) {                 // this layer is used up\n            steps++;\n            end = far;\n        }\n    }\n    return steps;\n}\n\nint minJumps(vector<int>& nums) {\n    vector<int> reach;\n    for (int i = 0; i < (int)nums.size(); i++)\n        reach.push_back(i + nums[i]);\n    return minSteps(reach, nums.size() - 1);\n}\n\nint minClips(vector<vector<int>>& clips, int target) {  // clips, taps: the best end for each start\n    vector<int> reach(target + 1, 0);\n    for (auto& c : clips)\n        if (c[0] <= target)\n            reach[c[0]] = max(reach[c[0]], c[1]);\n    return minSteps(reach, target);\n}\n"
+  },
+  "template_notes": "What varies: how you get reach. Jump questions give i + nums[i]; clips and taps are first converted to 'the furthest end for each start'. What never varies: update far first, then test for a gap, then close the layer when i equals end. Reaching a point and covering a line are the same problem once you have the reach array. Jump Game VII is the exception: a minimum jump length and blocked cells leave holes, so one number is not enough. There you keep, for the window [i - max, i - min], the number of reachable positions.",
+  "pitfalls": [
+    "Letting the loop run to the last index in the fewest-jumps version. When i equals end there, you count one jump too many.",
+    "Jumping greedily to the furthest landing point. Choose the position whose own reach, i + nums[i], is furthest.",
+    "Leaving a tap's left side negative: i - r can be below 0, so use max(0, i - r).",
+    "In the fewest-steps version, testing the gap before you update far with the current position's reach."
+  ],
+  "base": "jump-game",
+  "relations": [
+    {
+      "from": "jump-game",
+      "to": "jump-game-ii",
+      "change": "count one each time a layer ends"
+    },
+    {
+      "from": "jump-game-ii",
+      "to": "video-stitching",
+      "change": "build reach first: furthest end per start"
+    },
+    {
+      "from": "video-stitching",
+      "to": "minimum-number-of-taps-to-open-to-water-a-garden",
+      "change": "each tap becomes the clip [i-r, i+r]"
+    },
+    {
+      "from": "jump-game",
+      "to": "jump-game-vii",
+      "change": "minimum jump leaves holes: slide a window"
+    }
+  ]
+}

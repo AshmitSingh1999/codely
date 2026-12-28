@@ -1,0 +1,54 @@
+{
+  "id": "intervals-sweep-line-count-what-is-active",
+  "idea": "The number of active intervals changes only when one starts or ends, so only those moments matter. Turn each interval into two events, +1 at the start and -1 at the end, sort them by time, and keep a running sum. The largest sum is also the number of rooms needed: at that moment that many meetings really run together, and with that many rooms a new meeting always finds a free one. A min-heap of end times does the same job when you must know which interval ends next: at each start, remove those that have ended, and what is left is active.",
+  "signals": [
+    "The largest number of meetings, trips, or guests at the same time",
+    "The minimum number of rooms, platforms, or servers",
+    "Many range updates 'add x from i to j', then read the totals",
+    "At each time or query point, ask something about the intervals that cover it"
+  ],
+  "not_when": [
+    "You need the combined ranges, not a count: sort by start and merge.",
+    "Remove the fewest intervals so that none overlap: sort by end and be greedy.",
+    "Updates and queries are mixed: use a Fenwick tree or a segment tree, because a sweep needs all updates first."
+  ],
+  "template": {
+    "python": "def max_active(intervals):                 # events and a running sum\n    events = []\n    for start, end in intervals:\n        events.append((start, 1))\n        events.append((end, -1))                 # -1 sorts before +1, so ends go first on a tie\n    events.sort()\n    active = best = 0\n    for _, change in events:\n        active += change\n        best = max(best, active)\n    return best\n\ndef min_rooms(intervals):                  # heap of end times: also knows who leaves next\n    ends = []\n    best = 0\n    for start, end in sorted(intervals):\n        while ends and ends[0] <= start:         # ended: its room is free again\n            heapq.heappop(ends)\n        heapq.heappush(ends, end)\n        best = max(best, len(ends))\n    return best\n",
+    "cpp": "int maxActive(vector<vector<int>>& intervals) {  // events and a running sum\n    vector<pair<int, int>> events;\n    for (auto& cur : intervals) {\n        events.push_back({cur[0], 1});\n        events.push_back({cur[1], -1});          // -1 sorts before +1, so ends go first on a tie\n    }\n    sort(events.begin(), events.end());\n    int active = 0, best = 0;\n    for (auto& [time, change] : events) {\n        active += change;\n        best = max(best, active);\n    }\n    return best;\n}\n\nint minRooms(vector<vector<int>> intervals) {  // heap of end times: also knows who leaves next\n    sort(intervals.begin(), intervals.end());\n    priority_queue<int, vector<int>, greater<int>> ends;\n    int best = 0;\n    for (auto& cur : intervals) {\n        while (!ends.empty() && ends.top() <= cur[0])  // ended: its room is free again\n            ends.pop();\n        ends.push(cur[1]);\n        best = max(best, (int)ends.size());\n    }\n    return best;\n}\n"
+  },
+  "template_notes": "What varies: the size of each change (1 meeting, or a number of passengers), what you read from the running sum (its maximum, a limit check, or every value), and what the heap is ordered by (end time, room number, interval length). What never varies: process events in time order and update the active set before you read it. If positions are small integers, skip the sort: add to an array at the start, subtract at the end, and take prefix sums. If ends are inclusive, subtract at end + 1. Choose the running sum for counts, and a heap when you need the identity of an active interval.",
+  "pitfalls": [
+    "The wrong order on a tie. If a meeting ending at 10 frees the room for one starting at 10, ends come first; if ends are inclusive, starts come first.",
+    "Confusing inclusive and exclusive ends in the array version: Car Pooling subtracts at the drop-off point, Corporate Flight Bookings subtracts at last + 1.",
+    "Meeting Rooms III with only a heap of end times: you also need the lowest-numbered free room, so keep free rooms in a second heap. A delayed meeting keeps its length.",
+    "In Minimum Interval to Include Each Query, expired intervals can stay deep in the heap. That is fine: remove them only when they reach the top."
+  ],
+  "base": "meeting-rooms-ii",
+  "relations": [
+    {
+      "from": "meeting-rooms-ii",
+      "to": "meeting-rooms",
+      "change": "only ask whether two are ever active"
+    },
+    {
+      "from": "meeting-rooms-ii",
+      "to": "car-pooling",
+      "change": "change by passengers, not 1; compare with capacity"
+    },
+    {
+      "from": "car-pooling",
+      "to": "corporate-flight-bookings",
+      "change": "return every running sum; ends are inclusive"
+    },
+    {
+      "from": "meeting-rooms-ii",
+      "to": "meeting-rooms-iii",
+      "change": "second heap for free rooms; meetings may wait"
+    },
+    {
+      "from": "meeting-rooms-ii",
+      "to": "minimum-interval-to-include-each-query",
+      "change": "queries are events; heap ordered by interval length"
+    }
+  ]
+}

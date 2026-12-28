@@ -1,0 +1,7 @@
+{
+  "sum-of-distances-in-tree": {
+    "relates": "It is the plain form because the move from parent to child is one formula: size[c] nodes get closer and n - size[c] get further away.",
+    "tests": "Whether you can turn n separate traversals into one by asking what changes when the root moves across a single edge.",
+    "trap": "Swapping the two terms: moving from a star's centre to a leaf must increase the sum, but ans[p] + size[c] - (n - size[c]) lowers it."
+  }
+}

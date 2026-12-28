@@ -1,0 +1,52 @@
+{
+ "middle-of-the-linked-list": {
+  "relates": "Plainest form: one pointer moves twice as fast, so when it reaches the end the other one is in the middle.",
+  "tests": "Whether you can find a position without knowing the length, in one pass, and say which middle you return for even lengths.",
+  "trap": "Looping while fast.next and fast.next.next exist: for 1 to 6 this stops at node 3, but the question wants the second middle, 4."
+ },
+ "delete-the-middle-node-of-a-linked-list": {
+  "relates": "Finds the same node as Middle of the Linked List, but keeps the pointer one node behind it so the middle can be unlinked.",
+  "tests": "Whether you plan for the predecessor, for example by giving fast a head start or keeping a prev pointer.",
+  "trap": "Forgetting the one-node list: [1] has no node before the middle, and the result must be an empty list."
+ },
+ "remove-nth-node-from-end-of-list": {
+  "relates": "Keeps two pointers as in Middle of the Linked List, but at equal speed with a fixed gap, so the front one's end marks the target.",
+  "tests": "Whether you can turn a distance from the end into a gap, and stop on the node before the one to remove.",
+  "trap": "Working without a dummy node: when n equals the length the head is removed, and there is no node before it."
+ },
+ "intersection-of-two-linked-lists": {
+  "relates": "Uses equal-speed pointers like Remove Nth Node From End of List, but the gap is unknown; switching heads makes both walk A plus B.",
+  "tests": "Whether you see that both paths have the same total length, so the pointers meet at the shared node or both reach null.",
+  "trap": "Switching heads at the last node instead of at null: two lists that never meet then loop forever, because the pointers are never both null."
+ },
+ "linked-list-cycle": {
+  "relates": "Uses the two speeds of Middle of the Linked List, but on a list that may never end: meeting means there is a loop.",
+  "tests": "Whether you can explain why they must meet: inside the loop the gap shrinks by one every step, so fast cannot jump over slow.",
+  "trap": "Comparing the pointers before the first move: both start at the head, so every list appears to have a cycle."
+ },
+ "linked-list-cycle-ii": {
+  "relates": "Continues after the meeting in Linked List Cycle: put one pointer back at the head, move both by one, and they meet at the entrance.",
+  "tests": "Whether you can derive the second phase: the head-to-entrance distance equals the meeting-to-entrance distance, apart from full laps.",
+  "trap": "Returning the first meeting point: for 3, 2, 0, -4 with the tail linked to 2 they meet at -4, but the entrance is 2."
+ },
+ "find-the-duplicate-number": {
+  "relates": "Is Linked List Cycle II on an array: index i points to nums[i], and the duplicate value is the entrance of the loop.",
+  "tests": "Whether you can see a linked list inside an array, given that you may not change it or use extra memory.",
+  "trap": "Subtracting 1 + ... + n from the sum: in [3, 3, 3, 3, 3] the duplicate appears five times, and 15 - 10 gives 5, not 3."
+ },
+ "palindrome-linked-list": {
+  "relates": "Uses Middle of the Linked List to split, reverses the second half, then compares the two halves from both ends.",
+  "tests": "Whether you can combine two known steps to replace an array copy and reach O(1) extra space.",
+  "trap": "Reversing the whole list in place and then comparing: the original order is gone, so there is nothing left to compare with."
+ },
+ "reorder-list": {
+  "relates": "Shares the split and reversal of Palindrome Linked List, but then weaves the halves together by taking one node from each in turn.",
+  "tests": "Whether you can chain three small list operations without losing nodes: find the middle, reverse, merge.",
+  "trap": "Not cutting the first half's end after the split: the old link into the second half remains and the result contains a cycle."
+ },
+ "odd-even-linked-list": {
+  "relates": "Is a weak fit: like Middle of the Linked List it moves two pointers, but they build two chains and do not run at different speeds.",
+  "tests": "Whether you can split a list in one pass with two tails, and keep the even chain's head for joining at the end.",
+  "trap": "Grouping by value instead of position: 2, 1, 3, 5, 6, 4, 7 must become 2, 3, 6, 7, 1, 5, 4."
+ }
+}

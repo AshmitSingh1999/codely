@@ -1,0 +1,12 @@
+{
+  "permutations": {
+    "relates": "It is the plainest form: every position tries every unused item, then removes the mark and the item again.",
+    "tests": "Whether you know why this loop starts at 0 with used marks while subsets move a start index forward.",
+    "trap": "Storing path without a copy: in Python every result refers to the same list, which is empty at the end."
+  },
+  "permutations-ii": {
+    "relates": "It adds a sort and one rule to Permutations: skip a value if its equal left neighbour is not in the path.",
+    "tests": "Whether you can prevent duplicates during the search and explain the rule, instead of filtering with a set afterwards.",
+    "trap": "Skipping every value equal to its left neighbour without checking used: [1,1,2] then produces no permutations at all."
+  }
+}

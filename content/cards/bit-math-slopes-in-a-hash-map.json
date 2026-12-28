@@ -1,0 +1,7 @@
+{
+  "max-points-on-a-line": {
+    "relates": "It is the pattern itself: fix each point as the anchor, count reduced directions to later points in a new map, and add 1 for the anchor.",
+    "tests": "Whether you find a slope key that is exact, including for vertical lines, and explain why a new map for each anchor is needed.",
+    "trap": "Different signs for one line: from (1, 1), the points (2, 3) and (0, -1) give (1, 2) and (-1, -2) unless the sign is standardised."
+  }
+}

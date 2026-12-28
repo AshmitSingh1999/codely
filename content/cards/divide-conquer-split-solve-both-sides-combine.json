@@ -1,0 +1,17 @@
+{
+  "different-ways-to-add-parentheses": {
+    "relates": "It is the plainest form: each operator can be the last one done, and every left result meets every right result.",
+    "tests": "Whether you define the recursion by the last operation, which covers every bracketing exactly once.",
+    "trap": "Removing duplicate values: '2*3-4*5' returns -10 twice, because different bracketings count separately."
+  },
+  "scramble-string": {
+    "relates": "It tries every split like Different Ways to Add Parentheses, but cuts two strings together and also tries the halves swapped.",
+    "tests": "Whether you choose the state (start in s1, start in s2, length) and prune with letter counts.",
+    "trap": "Using the same cut for the swapped case: the first k letters of s1 must match the last k letters of s2."
+  },
+  "construct-quad-tree": {
+    "relates": "Unlike Different Ways to Add Parentheses there is one fixed split, into quarters, and combining means merging four equal leaves.",
+    "tests": "Whether you build upwards and merge, reaching O(n^2), instead of scanning every block again at each level.",
+    "trap": "Merging on equal values alone: four internal nodes may share the same placeholder value, so each child must also be a leaf."
+  }
+}

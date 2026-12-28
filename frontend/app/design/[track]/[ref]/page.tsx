@@ -16,7 +16,7 @@ export default function DesignPage() {
   const items = rub.split(/^- /m).map((x) => x.trim()).filter(Boolean);
   const tick = (i: number) => { const scores = { ...d.scores, [i]: !d.scores[i] }; setData({ ...d, scores }); call(`/notes/rubric/${track}/${ref}`, "PUT", { body: JSON.stringify(scores) }).catch((e) => setErr(e.message)); };
   const design = d.kind === "hld_design" || d.kind === "lld_problem";
-  return <><header className="head"><p className="dim"><Link href="/design">System design</Link></p><h1>{d.title}</h1>
+  return <><header className="head"><p className="eyebrow"><Link href="/design">System design</Link></p><h1>{d.title}</h1>
     <button onClick={() => call("/items/complete", "POST", { kind: d.kind, ref: d.ref, done: d.status !== "done" }).then(reload, (e) => setErr(e.message))}>{d.status === "done" ? "Done ✓ (undo)" : "Mark done"}</button>{err && <p className="error" role="alert">{err}</p>}</header>
     {design && <p className="tip">Write your own answer in the notes first, then read on and score yourself.</p>}
     {design && <Note key={`${track}/${ref}`} kind={track} id={ref} initial={d.note} label="My answer" rows={10} />}

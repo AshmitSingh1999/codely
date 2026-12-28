@@ -1,0 +1,52 @@
+{
+ "two-sum-ii-input-array-is-sorted": {
+  "relates": "The plainest form: compare the smallest plus the largest remaining value with the target, and drop the one that cannot work.",
+  "tests": "Whether you can prove each move is safe: a value too small with the largest partner is too small with all of them.",
+  "trap": "Returning 0-based positions: for [2, 7, 11, 15] and target 9 the expected answer is [1, 2]."
+ },
+ "container-with-most-water": {
+  "relates": "Starts at the widest pair like Two Sum II, but has no target: record the area, then always move the shorter wall.",
+  "tests": "Arguing without sorted input that every narrower container using the shorter wall is worse, so that wall can be dropped.",
+  "trap": "Moving the taller wall: width shrinks while the shorter wall still caps the height, so the area can never grow."
+ },
+ "trapping-rain-water": {
+  "relates": "Keeps the move-the-lower-side idea of Container With Most Water, but adds water above each bar using a running maximum per side.",
+  "tests": "Seeing that the lower of the two running maxima alone fixes the water on its side, whatever lies in between.",
+  "trap": "Filling only up to the neighbouring bars instead of the running maxima: in [4, 1, 2, 1, 4] the middle bar holds 2 units."
+ },
+ "boats-to-save-people": {
+  "relates": "After sorting, tests lightest plus heaviest as in Two Sum II, but the heaviest leaves every time and the lightest only if both fit.",
+  "tests": "Justifying the greedy step: if the lightest person cannot share with the heaviest, nobody can.",
+  "trap": "Looping while l < r: weights [1, 2, 2, 3] with limit 3 leave one person at the end who still needs a third boat."
+ },
+ "squares-of-a-sorted-array": {
+  "relates": "Compares both ends like Two Sum II, but by absolute value; the larger square goes into the output from the back.",
+  "tests": "Noticing that the largest square is always at one end, which gives O(n) instead of squaring and sorting.",
+  "trap": "Looping while l < r: for [-2, 1, 3] it places 9 and 4, and the slot for 1 is never filled."
+ },
+ "reverse-string": {
+  "relates": "Keeps the closing pointers of Two Sum II but makes no comparison: swap the two ends and move both inward.",
+  "tests": "Whether you can work in place with O(1) extra space and stop cleanly at the middle for odd and even lengths.",
+  "trap": "In Python, writing s = s[::-1] only rebinds the local name; the caller's list stays unreversed."
+ },
+ "reverse-vowels-of-a-string": {
+  "relates": "Reverse String with a filter: each pointer first skips consonants, then the two vowels it stops on are swapped.",
+  "tests": "Controlling two skip loops so that each pointer pauses only on a vowel and the pointers never cross.",
+  "trap": "Checking lowercase vowels only: 'AbE' would come back unchanged, but the answer is 'EbA'."
+ },
+ "valid-palindrome": {
+  "relates": "Walks inward from both ends as Reverse String does, but compares the characters instead of swapping them, and skips punctuation and spaces.",
+  "tests": "Whether you filter and normalise case on the fly in O(1) space rather than building a cleaned copy.",
+  "trap": "Skipping everything that is not a letter: digits count too, so '0P' must be false, not a one-letter palindrome."
+ },
+ "valid-palindrome-ii": {
+  "relates": "Runs the comparison of Valid Palindrome until the first mismatch, then checks the inner range with the left or the right character removed.",
+  "tests": "Seeing that everything outside the first mismatch already agrees, so only two deletions need testing and the cost stays O(n).",
+  "trap": "Trying one side only: in 'cbbcc' skipping the left 'b' fails, but skipping the right 'c' leaves the palindrome 'cbbc'."
+ },
+ "longest-mountain-in-array": {
+  "relates": "Does not truly fit: unlike Two Sum II, nothing is eliminated from the ends; two pointers walk outward from each peak.",
+  "tests": "Defining a peak strictly on both sides, then measuring up-slope plus down-slope in O(n) total.",
+  "trap": "Counting a slope or a plateau as a mountain: [1, 2, 3] and [1, 2, 2, 1] must both return 0."
+ }
+}

@@ -1,0 +1,133 @@
+=== meta
+{"entry": "longestIncreasingPath", "sample": [[[4, 1], [3, 2]]], "view": {"matrix": [["r", "c"], ["nr", "nc"]], "memo": [["r", "c"], ["nr", "nc"]]}}
+=== summary
+In a grid of numbers, find the length of the longest walk in which every step goes to a strictly larger value. Steps go up, down, left or right; you may start anywhere.
+=== spot
+A longest path sounds hopeless in general, but "strictly increasing" means a walk can never return to a cell. The grid is a directed graph without cycles, so "the longest walk starting here" is a fixed number per cell and can be cached.
+=== hints
+- Could an increasing walk ever visit the same cell twice? What does that say about needing a visited set?
+- Because the values only go up, the best walk starting at a cell does not depend on how you arrived there. How many different answers are there in total?
+- From each cell, explore the larger neighbours depth first. A cell's answer is one more than the best answer among them, or one if there are none. Save it the first time and reuse it on every later visit. The result is the largest answer over all cells.
+=== mistakes
+- Allowing equal neighbours. Then two equal cells can call each other forever, and the caching argument falls apart.
+- Adding a visited set. It is not needed, and combined with a cache it can store answers that depend on the current walk.
+- Filling a table in plain row order. A cell may depend on any of its four neighbours, so there is no fixed scan order. Use recursion, or process the cells sorted by value.
+- Forgetting the recursion depth. A snake through a 200 × 200 grid is 40,000 calls deep, beyond Python's default limit.
+=== followups
+- Avoid recursion: count the smaller neighbours of each cell and peel the grid layer by layer, starting from cells that have none (topological sort). The number of layers is the answer.
+- Return the walk itself: start at the cell with the largest answer and repeatedly step to a larger neighbour whose answer is exactly one less.
+- Count all increasing walks instead (LC 2328): add up the neighbours' counts instead of taking the maximum.
+=== cases
+[[[9, 9, 4], [6, 6, 8], [2, 1, 1]]] => 4
+[[[3, 4, 5], [3, 2, 6], [2, 2, 1]]] => 4
+[[[7]]] => 1
+[[[5, 5], [5, 5]]] => 1
+[[[1, 2, 3, 4]]] => 4
+[[[4, 1], [3, 2]]] => 4
+[[[9, 1, 2], [6, 5, 3]]] => 6
+=== gen
+```python
+def gen(rng):
+    m, n = rng.randint(1, 4), rng.randint(1, 4)
+    top = rng.choice([3, 9, 30])
+    return [[[rng.randint(0, top) for _ in range(n)] for _ in range(m)]]
+```
+=== approach | Plain DFS from every cell | exponential in m·n | O(m·n)
+`walk(r, c)` is the length of the longest increasing walk that starts at `(r, c)`: one for the cell itself plus the best result among the larger neighbours. No visited set is needed, because values only go up. If values grow to the right and downwards, the number of walks grows like the number of grid routes, and each one is explored.
+```python
+def longestIncreasingPath(matrix):
+    m, n = len(matrix), len(matrix[0])  #@a
+
+    def walk(r, c):  #@b
+        best = 1  #@c
+        for nr, nc in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):  #@d
+            if 0 <= nr < m and 0 <= nc < n and matrix[nr][nc] > matrix[r][c]:  #@e
+                best = max(best, 1 + walk(nr, nc))  #@f
+        return best  #@g
+
+    longest = 0  #@h
+    for r in range(m):  #@i
+        for c in range(n):  #@j
+            longest = max(longest, walk(r, c))  #@k
+    return longest  #@l
+```
+```cpp
+class Solution {
+    int m, n;
+
+    int walk(int r, int c, const vector<vector<int>>& matrix) {  //@b
+        int best = 1;  //@c
+        const pair<int, int> next[] = {{r - 1, c}, {r + 1, c}, {r, c - 1}, {r, c + 1}};  //@d
+        for (auto [nr, nc] : next) {  //@d
+            if (nr >= 0 && nr < m && nc >= 0 && nc < n && matrix[nr][nc] > matrix[r][c])  //@e
+                best = max(best, 1 + walk(nr, nc, matrix));  //@f
+        }
+        return best;  //@g
+    }
+
+public:
+    int longestIncreasingPath(vector<vector<int>>& matrix) {
+        m = matrix.size(), n = matrix[0].size();  //@a
+        int longest = 0;  //@h
+        for (int r = 0; r < m; r++) {  //@i
+            for (int c = 0; c < n; c++)  //@j
+                longest = max(longest, walk(r, c, matrix));  //@k
+        }
+        return longest;  //@l
+    }
+};
+```
+=== approach | DFS with a saved answer per cell | O(m·n) | O(m·n)
+`memo[r][c]` is the length of the longest increasing walk starting at `(r, c)`, with 0 meaning "not known yet". Each cell is worked out once and looks at four neighbours, so the total work is proportional to the number of cells. This is DP whose fill order is discovered by the recursion: a cell is finished only after its larger neighbours are. In the dry run, watch the walk that starts at 1 reuse the saved answer for 4 instead of exploring it again. The highlighted cells are the current one and the neighbour being checked.
+```python
+def longestIncreasingPath(matrix):
+    m, n = len(matrix), len(matrix[0])  #@a
+    memo = [[0] * n for _ in range(m)]  #@b
+
+    def walk(r, c):  #@c
+        if memo[r][c]:  #@d
+            return memo[r][c]  #@e
+        best = 1  #@f
+        for nr, nc in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):  #@g
+            if 0 <= nr < m and 0 <= nc < n and matrix[nr][nc] > matrix[r][c]:  #@h
+                best = max(best, 1 + walk(nr, nc))  #@i
+        memo[r][c] = best  #@j
+        return best  #@k
+
+    longest = 0  #@l
+    for r in range(m):  #@m
+        for c in range(n):  #@n
+            longest = max(longest, walk(r, c))  #@o
+    return longest  #@p
+```
+```cpp
+class Solution {
+    int m, n;
+    vector<vector<int>> memo;
+
+    int walk(int r, int c, const vector<vector<int>>& matrix) {  //@c
+        if (memo[r][c])  //@d
+            return memo[r][c];  //@e
+        int best = 1;  //@f
+        const pair<int, int> next[] = {{r - 1, c}, {r + 1, c}, {r, c - 1}, {r, c + 1}};  //@g
+        for (auto [nr, nc] : next) {  //@g
+            if (nr >= 0 && nr < m && nc >= 0 && nc < n && matrix[nr][nc] > matrix[r][c])  //@h
+                best = max(best, 1 + walk(nr, nc, matrix));  //@i
+        }
+        memo[r][c] = best;  //@j
+        return best;  //@k
+    }
+
+public:
+    int longestIncreasingPath(vector<vector<int>>& matrix) {
+        m = matrix.size(), n = matrix[0].size();  //@a
+        memo.assign(m, vector<int>(n, 0));  //@b
+        int longest = 0;  //@l
+        for (int r = 0; r < m; r++) {  //@m
+            for (int c = 0; c < n; c++)  //@n
+                longest = max(longest, walk(r, c, matrix));  //@o
+        }
+        return longest;  //@p
+    }
+};
+```

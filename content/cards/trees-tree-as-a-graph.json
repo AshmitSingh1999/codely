@@ -1,0 +1,7 @@
+{
+  "all-nodes-distance-k-in-binary-tree": {
+    "relates": "It is the plain form: record each node's parent, then run k levels of BFS from the target over left, right and parent.",
+    "tests": "Whether you notice that half of the answer lies above the target, and give the tree upward links instead of forcing a downward recursion.",
+    "trap": "Leaving out the seen set: with k = 2, the target goes up to its parent and back down, so it reports itself."
+  }
+}

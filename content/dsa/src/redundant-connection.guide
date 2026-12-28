@@ -1,0 +1,152 @@
+=== meta
+{"entry": "findRedundantConnection", "sample": [[[1, 2], [3, 4], [2, 3], [1, 4], [4, 5]]], "view": {"parent": ["x", "root_a", "root_b"], "size": ["root_a", "root_b"]}}
+=== summary
+A tree on nodes 1..n had one extra edge added, which created exactly one cycle. Given all n edges in order, return the edge whose removal leaves a tree. If several would do, return the one that comes last in the input.
+=== spot
+Edges arrive as a list, and you want the one that closes a cycle. An edge closes a cycle exactly when its two ends are already connected, which is the yes/no question union-find answers.
+=== hints
+- Add the edges to an empty graph in the given order. What is special about the first edge that creates a cycle?
+- Just before that edge is added, its two ends can already reach each other. The other cycle edges must all be in place by then, so this edge is also the last cycle edge in the input. You only need to ask "same group?", not to find the path.
+- Keep a union-find over the nodes. For each edge, find the roots of both ends. If they are the same, return this edge; otherwise merge the two groups and move on.
+=== mistakes
+- Sizing the arrays for n nodes and forgetting that labels start at 1. The number of nodes equals the number of edges, so allocate `len(edges) + 1`.
+- Comparing `parent[a]` with `parent[b]` instead of the roots. Two nodes in one group can have different direct parents.
+- Searching for the cycle first and then picking any edge on it. The answer must be the cycle edge that appears last.
+=== followups
+- The graph is directed (LC 685): a node may also have two parents, so handle that case separately before the cycle check.
+- Edges have weights and you must keep the cheapest connected set: sort by weight and apply the same test. That is Kruskal's minimum spanning tree algorithm.
+- Return the whole cycle: DFS from one end of the redundant edge to the other through the earlier edges.
+=== cases
+[[[1, 2], [1, 3], [2, 3]]] => [2, 3]
+[[[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]]] => [1, 4]
+[[[3, 4], [1, 2], [2, 4], [3, 5], [2, 5]]] => [2, 5]
+[[[2, 3], [1, 2], [1, 3], [3, 4]]] => [1, 3]
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(3, 9)
+    names = list(range(1, n + 1))
+    rng.shuffle(names)
+    edges = [sorted((names[i], names[rng.randrange(i)])) for i in range(1, n)]
+    while True:
+        extra = sorted(rng.sample(names, 2))
+        if extra not in edges:
+            break
+    edges.append(extra)
+    rng.shuffle(edges)
+    return [edges]
+```
+=== approach | Search before adding each edge | O(n²) | O(n)
+Before adding edge (a, b), search the graph built so far to see whether b is already reachable from a. Correct, but every edge starts a new search over ground already covered.
+```python
+def findRedundantConnection(edges):
+    graph = [[] for _ in range(len(edges) + 1)]  #@a
+
+    def reaches(start, goal):  #@b
+        seen = {start}  #@c
+        stack = [start]  #@d
+        while stack:  #@e
+            node = stack.pop()  #@f
+            if node == goal:  #@g
+                return True  #@h
+            for other in graph[node]:  #@i
+                if other not in seen:  #@j
+                    seen.add(other)  #@k
+                    stack.append(other)  #@l
+        return False  #@m
+
+    for a, b in edges:  #@n
+        if reaches(a, b):  #@o
+            return [a, b]  #@p
+        graph[a].append(b)  #@q
+        graph[b].append(a)  #@r
+    return []  #@s
+```
+```cpp
+class Solution {
+    vector<vector<int>> graph;
+
+    bool reaches(int start, int goal) {  //@b
+        unordered_set<int> seen = {start};  //@c
+        vector<int> stack = {start};  //@d
+        while (!stack.empty()) {  //@e
+            int node = stack.back();  //@f
+            stack.pop_back();  //@f
+            if (node == goal)  //@g
+                return true;  //@h
+            for (int other : graph[node]) {  //@i
+                if (!seen.count(other)) {  //@j
+                    seen.insert(other);  //@k
+                    stack.push_back(other);  //@l
+                }
+            }
+        }
+        return false;  //@m
+    }
+public:
+    vector<int> findRedundantConnection(vector<vector<int>>& edges) {
+        graph.assign(edges.size() + 1, {});  //@a
+        for (auto& edge : edges) {  //@n
+            int a = edge[0], b = edge[1];  //@n
+            if (reaches(a, b))  //@o
+                return {a, b};  //@p
+            graph[a].push_back(b);  //@q
+            graph[b].push_back(a);  //@r
+        }
+        return {};  //@s
+    }
+};
+```
+=== approach | Union-find | O(n α(n)), practically linear | O(n)
+Forget the edges and remember only which group each node is in. An edge whose ends share a root adds nothing new, so it is the one that closes the cycle. α is the inverse Ackermann function, below 5 for any real input.
+```python
+def findRedundantConnection(edges):
+    parent = list(range(len(edges) + 1))  #@a
+    size = [1] * (len(edges) + 1)  #@b
+
+    def find(x):  #@c
+        while parent[x] != x:  #@d
+            parent[x] = parent[parent[x]]  #@e
+            x = parent[x]  #@f
+        return x  #@g
+
+    for a, b in edges:  #@h
+        root_a, root_b = find(a), find(b)  #@i
+        if root_a == root_b:  #@j
+            return [a, b]  #@k
+        if size[root_a] < size[root_b]:  #@l
+            root_a, root_b = root_b, root_a  #@m
+        parent[root_b] = root_a  #@n
+        size[root_a] += size[root_b]  #@o
+    return []  #@p
+```
+```cpp
+class Solution {
+    vector<int> parent, size;
+
+    int find(int x) {  //@c
+        while (parent[x] != x) {  //@d
+            parent[x] = parent[parent[x]];  //@e
+            x = parent[x];  //@f
+        }
+        return x;  //@g
+    }
+public:
+    vector<int> findRedundantConnection(vector<vector<int>>& edges) {
+        parent.resize(edges.size() + 1);  //@a
+        iota(parent.begin(), parent.end(), 0);  //@a
+        size.assign(edges.size() + 1, 1);  //@b
+        for (auto& edge : edges) {  //@h
+            int a = edge[0], b = edge[1];  //@h
+            int rootA = find(a), rootB = find(b);  //@i
+            if (rootA == rootB)  //@j
+                return {a, b};  //@k
+            if (size[rootA] < size[rootB])  //@l
+                swap(rootA, rootB);  //@m
+            parent[rootB] = rootA;  //@n
+            size[rootA] += size[rootB];  //@o
+        }
+        return {};  //@p
+    }
+};
+```

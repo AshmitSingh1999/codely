@@ -10,6 +10,7 @@ NON_TOPIC = {"Dashboard", "Plan", "Patterns", "Helper", "All Problems"}
 SETS = ("Basics", "Core", "Depth", "Optional")
 EXPECT = {"planned": 350, "all": 753, "patterns": 113, "topics": 18,
           "Basics": 80, "Core": 140, "Depth": 80, "Optional": 50}
+LATER = 4  # queue priority of questions beyond the month's must-dos
 MINUTES = {"Easy": 20, "Medium": 35, "Hard": 50}
 
 
@@ -100,8 +101,9 @@ def run(con, path):
 
 
 def build_dsa_queue(con):
-    """Lesson then picks, tier by tier. Rebuildable: keeps the status of rows that already exist."""
-    seq, keep = 0, []
+    """Lesson then picks, tier by tier, then every other planned question (priority 4: after the month).
+    Rebuildable: keeps the status of existing rows, and the place of anything you added (priority 9)."""
+    seq, keep, rows = 0, [], []
     pats = db.rows(con, "SELECT * FROM patterns WHERE in_sheet=1 ORDER BY tier, seq")
     for p in pats:
         prio = "ABC".index(p["tier"]) + 1
@@ -110,12 +112,18 @@ def build_dsa_queue(con):
         for q in db.rows(con, """SELECT k.role,q.* FROM picks k JOIN questions q ON q.id=k.question_id
                                  WHERE k.pattern_id=? ORDER BY k.pos LIMIT ?""", p["id"], limit):
             items.append(("question", q["id"], q["title"], MINUTES[q["difficulty"]], prio))
-        for kind, ref, title, mins, pr in items:
-            seq += 1
-            keep.append((kind, ref))
-            con.execute("""INSERT INTO queue(track,kind,ref,title,minutes,priority,seq) VALUES('dsa',?,?,?,?,?,?)
-                           ON CONFLICT(kind,ref) DO UPDATE SET priority=excluded.priority, seq=excluded.seq""",
-                        (kind, ref, title, mins, pr, seq))
+        rows += items
+    chosen = {r[1] for r in rows if r[0] == "question"}
+    for p in pats:
+        for q in db.rows(con, "SELECT * FROM questions WHERE pattern_id=? AND section!='Not in plan' ORDER BY row", p["id"]):
+            if q["id"] not in chosen:
+                rows.append(("question", q["id"], q["title"], MINUTES[q["difficulty"]], LATER))
+    for kind, ref, title, mins, pr in rows:
+        seq += 1
+        keep.append((kind, ref))
+        con.execute("""INSERT INTO queue(track,kind,ref,title,minutes,priority,seq) VALUES('dsa',?,?,?,?,?,?)
+                       ON CONFLICT(kind,ref) DO UPDATE SET priority=excluded.priority, seq=excluded.seq WHERE priority!=9""",
+                    (kind, ref, title, mins, pr, seq))
     for r in db.rows(con, "SELECT id,kind,ref FROM queue WHERE track='dsa' AND status='todo' AND priority<9"):
         if (r["kind"], r["ref"]) not in keep:
             con.execute("DELETE FROM queue WHERE id=?", (r["id"],))

@@ -1,0 +1,157 @@
+=== meta
+{"entry": "wordBreak", "compare": "sorted", "sample": ["aacd", ["a", "aa", "acd"]], "view": {"s": ["start", "end", "i"]}}
+=== summary
+Given a string without spaces and a list of words, return every sentence you can form by adding spaces so that each piece is in the list. Words may be used more than once.
+=== spot
+"Return all sentences" means the splits must be enumerated, so this is backtracking over cut positions. Different first words can lead to the same remaining text. Remembering what you learned about a suffix is the link to dynamic programming and to Word Break (LC 139).
+=== hints
+- Pick the first word. What question is left, and which single number describes it?
+- Two different beginnings can end at the same position. If the rest of the string could not be split the first time, what do you know the second time?
+- From the current start, try each end whose piece is in the word set: add the word to the shared path, continue from the end, then remove it. Reaching the end of the string gives a sentence. If no choice from a start leads to a sentence, mark that start as dead and return at once whenever you reach it again.
+=== mistakes
+- Marking a start as dead after one failed word. It is dead only when every possible word from it has failed.
+- Leaving out the memory of dead positions. A long run of "a" followed by "b", with only words made of "a", then takes exponential time to return nothing.
+- Looking words up in the list instead of a set, which makes each test scan all the words.
+- Stopping at the first sentence found, as in LC 139. Here all of them are needed.
+=== followups
+- Only decide whether a split exists (LC 139): dynamic programming over positions, polynomial time.
+- Count the sentences: the same dynamic programming with sums, no enumeration.
+- Many words with shared beginnings: walk a trie from the start position, and stop when no word continues.
+- Cache the list of sentences for each suffix instead: common and short to write, but it stores many partial sentences.
+=== cases
+["catsanddog", ["cat", "cats", "and", "sand", "dog"]] => ["cats and dog", "cat sand dog"]
+["pineapplepenapple", ["apple", "pen", "applepen", "pine", "pineapple"]] => ["pine apple pen apple", "pineapple pen apple", "pine applepen apple"]
+["catsandog", ["cats", "dog", "sand", "and", "cat"]] => []
+["aaa", ["a", "aa"]] => ["a a a", "aa a", "a aa"]
+["b", ["a"]] => []
+["aacd", ["a", "aa", "acd"]] => ["a acd"]
+=== gen
+```python
+def gen(rng):
+    letters = "ab" if rng.random() < 0.7 else "abc"
+    s = "".join(rng.choice(letters) for _ in range(rng.randint(1, 9)))
+    words = set()
+    for _ in range(rng.randint(1, 6)):
+        start = rng.randrange(len(s))
+        words.add(s[start:start + rng.randint(1, 4)])
+    words.add("".join(rng.choice(letters) for _ in range(rng.randint(1, 3))))
+    return [s, sorted(words)]
+```
+=== approach | Try every set of cuts, then filter | O(n·2^n + W) | O(n + W) besides the output
+W is the total length of the word list, which is read once into a set. Bit i of the mask says whether to put a space after character i. Build all pieces for each of the 2^(n-1) masks and keep the sentence if every piece is a known word. The work is the same even if the string cannot be split at all.
+```python
+def wordBreak(s, wordDict):
+    known = set(wordDict)  #@a
+    sentences = []  #@b
+    for cuts in range(1 << (len(s) - 1)):  #@c
+        words = []  #@d
+        start = 0  #@e
+        for i in range(len(s)):  #@f
+            if i == len(s) - 1 or cuts >> i & 1:  #@g
+                words.append(s[start:i + 1])  #@h
+                start = i + 1  #@i
+        if all(word in known for word in words):  #@j
+            sentences.append(" ".join(words))  #@k
+    return sentences  #@l
+```
+```cpp
+class Solution {
+public:
+    vector<string> wordBreak(string s, vector<string>& wordDict) {
+        int n = s.size();
+        unordered_set<string> known(wordDict.begin(), wordDict.end());  //@a
+        vector<string> sentences;  //@b
+        for (int cuts = 0; cuts < (1 << (n - 1)); cuts++) {  //@c
+            vector<string> words;  //@d
+            int start = 0;  //@e
+            for (int i = 0; i < n; i++) {  //@f
+                if (i == n - 1 || (cuts >> i & 1)) {  //@g
+                    words.push_back(s.substr(start, i + 1 - start));  //@h
+                    start = i + 1;  //@i
+                }
+            }
+            bool valid = true;  //@j
+            for (string& word : words)  //@j
+                valid = valid && known.count(word);  //@j
+            if (valid) {  //@j
+                string sentence = words[0];  //@k
+                for (int i = 1; i < (int)words.size(); i++)  //@k
+                    sentence += " " + words[i];  //@k
+                sentences.push_back(sentence);  //@k
+            }
+        }
+        return sentences;  //@l
+    }
+};
+```
+=== approach | Backtracking that remembers dead positions | O(n·2^n + W) worst case | O(n + W) besides the output
+Extend a shared path word by word, and record every start from which no sentence can be finished. The worst case cannot improve: a string of n equal letters can have 2^(n-1) sentences. The gain is that each dead position is searched only once, so if there are no sentences at all the search takes O(n³) instead of exponential time.
+
+In the dry run, "a" + "a" and "aa" both arrive at "cd". The first visit marks position 2 as dead, and the second returns immediately.
+```python
+def wordBreak(s, wordDict):
+    known = set(wordDict)  #@a
+    sentences = []  #@b
+    path = []  #@c
+    dead = set()  #@d
+
+    def split(start):  #@e
+        if start == len(s):  #@f
+            sentences.append(" ".join(path))  #@g
+            return True  #@h
+        if start in dead:  #@i
+            return False  #@j
+        finished = False  #@k
+        for end in range(start + 1, len(s) + 1):  #@l
+            word = s[start:end]  #@m
+            if word in known:  #@n
+                path.append(word)  #@o
+                if split(end):  #@p
+                    finished = True  #@q
+                path.pop()  #@r
+        if not finished:  #@s
+            dead.add(start)  #@t
+        return finished  #@u
+
+    split(0)  #@v
+    return sentences  #@w
+```
+```cpp
+class Solution {
+    unordered_set<string> known;  //@a
+    vector<string> sentences;  //@b
+    vector<string> path;  //@c
+    unordered_set<int> dead;  //@d
+
+    bool split(string& s, int start) {  //@e
+        if (start == (int)s.size()) {  //@f
+            string sentence = path[0];  //@g
+            for (int i = 1; i < (int)path.size(); i++)  //@g
+                sentence += " " + path[i];  //@g
+            sentences.push_back(sentence);  //@g
+            return true;  //@h
+        }
+        if (dead.count(start))  //@i
+            return false;  //@j
+        bool finished = false;  //@k
+        for (int end = start + 1; end <= (int)s.size(); end++) {  //@l
+            string word = s.substr(start, end - start);  //@m
+            if (known.count(word)) {  //@n
+                path.push_back(word);  //@o
+                if (split(s, end))  //@p
+                    finished = true;  //@q
+                path.pop_back();  //@r
+            }
+        }
+        if (!finished)  //@s
+            dead.insert(start);  //@t
+        return finished;  //@u
+    }
+public:
+    vector<string> wordBreak(string s, vector<string>& wordDict) {
+        known.insert(wordDict.begin(), wordDict.end());  //@a
+        split(s, 0);  //@v
+        return sentences;  //@w
+    }
+};
+```

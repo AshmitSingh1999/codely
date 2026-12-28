@@ -1,0 +1,74 @@
+{
+  "id": "tries-trie-insert-and-walk",
+  "idea": "A trie stores each word as a path of letters from the root, and words with the same beginning share the start of that path. So a node stands for a prefix, and the subtree below it holds exactly the words with that prefix. Walking a prefix costs its length, however many words are stored. Anything you save on a node, such as a count, a sum or an end mark, is an answer prepared in advance for that prefix.",
+  "signals": [
+    "Many prefix lookups over the same set of words",
+    "Autocomplete, suggestions after each typed letter, or a dictionary with wildcards",
+    "Count or add up something over all words that start with p",
+    "Keys that are paths, such as /a/b/c, where each part is one step"
+  ],
+  "not_when": [
+    "Only whole-word lookups, or a single prefix query: a hash set, or startsWith on each word, is simpler.",
+    "A fixed word list with prefix ranges: sort it and binary search, using less memory.",
+    "Substrings in the middle of a word: a plain trie only sees beginnings. Use suffixes, hashing or KMP."
+  ],
+  "template": {
+    "python": "class TrieNode:\n    def __init__(self):\n        self.children = {}\n        self.count = 0                 # words that pass through this node\n        self.is_word = False\n\nclass Trie:\n    def __init__(self):\n        self.root = TrieNode()\n\n    def insert(self, word):\n        node = self.root\n        for ch in word:\n            if ch not in node.children:\n                node.children[ch] = TrieNode()\n            node = node.children[ch]\n            node.count += 1\n        node.is_word = True\n\n    def walk(self, prefix):            # the node for this prefix, or None\n        node = self.root\n        for ch in prefix:\n            if ch not in node.children:\n                return None\n            node = node.children[ch]\n        return node\n\n    def search(self, word):\n        node = self.walk(word)\n        return node is not None and node.is_word\n\n    def count_prefix(self, prefix):\n        node = self.walk(prefix)\n        return node.count if node else 0\n\n    def matches(self, pattern):        # '.' stands for any one letter\n        return self.dfs(self.root, pattern, 0)\n\n    def dfs(self, node, pattern, i):\n        if i == len(pattern):\n            return node.is_word\n        for ch, child in node.children.items():\n            if pattern[i] in (\".\", ch) and self.dfs(child, pattern, i + 1):\n                return True\n        return False\n",
+    "cpp": "struct TrieNode {\n    map<char, unique_ptr<TrieNode>> children;\n    int count = 0;                     // words that pass through this node\n    bool isWord = false;\n};\n\nclass Trie {\n    TrieNode root;\n\n    const TrieNode* walk(const string& prefix) const {  // node for this prefix, or null\n        const TrieNode* node = &root;\n        for (char ch : prefix) {\n            auto it = node->children.find(ch);\n            if (it == node->children.end())\n                return nullptr;\n            node = it->second.get();\n        }\n        return node;\n    }\n\n    bool dfs(const TrieNode* node, const string& pattern, int i) const {\n        if (i == (int)pattern.size())\n            return node->isWord;\n        for (auto& [ch, child] : node->children)\n            if ((pattern[i] == '.' || pattern[i] == ch) && dfs(child.get(), pattern, i + 1))\n                return true;\n        return false;\n    }\n\npublic:\n    void insert(const string& word) {\n        TrieNode* node = &root;\n        for (char ch : word) {\n            if (!node->children.count(ch))\n                node->children[ch] = make_unique<TrieNode>();\n            node = node->children[ch].get();\n            node->count++;\n        }\n        node->isWord = true;\n    }\n\n    bool search(const string& word) const {\n        const TrieNode* node = walk(word);\n        return node && node->isWord;\n    }\n\n    int countPrefix(const string& prefix) const {\n        const TrieNode* node = walk(prefix);\n        return node ? node->count : 0;\n    }\n\n    bool matches(const string& pattern) const {  // '.' stands for any one letter\n        return dfs(&root, pattern, 0);\n    }\n};\n"
+  },
+  "template_notes": "insert and walk are the same in every question. What varies is what a node stores (end mark, count, sum, file content), what one edge is (a letter, a folder name, a pair of letters), and what you do after the walk: look at the node, or explore below it. If one step may take several edges, as with a dot or one allowed mistake, the walk becomes a DFS over the children. In Python a nested dict with setdefault gives the same structure in fewer lines.",
+  "pitfalls": [
+    "Treating 'the path exists' as 'the word exists'. 'app' is a path in 'apple'; only the end mark makes it a word.",
+    "A dot as the last letter: it still needs a child that ends a word.",
+    "Map Sum Pairs: inserting an existing key again must add only the difference from its old value.",
+    "Creating nodes during a search, by using setdefault or C++ operator[] in walk. Misses then grow the trie."
+  ],
+  "base": "implement-trie-prefix-tree",
+  "relations": [
+    {
+      "from": "implement-trie-prefix-tree",
+      "to": "design-add-and-search-words-data-structure",
+      "change": "a dot tries every child: DFS"
+    },
+    {
+      "from": "design-add-and-search-words-data-structure",
+      "to": "implement-magic-dictionary",
+      "change": "DFS must use exactly one wrong letter"
+    },
+    {
+      "from": "implement-trie-prefix-tree",
+      "to": "counting-words-with-a-given-prefix",
+      "change": "nodes count words passing through; one query"
+    },
+    {
+      "from": "counting-words-with-a-given-prefix",
+      "to": "map-sum-pairs",
+      "change": "nodes store value sums; updates add the difference"
+    },
+    {
+      "from": "counting-words-with-a-given-prefix",
+      "to": "count-prefix-and-suffix-pairs-i",
+      "change": "each edge pairs front and back letters"
+    },
+    {
+      "from": "implement-trie-prefix-tree",
+      "to": "prefix-matching",
+      "change": "list all words below the prefix node"
+    },
+    {
+      "from": "prefix-matching",
+      "to": "search-suggestions-system",
+      "change": "after each letter, only the first three"
+    },
+    {
+      "from": "implement-trie-prefix-tree",
+      "to": "longest-word-in-dictionary",
+      "change": "walk only through nodes that end words"
+    },
+    {
+      "from": "implement-trie-prefix-tree",
+      "to": "design-in-memory-file-system",
+      "change": "edges are folder names; nodes hold content"
+    }
+  ]
+}

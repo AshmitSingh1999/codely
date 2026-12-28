@@ -1,0 +1,22 @@
+{
+ "sum-of-subarray-minimums": {
+  "relates": "The plainest form: find each element's smaller border on both sides, then add value * left choices * right choices.",
+  "tests": "Switching the question from 'minimum of every subarray' to 'how many subarrays have this element as their minimum'.",
+  "trap": "Stopping only at strictly smaller values on both sides: [2, 2] then gives 8 instead of 6, because the pair is counted twice."
+ },
+ "sum-of-subarray-ranges": {
+  "relates": "Runs the contribution count of Sum of Subarray Minimums twice, once with flipped comparisons for maximums, and subtracts the two totals.",
+  "tests": "Splitting max - min into two independent sums, so neither has to know where the other's element sits.",
+  "trap": "Using 32-bit totals: 1000 values near 10^9 in size push the sum far past int, and this problem has no modulo."
+ },
+ "largest-rectangle-in-histogram": {
+  "relates": "Uses the same two smaller borders as Sum of Subarray Minimums, but takes the maximum of height * width instead of summing contributions.",
+  "tests": "Seeing that the best rectangle is as tall as some bar in it, which leaves only n rectangles to check.",
+  "trap": "Ignoring bars left on the stack: [1, 2, 3] never pops during the scan, so without a final 0 the answer stays 0."
+ },
+ "maximal-rectangle": {
+  "relates": "Calls Largest Rectangle in Histogram once per row, where each column's height is its run of 1s ending at that row.",
+  "tests": "Reducing a two-dimensional search to a known one-dimensional problem, for O(rows * columns) in total.",
+  "trap": "Not resetting a column at a 0: cells 1, 0, 1 going down must give height 1 in the last row, not 2."
+ }
+}

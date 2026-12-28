@@ -1,0 +1,17 @@
+{
+  "subsets": {
+    "relates": "The plainest decision tree: each number is taken or skipped, and every leaf is one distinct subset.",
+    "tests": "Whether you can explain the 2^n leaves, one per set of decisions, and restore the shared path after each call.",
+    "trap": "Saving path instead of a copy: in Python all 2^n entries point to one list, which ends up empty."
+  },
+  "subsets-ii": {
+    "relates": "The take-or-skip tree of Subsets on sorted input, but skipping a value jumps over all its remaining copies.",
+    "tests": "Whether you avoid duplicates while building instead of filtering with a set, and can say which branch creates them.",
+    "trap": "Skipping only one copy: [1,2,2] then lists [2] and [1,2] twice, giving 8 results instead of 6."
+  },
+  "sum-of-all-subset-xor-totals": {
+    "relates": "The same tree as Subsets, but it passes a running XOR as a parameter, so there is no path to copy or undo.",
+    "tests": "Whether you find the bit argument: each bit in the OR appears in half the subsets, so the answer is OR times 2^(n-1).",
+    "trap": "Removing repeated subsets as in Subsets II: here equal ones count separately, so [2,2] gives 4, not 2."
+  }
+}

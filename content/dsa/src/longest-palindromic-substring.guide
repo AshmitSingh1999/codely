@@ -1,0 +1,110 @@
+=== meta
+{"entry": "longestPalindrome", "sample": ["cabbad"], "view": {"s": ["start", "end", "left", "right"]}}
+=== summary
+Find the longest stretch of consecutive characters in a string that reads the same in both directions. If several share the greatest length, any one of them is accepted.
+=== spot
+Palindromes and a contiguous piece of text. A palindrome is symmetric about its middle, and removing both end characters leaves another palindrome. So grow outwards from each middle instead of testing whole substrings.
+=== hints
+- Take a palindrome and remove its first and last characters. What is left, and what does that say about building one up?
+- Every palindrome has a middle. How many possible middles are there, counting both a single character and the gap between two?
+- For each middle, move outwards in both directions while the two characters match. When they stop matching, or you reach an edge, compare the length with the best so far and remember where the best one starts.
+=== mistakes
+- Trying only single-character middles, which misses even-length palindromes such as "abba".
+- Off-by-one after the expansion. The loop stops one step too far on both sides, so the palindrome runs from `left + 1` to `right - 1` and has length `right - left - 1`.
+- Taking the longest common substring of the text and its reverse. For "abcdxyzdcba" that finds "abcd", which is not a palindrome.
+- Copying the substring on every improvement. Store its start and length, and slice once at the end.
+=== followups
+- Count all palindromic substrings (LC 647): the same expansion; every successful step is one more.
+- The characters need not be adjacent (LC 516, longest palindromic subsequence): use a table over ranges.
+- O(n) time: Manacher's algorithm reuses the mirror image of radii already computed. Know that it exists; you are rarely asked to write it.
+=== cases
+["babad"] => "bab"
+["cbbd"] => "bb"
+["a"] => "a"
+["ac"] => "a"
+["aaaa"] => "aaaa"
+["racecar"] => "racecar"
+["abcdxyzdcba"] => "a"
+["cabbad"] => "abba"
+=== gen
+```python
+def gen(rng):
+    letters = rng.choice(["ab", "abc", "abcde"])
+    return ["".join(rng.choice(letters) for _ in range(rng.randint(1, 12)))]
+```
+=== check
+```python
+def check(args, got, want):
+    return (isinstance(got, str) and got in args[0] and got == got[::-1]
+            and len(got) == len(want))
+```
+=== approach | Brute force: test every substring | O(n³) | O(n)
+Look at each substring, and if it is longer than the best so far, check whether it equals its reverse. There are about n²/2 substrings, and each check reads the whole piece.
+```python
+def longestPalindrome(s):
+    best = ""  #@a
+    for start in range(len(s)):  #@b
+        for end in range(start, len(s)):  #@c
+            piece = s[start:end + 1]  #@d
+            if len(piece) > len(best) and piece == piece[::-1]:  #@e
+                best = piece  #@f
+    return best  #@g
+```
+```cpp
+class Solution {
+public:
+    string longestPalindrome(string s) {
+        string best = "";  //@a
+        for (int start = 0; start < (int)s.size(); start++) {  //@b
+            for (int end = start; end < (int)s.size(); end++) {  //@c
+                string piece = s.substr(start, end - start + 1);  //@d
+                if (piece.size() > best.size() && piece == string(piece.rbegin(), piece.rend()))  //@e
+                    best = piece;  //@f
+            }
+        }
+        return best;  //@g
+    }
+};
+```
+=== approach | Expand around every centre | O(n²) | O(1)
+A string of length n has 2n - 1 centres: n characters and n - 1 gaps. Numbering them 0 to 2n - 2 covers both kinds in one loop. An even `center` starts with `left == right` on a character; an odd one starts with `left` and `right` on either side of a gap. Each expansion stops at the first mismatch, so on ordinary text it is far quicker than the worst case. The space excludes the returned string.
+```python
+def longestPalindrome(s):
+    best_start = 0  #@a
+    best_len = 0  #@b
+    for center in range(2 * len(s) - 1):  #@c
+        left = center // 2  #@d
+        right = left + center % 2  #@e
+        while left >= 0 and right < len(s) and s[left] == s[right]:  #@f
+            left -= 1  #@g
+            right += 1  #@h
+        length = right - left - 1  #@i
+        if length > best_len:  #@j
+            best_len = length  #@k
+            best_start = left + 1  #@l
+    return s[best_start:best_start + best_len]  #@m
+```
+```cpp
+class Solution {
+public:
+    string longestPalindrome(string s) {
+        int n = s.size();
+        int bestStart = 0;  //@a
+        int bestLen = 0;  //@b
+        for (int center = 0; center < 2 * n - 1; center++) {  //@c
+            int left = center / 2;  //@d
+            int right = left + center % 2;  //@e
+            while (left >= 0 && right < n && s[left] == s[right]) {  //@f
+                left--;  //@g
+                right++;  //@h
+            }
+            int length = right - left - 1;  //@i
+            if (length > bestLen) {  //@j
+                bestLen = length;  //@k
+                bestStart = left + 1;  //@l
+            }
+        }
+        return s.substr(bestStart, bestLen);  //@m
+    }
+};
+```

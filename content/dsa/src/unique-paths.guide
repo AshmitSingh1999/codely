@@ -1,0 +1,110 @@
+=== meta
+{"entry": "uniquePaths", "sample": [3, 4], "view": {"dp": [["r", "c"], ["up", "c"], ["r", "left"], "c", "left"]}}
+=== summary
+A robot starts in the top-left cell of an m by n grid and wants to reach the bottom-right cell. It can only move one step right or one step down. Count the different routes.
+=== spot
+Counting routes on a grid where you can never move back. Since moves go only right and down, each cell depends on just two neighbours that can be finished first. That is the simplest two-dimensional DP.
+=== hints
+- Stand on some cell in the middle of the grid. From which cells could the robot have made its last step?
+- A route arrives either from above or from the left, never both, so the two groups can be added. Which cells have only one route leading to them?
+- Give every cell in the first row and first column the count 1. Go through the other cells row by row, setting each to the count above plus the count on its left. The last cell is the answer.
+=== mistakes
+- Starting the first row or column at 0. A straight line along the edge is one route, and every other count is built from these ones.
+- Mixing up rows and columns when `m` and `n` differ. The final count is symmetric, so the bug stays hidden until an index goes out of range or obstacles are added.
+- Using the closed formula with full factorials in C++. They overflow long before the answer does. Multiply and divide step by step in a 64-bit type.
+=== followups
+- Some cells are blocked (LC 63): a blocked cell gets 0, and the edges can no longer be filled with 1 blindly.
+- Give each cell a cost and ask for the cheapest route (LC 64): replace the sum with a minimum.
+- Skip the table: every route has m - 1 downs among m + n - 2 moves, so the answer is the binomial coefficient C(m + n - 2, m - 1), computed in O(min(m, n)).
+=== cases
+[3, 7] => 28
+[3, 2] => 3
+[1, 1] => 1
+[1, 9] => 1
+[6, 1] => 1
+[3, 4] => 10
+[4, 4] => 20
+=== gen
+```python
+def gen(rng):
+    return [rng.randint(1, 8), rng.randint(1, 8)]
+```
+=== approach | Plain recursion: where did the last step come from? | O(2ᵐ⁺ⁿ) | O(m + n)
+`paths(r, c)` is the number of routes from the start to cell `(r, c)`. The last step came from above or from the left, so add those two counts. On the top row or left column only one route exists. Cells in the middle are recomputed once for every route that passes through them on the way back.
+```python
+def uniquePaths(m, n):
+    def paths(r, c):  #@a
+        if r == 0 or c == 0:  #@b
+            return 1  #@c
+        return paths(r - 1, c) + paths(r, c - 1)  #@d
+
+    return paths(m - 1, n - 1)  #@e
+```
+```cpp
+class Solution {
+    int paths(int r, int c) {  //@a
+        if (r == 0 || c == 0)  //@b
+            return 1;  //@c
+        return paths(r - 1, c) + paths(r, c - 1);  //@d
+    }
+
+public:
+    int uniquePaths(int m, int n) {
+        return paths(m - 1, n - 1);  //@e
+    }
+};
+```
+=== approach | Table: one count per cell | O(m·n) | O(m·n)
+`dp[r][c]` is the number of routes from the start to cell `(r, c)`. Filling row by row guarantees that the cell above and the cell on the left are finished first. The dry run highlights the cell being filled together with those two.
+```python
+def uniquePaths(m, n):
+    dp = [[1] * n for _ in range(m)]  #@a
+    for r in range(1, m):  #@b
+        up = r - 1  #@c
+        for c in range(1, n):  #@d
+            left = c - 1  #@e
+            dp[r][c] = dp[up][c] + dp[r][left]  #@f
+    return dp[m - 1][n - 1]  #@g
+```
+```cpp
+class Solution {
+public:
+    int uniquePaths(int m, int n) {
+        vector<vector<int>> dp(m, vector<int>(n, 1));  //@a
+        for (int r = 1; r < m; r++) {  //@b
+            int up = r - 1;  //@c
+            for (int c = 1; c < n; c++) {  //@d
+                int left = c - 1;  //@e
+                dp[r][c] = dp[up][c] + dp[r][left];  //@f
+            }
+        }
+        return dp[m - 1][n - 1];  //@g
+    }
+};
+```
+=== approach | One row, updated in place | O(m·n) | O(n)
+Only the row above is ever needed. Before the update, `dp[c]` still holds the count for the cell above; `dp[left]` was updated a moment ago and belongs to the current row. Adding the second to the first gives the new count for column `c`. Swap `m` and `n` if you want the row to have the shorter length.
+```python
+def uniquePaths(m, n):
+    dp = [1] * n  #@a
+    for r in range(1, m):  #@b
+        for c in range(1, n):  #@c
+            left = c - 1  #@d
+            dp[c] += dp[left]  #@e
+    return dp[n - 1]  #@f
+```
+```cpp
+class Solution {
+public:
+    int uniquePaths(int m, int n) {
+        vector<int> dp(n, 1);  //@a
+        for (int r = 1; r < m; r++) {  //@b
+            for (int c = 1; c < n; c++) {  //@c
+                int left = c - 1;  //@d
+                dp[c] += dp[left];  //@e
+            }
+        }
+        return dp[n - 1];  //@f
+    }
+};
+```

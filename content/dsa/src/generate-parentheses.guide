@@ -1,0 +1,143 @@
+=== meta
+{"entry": "generateParenthesis", "compare": "sorted", "sample": [2]}
+=== summary
+Given n, return every string made of n opening and n closing round brackets in which each closing bracket matches an earlier opening one.
+=== spot
+"Generate all valid strings" with a small n is backtracking. The rule can be checked while building: a prefix can be completed exactly when it has at most n opening brackets and never more closing than opening ones. So you never need to build an invalid string.
+=== hints
+- Look at a half-finished string. What makes it impossible to repair, no matter what follows?
+- Two counters describe everything that matters about a prefix. Use them to decide which brackets may come next, instead of checking finished strings.
+- Build the string one bracket at a time in a shared path. If fewer than n are open so far, try an opening bracket. If fewer have been closed than opened, try a closing one. After each try, remove the bracket. Save the string at length 2n.
+=== mistakes
+- Allowing a closing bracket when `closed < n` instead of `closed < opened`. That produces strings like "())(".
+- Using `if / else` for the two options. Often both are allowed, and both branches must be explored.
+- Checking only that the totals are equal at the end. ")(" has equal totals and is still invalid.
+- Forgetting to remove the bracket between the two options, so the second starts from a wrong prefix.
+=== followups
+- Only count the strings: these are the Catalan numbers, computed with O(n²) dynamic programming or a formula.
+- Several bracket types: remember which types are open on a stack, and only allow closing the top one.
+- Repair a given string with the fewest removals (LC 301): search over what to delete.
+- Produce the k-th string in sorted order: count the completions of a prefix and skip whole branches.
+=== cases
+[1] => ["()"]
+[2] => ["(())", "()()"]
+[3] => ["((()))", "(()())", "(())()", "()(())", "()()()"]
+[4] => ["(((())))", "((()()))", "((())())", "((()))()", "(()(()))", "(()()())", "(()())()", "(())(())", "(())()()", "()((()))", "()(()())", "()(())()", "()()(())", "()()()()"]
+=== gen
+```python
+def gen(rng):
+    return [rng.randint(1, 5)]
+```
+=== approach | Build every string, keep the valid ones | O(n·4^n) | O(n) besides the output
+Each of the 2n positions is an opening or a closing bracket, which gives 4^n strings. Check each finished string with a depth counter. For n = 4 that means 256 strings for 14 answers.
+```python
+def generateParenthesis(n):
+    found = []  #@a
+    path = []  #@b
+
+    def valid():  #@c
+        depth = 0  #@d
+        for bracket in path:  #@e
+            depth += 1 if bracket == "(" else -1  #@f
+            if depth < 0:  #@g
+                return False  #@h
+        return depth == 0  #@i
+
+    def build():  #@j
+        if len(path) == 2 * n:  #@k
+            if valid():  #@l
+                found.append("".join(path))  #@m
+            return  #@n
+        for bracket in "()":  #@o
+            path.append(bracket)  #@p
+            build()  #@q
+            path.pop()  #@r
+
+    build()  #@s
+    return found  #@t
+```
+```cpp
+class Solution {
+    vector<string> found;  //@a
+    string path;  //@b
+
+    bool valid() {  //@c
+        int depth = 0;  //@d
+        for (char bracket : path) {  //@e
+            depth += bracket == '(' ? 1 : -1;  //@f
+            if (depth < 0)  //@g
+                return false;  //@h
+        }
+        return depth == 0;  //@i
+    }
+
+    void build(int n) {  //@j
+        if ((int)path.size() == 2 * n) {  //@k
+            if (valid())  //@l
+                found.push_back(path);  //@m
+            return;  //@n
+        }
+        for (char bracket : {'(', ')'}) {  //@o
+            path.push_back(bracket);  //@p
+            build(n);  //@q
+            path.pop_back();  //@r
+        }
+    }
+public:
+    vector<string> generateParenthesis(int n) {
+        build(n);  //@s
+        return found;  //@t
+    }
+};
+```
+=== approach | Only add brackets that keep the prefix valid | O(4^n / √n) | O(n) besides the output
+Every prefix this search visits can be completed, so no work is wasted. The number of answers is the Catalan number, about 4^n / (n·√n), and writing each one costs 2n, which gives the total. The search tree fits the same bound, because each answer has at most 2n prefixes.
+```python
+def generateParenthesis(n):
+    found = []  #@a
+    path = []  #@b
+
+    def build(opened, closed):  #@c
+        if len(path) == 2 * n:  #@d
+            found.append("".join(path))  #@e
+            return  #@f
+        if opened < n:  #@g
+            path.append("(")  #@h
+            build(opened + 1, closed)  #@i
+            path.pop()  #@j
+        if closed < opened:  #@k
+            path.append(")")  #@l
+            build(opened, closed + 1)  #@m
+            path.pop()  #@n
+
+    build(0, 0)  #@o
+    return found  #@p
+```
+```cpp
+class Solution {
+    vector<string> found;  //@a
+    string path;  //@b
+
+    void build(int n, int opened, int closed) {  //@c
+        if ((int)path.size() == 2 * n) {  //@d
+            found.push_back(path);  //@e
+            return;  //@f
+        }
+        if (opened < n) {  //@g
+            path.push_back('(');  //@h
+            build(n, opened + 1, closed);  //@i
+            path.pop_back();  //@j
+        }
+        if (closed < opened) {  //@k
+            path.push_back(')');  //@l
+            build(n, opened, closed + 1);  //@m
+            path.pop_back();  //@n
+        }
+    }
+public:
+    vector<string> generateParenthesis(int n) {
+        build(n, 0, 0);  //@o
+        return found;  //@p
+    }
+};
+```

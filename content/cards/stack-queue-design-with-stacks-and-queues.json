@@ -1,0 +1,52 @@
+{
+ "min-stack": {
+  "relates": "The plainest form: a normal stack where each entry also stores the minimum of itself and everything beneath it.",
+  "tests": "Seeing that what lies below an entry cannot change while it is there, so its stored minimum never goes stale.",
+  "trap": "With a separate minimum stack, skipping equal values: push 2, 1, 1, then pop, and the minimum wrongly becomes 2."
+ },
+ "design-a-stack-with-increment-operation": {
+  "relates": "Stores an extra number beside each entry like Min Stack, but it is a pending increment that applies to this entry and all below.",
+  "tests": "Whether you make increment O(1) by writing one lazy note at depth k instead of touching k elements.",
+  "trap": "Forgetting to hand the popped entry's increment to the one beneath: every lower element then loses its bonus."
+ },
+ "maximum-frequency-stack": {
+  "relates": "Extends Min Stack's idea of saving history at push time: a value's nth copy goes on stack n, and the top frequency is tracked.",
+  "tests": "Finding that one stack per frequency breaks ties by recency for free, so push and pop are O(1) without a heap.",
+  "trap": "Moving a value to its new group instead of leaving the older copy: after 5, 7, 5 the pops must be 5, 7, 5."
+ },
+ "design-browser-history": {
+  "relates": "Unlike Min Stack it stores no extra answer: the stack becomes an array with a cursor, so back and forward only move an index.",
+  "tests": "Choosing an array, a cursor and a logical end over two stacks, so that a move of many steps is O(1).",
+  "trap": "Keeping the old forward pages after a visit: go back one page, visit a new one, and forward must do nothing."
+ },
+ "implement-queue-using-stacks": {
+  "relates": "Adds a second structure to the stack, where Min Stack adds a field: pouring an inbox into an outbox reverses the order.",
+  "tests": "Explaining amortised O(1): one pop may move n items, but each item is poured only once.",
+  "trap": "Pouring while the outbox still holds items: push 1, 2, pop, push 3, and the next pop must give 2, not 3."
+ },
+ "implement-stack-using-queues": {
+  "relates": "Mirrors Implement Queue using Stacks, but a queue does not reverse order, so each push rotates the older items behind the new one.",
+  "tests": "Whether you notice that pouring no longer helps, and accept O(n) push to get O(1) pop and top from one queue.",
+  "trap": "Rotating all n items after a push restores the original order; rotate only the n - 1 older ones."
+ },
+ "design-circular-queue": {
+  "relates": "Same first-in first-out contract as Implement Queue using Stacks, but on a fixed array where head and size wrap modulo the capacity.",
+  "tests": "Handling indexes with modular arithmetic, so that freed slots are reused without shifting any elements.",
+  "trap": "Using head == tail to mean empty: a full buffer looks identical, so store the size or keep one slot unused."
+ },
+ "design-circular-deque": {
+  "relates": "Design Circular Queue plus two operations: inserting at the front steps head backwards, and deleting at the rear just lowers the size.",
+  "tests": "Whether one consistent definition of head and size covers all four end operations without special cases.",
+  "trap": "In C++, (head - 1) % k is -1 when head is 0; write (head - 1 + k) % k for insertFront."
+ },
+ "design-front-middle-back-queue": {
+  "relates": "Uses two deques like the one in Design Circular Deque, one per half, kept balanced so that the middle always sits at an end.",
+  "tests": "Stating a size rule between the halves, and restoring it after each of the six operations, for O(1) everywhere.",
+  "trap": "Choosing the wrong middle for even sizes: popMiddle on [1, 2, 3, 4] must return 2, the earlier of the two."
+ },
+ "design-hit-counter": {
+  "relates": "Reuses the ring from Design Circular Queue, but the slot is time % 300, and each slot stores its timestamp with its count.",
+  "tests": "Bounding memory by the 300-second window instead of by traffic, so a burst in one second costs one slot.",
+  "trap": "Adding to a stale slot: times 1 and 301 share a slot, so a hit at 301 must reset the count first."
+ }
+}

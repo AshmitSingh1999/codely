@@ -1,0 +1,125 @@
+=== meta
+{"entry": "spiralOrder", "sample": [[[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]], "view": {"matrix": [["r", "c"], ["top", "left"], ["bottom", "right"]], "seen": [["r", "c"]]}}
+=== summary
+Return all values of a rectangular matrix in clockwise spiral order: start at the top-left corner, go around the outside, and continue inwards until every cell has been read once.
+=== spot
+There is no clever algorithm to find; the question tests whether you can control the boundaries. A walk that goes around in rings suggests keeping four borders and moving each one inwards after its side has been read.
+=== hints
+- Read the spiral of a 3 × 4 matrix by hand. After you finish the top row, which part of the matrix is left, and what shape is it?
+- What remains is always a smaller rectangle, so four numbers describe the whole state: the first and last unread row and column. Each side you read removes one row or column.
+- While the rectangle is not empty: read its top row left to right and move the top border down; read its right column downwards and move the right border in; then, if a row is left, read the bottom row right to left; and if a column is left, read the left column upwards.
+=== mistakes
+- Skipping the two checks in the middle of the loop. When the last ring is a single row or a single column, it is read a second time in the opposite direction.
+- Using one size for both dimensions. The matrix need not be square.
+- Moving a border before reading its side, or reading a corner twice because the border was not moved after the previous side.
+=== followups
+- Fill an n × n matrix with 1 to n² in spiral order (LC 59): the same loop, writing instead of reading.
+- Start from an inner cell and spiral outwards, possibly leaving the grid (LC 885): the arm lengths go 1, 1, 2, 2, 3, 3 and so on, and you record only cells inside.
+- Return only the k-th value of the spiral: skip whole rings by their perimeter, then compute the position directly.
+=== cases
+[[[1, 2, 3], [4, 5, 6], [7, 8, 9]]] => [1, 2, 3, 6, 9, 8, 7, 4, 5]
+[[[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]] => [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]
+[[[5]]] => [5]
+[[[1, 2, 3]]] => [1, 2, 3]
+[[[1], [2], [3]]] => [1, 2, 3]
+[[[1, 2], [3, 4], [5, 6], [7, 8]]] => [1, 2, 4, 6, 8, 7, 5, 3]
+=== gen
+```python
+def gen(rng):
+    rows, cols = rng.randint(1, 5), rng.randint(1, 5)
+    return [[[rng.randint(-9, 99) for _ in range(cols)] for _ in range(rows)]]
+```
+=== approach | Walk and turn, marking visited cells | O(m · n) | O(m · n)
+Move one cell at a time and turn right whenever the next cell is outside or already read. Every solution has to read all cells, so there is no slower one worth learning; this is a different method that is equally fast but needs a second grid. It is the easier one to get right under pressure.
+```python
+def spiralOrder(matrix):
+    rows, cols = len(matrix), len(matrix[0])  #@a
+    seen = [[False] * cols for _ in range(rows)]  #@b
+    moves = [(0, 1), (1, 0), (0, -1), (-1, 0)]  #@c
+    result = []  #@d
+    r = c = turn = 0  #@e
+    for _ in range(rows * cols):  #@f
+        result.append(matrix[r][c])  #@g
+        seen[r][c] = True  #@h
+        nr, nc = r + moves[turn][0], c + moves[turn][1]  #@i
+        if not (0 <= nr < rows and 0 <= nc < cols) or seen[nr][nc]:  #@j
+            turn = (turn + 1) % 4  #@k
+        r += moves[turn][0]  #@l
+        c += moves[turn][1]  #@m
+    return result  #@n
+```
+```cpp
+class Solution {
+public:
+    vector<int> spiralOrder(vector<vector<int>>& matrix) {
+        int rows = matrix.size(), cols = matrix[0].size();  //@a
+        vector<vector<bool>> seen(rows, vector<bool>(cols, false));  //@b
+        int moves[4][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};  //@c
+        vector<int> result;  //@d
+        int r = 0, c = 0, turn = 0;  //@e
+        for (int step = 0; step < rows * cols; step++) {  //@f
+            result.push_back(matrix[r][c]);  //@g
+            seen[r][c] = true;  //@h
+            int nr = r + moves[turn][0], nc = c + moves[turn][1];  //@i
+            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || seen[nr][nc])  //@j
+                turn = (turn + 1) % 4;  //@k
+            r += moves[turn][0];  //@l
+            c += moves[turn][1];  //@m
+        }
+        return result;  //@n
+    }
+};
+```
+=== approach | Shrink four borders | O(m · n) | O(1) besides the answer
+`top`, `bottom`, `left` and `right` enclose the unread rectangle; the dry run highlights two of its corners. Reading a side removes it from the rectangle, so no visited marks are needed. The loop condition was true before the top row and right column were read, but those two steps may have used up the last row or column, so test again before going back.
+```python
+def spiralOrder(matrix):
+    result = []  #@a
+    top, bottom = 0, len(matrix) - 1  #@b
+    left, right = 0, len(matrix[0]) - 1  #@c
+    while top <= bottom and left <= right:  #@d
+        for col in range(left, right + 1):  #@e
+            result.append(matrix[top][col])  #@f
+        top += 1  #@g
+        for row in range(top, bottom + 1):  #@h
+            result.append(matrix[row][right])  #@i
+        right -= 1  #@j
+        if top <= bottom:  #@k
+            for col in range(right, left - 1, -1):  #@l
+                result.append(matrix[bottom][col])  #@m
+            bottom -= 1  #@n
+        if left <= right:  #@o
+            for row in range(bottom, top - 1, -1):  #@p
+                result.append(matrix[row][left])  #@q
+            left += 1  #@r
+    return result  #@s
+```
+```cpp
+class Solution {
+public:
+    vector<int> spiralOrder(vector<vector<int>>& matrix) {
+        vector<int> result;  //@a
+        int top = 0, bottom = (int)matrix.size() - 1;  //@b
+        int left = 0, right = (int)matrix[0].size() - 1;  //@c
+        while (top <= bottom && left <= right) {  //@d
+            for (int col = left; col <= right; col++)  //@e
+                result.push_back(matrix[top][col]);  //@f
+            top++;  //@g
+            for (int row = top; row <= bottom; row++)  //@h
+                result.push_back(matrix[row][right]);  //@i
+            right--;  //@j
+            if (top <= bottom) {  //@k
+                for (int col = right; col >= left; col--)  //@l
+                    result.push_back(matrix[bottom][col]);  //@m
+                bottom--;  //@n
+            }
+            if (left <= right) {  //@o
+                for (int row = bottom; row >= top; row--)  //@p
+                    result.push_back(matrix[row][left]);  //@q
+                left++;  //@r
+            }
+        }
+        return result;  //@s
+    }
+};
+```

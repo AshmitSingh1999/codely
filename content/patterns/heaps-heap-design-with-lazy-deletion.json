@@ -1,0 +1,55 @@
+{
+  "id": "heaps-heap-design-with-lazy-deletion",
+  "idea": "A heap finds the best item quickly but cannot change or remove an item in the middle. So do not try. Keep the current truth in a hash map, and on every change push a new entry and leave the old one where it is. An old entry does no harm while it is buried; it matters only when it reaches the top, and there you can compare it with the map and throw it away. This is correct because the live entry of every item is always in the heap, so once the top agrees with the map, nothing better can exist. Each entry is pushed once and popped at most once, so the cleaning costs O(log n) per operation on average.",
+  "signals": [
+    "Design a class with 'update' or 'remove' and also 'get the highest' or 'get the lowest'",
+    "Scores, prices or priorities change after they were added",
+    "The best item must be known at any time, with a tie-breaking rule",
+    "Items are taken and later given back"
+  ],
+  "not_when": [
+    "Values never change or leave: a plain heap, no map needed.",
+    "The item you want is the oldest or least recently used one: hash map plus linked list, O(1) per operation.",
+    "You need the next larger or smaller value, a range or a rank, not only the best: an ordered set or a balanced tree.",
+    "The list is finished and you want the top k once: a size-k heap."
+  ],
+  "template": {
+    "python": "class BestItem:                         # highest score; ties go to the smaller key\n    def __init__(self):\n        self.score = {}                 # the truth\n        self.heap = []                  # (-score, key), may hold old entries\n\n    def set(self, key, score):          # add and update are the same\n        self.score[key] = score\n        heapq.heappush(self.heap, (-score, key))\n\n    def remove(self, key):\n        self.score.pop(key, None)       # its heap entries are now old\n\n    def best(self):\n        while self.heap:\n            s, key = self.heap[0]\n            if self.score.get(key) == -s:\n                return key              # agrees with the truth: a real maximum\n            heapq.heappop(self.heap)    # old entry: throw it away\n        return None\n\n    def pop_best(self):\n        key = self.best()\n        if key is not None:\n            self.remove(key)\n        return key\n",
+    "cpp": "class BestItem {                        // highest score; ties go to the smaller key\n    using E = pair<int, string>;\n    unordered_map<string, int> score;   // the truth\n    priority_queue<E, vector<E>, greater<E>> heap;  // (-score, key), may hold old entries\npublic:\n    void set(const string& key, int s) { // add and update are the same\n        score[key] = s;\n        heap.push({-s, key});\n    }\n    void remove(const string& key) {\n        score.erase(key);               // its heap entries are now old\n    }\n    optional<string> best() {\n        while (!heap.empty()) {\n            auto [s, key] = heap.top();\n            auto it = score.find(key);\n            if (it != score.end() && it->second == -s)\n                return key;             // agrees with the truth: a real maximum\n            heap.pop();                 // old entry: throw it away\n        }\n        return nullopt;\n    }\n    optional<string> popBest() {\n        auto key = best();\n        if (key)\n            remove(*key);\n        return key;\n    }\n};\n"
+  },
+  "template_notes": "What varies: the sort key and tie rule, how many heaps you keep (a min and a max for stock prices, one per cuisine for food ratings) and what the map stores. What never varies: update the map first, push a new entry, and clean the top before you trust it. Duplicate entries with the same score are harmless, because each is checked against the map. Not every question here needs the lazy part. In Seat Reservation Manager entries never become old, so it is a plain heap. Design Twitter is a k-way merge: each user's tweets are already in time order, and a heap picks the newest head among the followed users. A sorted set (std::set in C++) also solves the lazy ones with real deletion.",
+  "pitfalls": [
+    "Popping the top and returning it without comparing it with the map.",
+    "Cleaning the heap when you update instead of when you read. You would have to search for the entry, which costs O(n).",
+    "Getting the tie rule backwards. Negate only the parts that should be largest first: the score, not a name that should be smallest.",
+    "Forgetting that the heap grows with the number of updates, not of items. Mention rebuilding it when old entries outnumber live ones."
+  ],
+  "base": "seat-reservation-manager",
+  "relations": [
+    {
+      "from": "seat-reservation-manager",
+      "to": "smallest-number-in-infinite-set",
+      "change": "counter for untouched numbers; set blocks duplicates"
+    },
+    {
+      "from": "seat-reservation-manager",
+      "to": "stock-price-fluctuation",
+      "change": "values change: map holds truth, stale tops discarded"
+    },
+    {
+      "from": "stock-price-fluctuation",
+      "to": "design-task-manager",
+      "change": "entries can also be removed; ties by id"
+    },
+    {
+      "from": "stock-price-fluctuation",
+      "to": "design-a-food-rating-system",
+      "change": "one heap per cuisine; ties by name"
+    },
+    {
+      "from": "seat-reservation-manager",
+      "to": "design-twitter",
+      "change": "nothing goes stale: merge followees' newest-first lists"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+ "lru-cache": {
+  "relates": "Plainest form: one map finds a node by key, and one doubly linked list holds all nodes in order of last use.",
+  "tests": "Whether you combine two structures so that each covers the other's weakness: O(1) lookup, and O(1) moving and evicting.",
+  "trap": "Storing only the value in the node: on eviction you have the oldest node but not its key, so its map entry stays behind."
+ },
+ "all-oone-data-structure": {
+  "relates": "Keeps the map and doubly linked list of LRU Cache, but each node is a count holding a set of keys, ordered by count.",
+  "tests": "Whether you see that a count changes only by 1, so the new bucket is always next to the old one and no sorting is needed.",
+  "trap": "Leaving an empty bucket in the list after inc or dec: getMinKey then reads the first bucket and finds no key in it."
+ },
+ "lfu-cache": {
+  "relates": "Keeps the count buckets of All O(1) Data Structure, but orders each bucket by last use and remembers the smallest count for eviction.",
+  "tests": "Whether you can keep two rankings at once, use count first and recency second, with every operation still O(1).",
+  "trap": "Inserting the new key before evicting: it has count 1, so the cache may evict the key it just added."
+ }
+}

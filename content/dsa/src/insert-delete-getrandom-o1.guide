@@ -1,0 +1,200 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [["RandomizedSet", "insert", "insert", "insert", "remove", "getRandom", "insert", "remove", "getRandom"], [[], [10], [20], [30], [10], [], [20], [20], []]], "view": {"items": ["i", "pick"]}}
+=== summary
+Design a set of integers in which `insert`, `remove` and `getRandom` all take constant time on average. The first two return whether the set changed, and `getRandom` returns a stored value, each one equally likely.
+
+Because the picked value is random, results here show `true` for `getRandom` when the returned value really was in the set.
+=== spot
+A uniform random pick in O(1) needs numbered positions without gaps, which means an array. Finding a value in O(1) needs a hash map. When no single structure does every operation, combine two and keep them in step.
+=== hints
+- Take the operations one by one. Which basic structure gives you a fair random element in constant time, and which operation is slow on it?
+- An array gives the random pick; finding and deleting a value are its slow parts. A map from value to position solves the finding. For the deleting: the order in the array does not matter, so which element is cheap to remove?
+- Keep the values in an array and each value's position in a map. To insert, append and record the position. To remove, copy the last value into the hole, update that value's position, then drop the last slot and the removed value's map entry. For a random pick, choose a random position.
+=== mistakes
+- Forgetting to update the moved value's position. Nothing fails at once; a later `remove` of that value then damages the array.
+- Deleting the map entry before updating the moved value's. When the removed value is itself the last one, the update brings the deleted entry back.
+- Picking a random bucket of a hash table, or leaving holes in the array and skipping them. Neither makes all values equally likely in guaranteed constant time.
+=== followups
+- Allow duplicates (LC 381): map each value to a set of positions. The probability of each value then follows its count.
+- Pick by weight: prefix sums with binary search for fixed weights (LC 528), or a Fenwick tree when weights change.
+- Make it thread-safe: `remove` changes two structures that must agree, so both need the same lock.
+- The bounds are averages: hashing can collide, and appending sometimes resizes the array. Say so before you are asked.
+=== cases
+[["RandomizedSet", "insert", "remove", "insert", "getRandom", "remove", "insert", "getRandom"], [[], [1], [2], [2], [], [1], [2], []]] => [null, true, false, true, true, true, false, true]
+[["RandomizedSet", "insert", "remove", "insert", "getRandom"], [[], [5], [5], [5], []]] => [null, true, true, true, true]
+[["RandomizedSet", "insert", "insert", "insert", "remove", "remove", "remove", "remove"], [[], [1], [2], [3], [1], [3], [2], [2]]] => [null, true, true, true, true, true, true, false]
+[["RandomizedSet", "remove", "insert", "insert"], [[], [0], [0], [0]]] => [null, false, true, false]
+=== gen
+```python
+def gen(rng):
+    ops, args, stored = ["RandomizedSet"], [[]], set()
+    for _ in range(rng.randint(1, 25)):
+        op = rng.choice(["insert", "insert", "remove", "getRandom"])
+        if op == "getRandom" and not stored:
+            op = "insert"
+        value = rng.randint(-3, 4)
+        if op == "insert":
+            stored.add(value)
+        elif op == "remove":
+            stored.discard(value)
+        ops.append(op)
+        args.append([] if op == "getRandom" else [value])
+    return [ops, args]
+```
+=== driver
+```python
+def run(ops, args):
+    random.seed(4)
+    obj, results, stored = None, [], set()
+    for op, a in zip(ops, args):
+        if op == "RandomizedSet":
+            obj = RandomizedSet()
+            results.append(None)
+        elif op == "getRandom":
+            results.append(obj.getRandom() in stored)
+        else:
+            results.append(getattr(obj, op)(*a))
+            if op == "insert":
+                stored.add(a[0])
+            else:
+                stored.discard(a[0])
+    return results
+```
+```cpp
+struct Out { bool isNull; bool value; };
+void put(ostream& o, const Out& x) { if (x.isNull) o << "null"; else o << (x.value ? "true" : "false"); }
+class Driver {
+public:
+    vector<Out> run(vector<string> ops, vector<vector<int>> args) {
+        RandomizedSet obj;
+        set<int> stored;
+        vector<Out> results;
+        for (size_t i = 0; i < ops.size(); i++) {
+            Out r{true, false};
+            if (ops[i] == "insert") {
+                r = {false, obj.insert(args[i][0])};
+                stored.insert(args[i][0]);
+            } else if (ops[i] == "remove") {
+                r = {false, obj.remove(args[i][0])};
+                stored.erase(args[i][0]);
+            } else if (ops[i] == "getRandom") {
+                r = {false, stored.count(obj.getRandom()) > 0};
+            }
+            results.push_back(r);
+        }
+        return results;
+    }
+};
+```
+=== approach | Baseline: a hash set alone | insert and remove O(1) average, getRandom O(n) | O(n)
+The set handles two of the three operations. It has no positions to choose from, so a fair pick has to walk a random number of steps through it.
+```python
+class RandomizedSet:
+    def __init__(self):
+        self.values = set()  #@a
+
+    def insert(self, val):
+        if val in self.values:  #@b
+            return False  #@c
+        self.values.add(val)  #@d
+        return True  #@e
+
+    def remove(self, val):
+        if val not in self.values:  #@f
+            return False  #@g
+        self.values.remove(val)  #@h
+        return True  #@i
+
+    def getRandom(self):
+        steps = random.randrange(len(self.values))  #@j
+        for val in self.values:  #@k
+            if steps == 0:  #@l
+                return val  #@m
+            steps -= 1  #@n
+```
+```cpp
+class RandomizedSet {
+    unordered_set<int> values;  //@a
+public:
+    bool insert(int val) {
+        if (values.count(val))  //@b
+            return false;  //@c
+        values.insert(val);  //@d
+        return true;  //@e
+    }
+    bool remove(int val) {
+        if (!values.count(val))  //@f
+            return false;  //@g
+        values.erase(val);  //@h
+        return true;  //@i
+    }
+    int getRandom() {
+        int steps = rand() % values.size();  //@j
+        for (int val : values) {  //@k
+            if (steps == 0)  //@l
+                return val;  //@m
+            steps--;  //@n
+        }
+        return -1;
+    }
+};
+```
+=== approach | Array plus a map of positions | O(1) average per operation | O(n)
+The array has no gaps, so a random position is a fair pick, and the map finds any value's position. Removing from the middle becomes cheap by filling the hole with the last value and shrinking the array by one. In the sample, removing 10 moves 30 into its place, and removing 20 shows the case where the removed value is the last one. `rand() % n` in C++ is very slightly uneven; use `uniform_int_distribution` when that matters.
+```python
+class RandomizedSet:
+    def __init__(self):
+        self.items = []  #@a
+        self.position = {}  #@b
+
+    def insert(self, val):
+        if val in self.position:  #@c
+            return False  #@d
+        self.position[val] = len(self.items)  #@e
+        self.items.append(val)  #@f
+        return True  #@g
+
+    def remove(self, val):
+        if val not in self.position:  #@h
+            return False  #@i
+        i = self.position[val]  #@j
+        last = self.items[-1]  #@k
+        self.items[i] = last  #@l
+        self.position[last] = i  #@m
+        self.items.pop()  #@n
+        del self.position[val]  #@o
+        return True  #@p
+
+    def getRandom(self):
+        pick = random.randrange(len(self.items))  #@q
+        return self.items[pick]  #@r
+```
+```cpp
+class RandomizedSet {
+    vector<int> items;  //@a
+    unordered_map<int, int> position;  //@b
+public:
+    bool insert(int val) {
+        if (position.count(val))  //@c
+            return false;  //@d
+        position[val] = items.size();  //@e
+        items.push_back(val);  //@f
+        return true;  //@g
+    }
+    bool remove(int val) {
+        if (!position.count(val))  //@h
+            return false;  //@i
+        int i = position[val];  //@j
+        int last = items.back();  //@k
+        items[i] = last;  //@l
+        position[last] = i;  //@m
+        items.pop_back();  //@n
+        position.erase(val);  //@o
+        return true;  //@p
+    }
+    int getRandom() {
+        int pick = rand() % items.size();  //@q
+        return items[pick];  //@r
+    }
+};
+```

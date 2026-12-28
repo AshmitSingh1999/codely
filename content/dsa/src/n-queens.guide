@@ -1,0 +1,133 @@
+=== meta
+{"entry": "solveNQueens", "compare": "sorted", "sample": [4]}
+=== summary
+Place n queens on an n by n board so that no two share a row, a column or a diagonal. Return every such board as a list of strings, with "Q" for a queen and "." for an empty square.
+=== spot
+"Return all valid arrangements" with n up to about 9, where a bad early choice can never be repaired later, is backtracking with constraint checks. The structure to notice is that each row holds exactly one queen, so the search has one level per row.
+=== hints
+- How many queens can one row hold, and how many rows are there? What is left to decide for each row?
+- Conflicts must be found while placing, not at the end. Squares on the same diagonal share a simple number computed from row and column. Which two numbers cover the two directions?
+- Go row by row. For each column, test whether the column, row + column, or row - column is already taken. If not, mark all three, continue with the next row, then unmark all three. When all rows are filled, draw the board.
+=== mistakes
+- Undoing only part of a placement. The column, both diagonals and the queen itself must all be removed.
+- Mixing up the diagonals. Along "/" the sum row + column is constant, along "\" the difference row - column is.
+- Using row - column as an array index in C++. It can be negative, so add n - 1 or use a set.
+- Scanning the whole board for conflicts at each square. It works, but turns an O(1) check into O(n) or worse.
+=== followups
+- Only count the solutions (LC 52): the same search without drawing boards.
+- Make it faster: keep the three sets as bit masks, so the free squares of a row come from one bit operation.
+- Use symmetry: solve for the first queen in the left half only and mirror the results, with care for the middle column.
+- Find just one solution for a very large n: use a known direct construction or local search instead.
+=== cases
+[1] => [["Q"]]
+[2] => []
+[3] => []
+[4] => [[".Q..", "...Q", "Q...", "..Q."], ["..Q.", "Q...", "...Q", ".Q.."]]
+=== gen
+```python
+def gen(rng):
+    return [rng.randint(1, 6)]
+```
+=== approach | Try every order of columns, then filter | O(n·n! + S·n²) | O(n) besides the output
+S is the number of solutions. One queen per row and per column means the columns form a permutation. Go through all n! of them and keep those whose diagonals are all different. It keeps going through orders that start with a conflict: once the queens in the first two rows attack each other, all (n - 2)! orders with that start are hopeless.
+```python
+def solveNQueens(n):
+    boards = []  #@a
+    for queens in itertools.permutations(range(n)):  #@b
+        slash, backslash = set(), set()  #@c
+        for row in range(n):  #@d
+            slash.add(row + queens[row])  #@e
+            backslash.add(row - queens[row])  #@f
+        if len(slash) == n and len(backslash) == n:  #@g
+            boards.append(["." * col + "Q" + "." * (n - col - 1) for col in queens])  #@h
+    return boards  #@i
+```
+```cpp
+class Solution {
+public:
+    vector<vector<string>> solveNQueens(int n) {
+        vector<vector<string>> boards;  //@a
+        vector<int> queens(n);  //@b
+        iota(queens.begin(), queens.end(), 0);  //@b
+        do {  //@b
+            unordered_set<int> slash, backslash;  //@c
+            for (int row = 0; row < n; row++) {  //@d
+                slash.insert(row + queens[row]);  //@e
+                backslash.insert(row - queens[row]);  //@f
+            }
+            if ((int)slash.size() == n && (int)backslash.size() == n) {  //@g
+                vector<string> board;  //@h
+                for (int col : queens)  //@h
+                    board.push_back(string(col, '.') + "Q" + string(n - col - 1, '.'));  //@h
+                boards.push_back(board);  //@h
+            }
+        } while (next_permutation(queens.begin(), queens.end()));  //@b
+        return boards;  //@i
+    }
+};
+```
+=== approach | Backtracking row by row with three sets | O(n·n! + S·n²) loose bound | O(n) besides the output
+A queen goes down only if its column and both diagonals are free, so a conflict ends the branch at once. With row r free of r columns, there are at most about e·n! calls, each scanning n columns, and drawing a solution costs n². The bound looks like the first approach, but the diagonal checks cut most branches after two or three rows.
+
+The dry run uses n = 4, the smallest size above 1 with a solution, so it is longer than usual. To follow it faster, watch `queens` and jump between the lines that add and remove a queen. The first corner square leads to no solution at all.
+```python
+def solveNQueens(n):
+    boards = []  #@a
+    queens = []  #@b
+    columns, slash, backslash = set(), set(), set()  #@c
+
+    def place(row):  #@d
+        if row == n:  #@e
+            boards.append(["." * col + "Q" + "." * (n - col - 1) for col in queens])  #@f
+            return  #@g
+        for col in range(n):  #@h
+            if col in columns or row + col in slash or row - col in backslash:  #@i
+                continue  #@j
+            queens.append(col)  #@k
+            columns.add(col)  #@l
+            slash.add(row + col)  #@m
+            backslash.add(row - col)  #@n
+            place(row + 1)  #@o
+            queens.pop()  #@p
+            columns.remove(col)  #@q
+            slash.remove(row + col)  #@r
+            backslash.remove(row - col)  #@s
+
+    place(0)  #@t
+    return boards  #@u
+```
+```cpp
+class Solution {
+    vector<vector<string>> boards;  //@a
+    vector<int> queens;  //@b
+    unordered_set<int> columns, slash, backslash;  //@c
+
+    void place(int n, int row) {  //@d
+        if (row == n) {  //@e
+            vector<string> board;  //@f
+            for (int col : queens)  //@f
+                board.push_back(string(col, '.') + "Q" + string(n - col - 1, '.'));  //@f
+            boards.push_back(board);  //@f
+            return;  //@g
+        }
+        for (int col = 0; col < n; col++) {  //@h
+            if (columns.count(col) || slash.count(row + col) || backslash.count(row - col))  //@i
+                continue;  //@j
+            queens.push_back(col);  //@k
+            columns.insert(col);  //@l
+            slash.insert(row + col);  //@m
+            backslash.insert(row - col);  //@n
+            place(n, row + 1);  //@o
+            queens.pop_back();  //@p
+            columns.erase(col);  //@q
+            slash.erase(row + col);  //@r
+            backslash.erase(row - col);  //@s
+        }
+    }
+public:
+    vector<vector<string>> solveNQueens(int n) {
+        place(n, 0);  //@t
+        return boards;  //@u
+    }
+};
+```
