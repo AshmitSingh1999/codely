@@ -13,7 +13,8 @@ shows what your code is doing while you write it, with Claude beside you for hin
   up to the line where it stops or crashes.
 - **Run tests.** 170 questions come with hand-written cases plus 60 random ones. For any other question, paste the examples from its page and they become
   your tests, stored only on your computer.
-- **Claude while you write.** A short thought when you pause, a hint when you ask, answers about your own code. It never writes the solution. Turn it off
+- **Mistakes fixed at once.** Syntax errors are marked under a second after you type them, with the corrected line and a “Fix it” button (Ctrl or Cmd + `.`).
+- **Claude while you write.** A short comment under the line it is about when you pause, a hint when you ask, answers about your own code. It never writes the solution. Turn it off
   for interview conditions.
 
 ## Install

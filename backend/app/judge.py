@@ -321,6 +321,18 @@ def test(qid, code, lang, mine=()):
     return {"passed": sum(ok), "total": len(cases), "cases": shown, "fail": fail, "error": why, "line": line, "printed": printed}
 
 
+@lru_cache(maxsize=256)
+def _expected(qid, _stamp, args):
+    """What the guide's tested solution answers for this input, as [answer], or [] if it cannot take it."""
+    g = catalog.load("dsa", qid)
+    if not g or not g["verified"]:
+        return []
+    try:
+        return [tracer.run(g, g["approaches"][-1], [json.loads(args)])[0]]
+    except Exception:  # any input can be typed, including ones the question rules out
+        return []
+
+
 def live(qid, code, lang, args):
     """One recorded run. A crash or an endless loop still returns every step up to that point."""
     g = catalog.load("dsa", qid)
@@ -353,7 +365,9 @@ def live(qid, code, lang, args):
         t["error"] = "Ran out of memory."
     printed = out["printed"] if isinstance(out, dict) else t.get("printed", "")
     line = t.get("line") or (t["steps"][-1]["l"] if t.get("error") and t["steps"] else None)
-    return {"steps": t["steps"], "result": t.get("result"), "truncated": bool(t.get("truncated")), "error": t.get("error"), "line": line,
+    want = [] if t.get("error") or t.get("truncated") else _expected(qid, _stamp(qid), json.dumps(args))
+    verdict = {"want": want[0], "ok": matches(g, args, want[0] if want[0] == [] and t.get("result") is None else t.get("result"), want[0])} if want else {}
+    return {**verdict, "steps": t["steps"], "result": t.get("result"), "truncated": bool(t.get("truncated")), "error": t.get("error"), "line": line,
             "printed": printed[:4000], "view": view}
 
 

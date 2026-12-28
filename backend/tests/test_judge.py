@@ -72,3 +72,9 @@ def test_examples_in_every_shape():
     assert judge.examples('Input\n["LRUCache","get"]\n[[2],[1]]\nOutput\n[null,-1]\n\nExplanation\nInput is fine') == [([["LRUCache", "get"], [[2], [1]]], [None, -1])]
     with pytest.raises(judge.Problem):
         judge.examples("Input: nums = [1,2\nOutput: 3")
+
+
+def test_a_live_run_says_what_the_right_answer_is():
+    r = judge.live("two-sum", "def twoSum(nums, target):\n    return [0, 2]\n", "python", [[2, 7, 11], 9])
+    assert r["want"] == [0, 1] and r["ok"] is False
+    assert judge.live("two-sum", "def twoSum(nums, target):\n    return [0, 1]\n", "python", [[2, 7, 11], 9])["ok"] is True

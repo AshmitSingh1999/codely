@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import agent, catalog, db, importer, judge, planner, reviews, tracer
+from . import agent, catalog, db, importer, judge, planner, reviews, syntax, tracer
 
 MISTAKES = {"PATTERN": "Did not see the pattern", "MISFIRE": "Picked the wrong pattern", "TRANSLATE": "Knew it, could not code it",
             "EDGE": "Missed an edge case", "COMPLEXITY": "Too slow or too much memory"}
@@ -369,6 +369,33 @@ def run_tests(qid: str, x: Draft):
         return judge.test(qid, x.code, x.language, mine)
     except judge.Problem as e:
         return {"passed": 0, "total": 0, "cases": [], "fail": None, "error": str(e), "line": e.lines[0]["line"] if e.lines else None, "problems": e.lines, "printed": ""}
+
+
+@app.post("/api/check")
+def check(x: Draft):
+    try:
+        return syntax.check(x.code, x.language)
+    except judge.Problem:
+        return []
+
+
+class Broken(Draft):
+    line: int = Field(ge=1)
+    message: str = Field(max_length=500)
+
+
+@app.post("/api/fix")
+def fix(x: Broken):
+    """For errors the compiler has no fix for. The suggestion is tried first and thrown away if it does not help."""
+    ls = x.code.split("\n")
+    try:
+        r = agent.fix_line({"language": "C++" if x.language == "cpp" else "Python", "error": f"line {x.line}: {x.message}",
+                            "code": "\n".join(f"{i}: {s}" for i, s in enumerate(ls, 1))})
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+    n, text = r["line"], r["text"].rstrip()
+    good = 1 <= n <= len(ls) and text != ls[n - 1] and text.count("\n") <= 2 and syntax.better(x.code, x.language, n, text)
+    return {"why": r["why"], "fix": {"line": n, "old": ls[n - 1], "text": text} if good else None}
 
 
 @app.post("/api/questions/{qid}/tests")

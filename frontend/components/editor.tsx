@@ -5,11 +5,11 @@ import { python } from "@codemirror/lang-python";
 import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { setDiagnostics } from "@codemirror/lint";
 import { EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
-import { Decoration, DecorationSet, EditorView, keymap } from "@codemirror/view";
+import { Decoration, DecorationSet, EditorView, keymap, WidgetType } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
-import { Lang, Problem } from "@/lib/api";
+import { Fix, Lang, Problem } from "@/lib/api";
 
 const setNow = StateEffect.define<number>();
 const nowLine = StateField.define<DecorationSet>({
@@ -21,6 +21,58 @@ const nowLine = StateField.define<DecorationSet>({
   },
   provide: (f) => EditorView.decorations.from(f),
 });
+/** Breaks a sentence into comment lines. */
+function comment(text: string, pad: string, mark: string, width: number) {
+  const out = [""];
+  for (const w of text.split(/\s+/)) { if (out[out.length - 1] && out[out.length - 1].length + w.length > width) out.push(""); out[out.length - 1] += (out[out.length - 1] ? " " : "") + w; }
+  return out.map((x) => `${pad}${mark} ${x}`).join("\n");
+}
+/** Something shown under a line of code without being part of it. */
+export type Inline = { key: string; line: number; at?: string; kind: "fix" | "bug" | "think" | "good"; text: string; fix?: Fix | null; claude?: boolean };
+class Note extends WidgetType {
+  constructor(readonly n: Inline, readonly pad: string, readonly mark: string, readonly act: (what: "apply" | "keep" | "close", n: Inline) => void) { super(); }
+  eq(o: Note) { return o.n.key === this.n.key && o.n.text === this.n.text && o.n.fix?.text === this.n.fix?.text; }
+  ignoreEvent() { return true; }
+  toDOM() {
+    const wrap = document.createElement("div"), box = document.createElement("div"); wrap.className = "cm-notewrap"; wrap.append(box); box.className = `cm-note ${this.n.kind}`; box.setAttribute("role", "note");
+    const say = document.createElement("span"); say.textContent = `${this.mark} ${this.n.claude ? "Claude: " : ""}${this.n.text}`; box.style.paddingLeft = `min(${this.pad.replace(/\t/g, "    ").length + 1}ch, 30%)`; box.append(say);
+    const button = (t: string, what: "apply" | "keep" | "close", label?: string) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; if (label) b.setAttribute("aria-label", label); b.onmousedown = (e) => e.preventDefault(); b.onclick = () => this.act(what, this.n); return b; };
+    if (this.n.fix) { const row = document.createElement("div"), c = document.createElement("code"); row.className = "cm-fix"; c.textContent = this.n.fix.text.trim(); c.title = this.n.fix.line === this.n.line ? "" : `Line ${this.n.fix.line}`; row.append(this.n.fix.line === this.n.line ? "" : `line ${this.n.fix.line}: `, c, button("Fix it", "apply")); box.append(row); }
+    else if (this.n.claude && this.n.kind !== "fix") box.append(button("Keep", "keep", "Keep this as a comment in the code"), button("×", "close", "Hide this comment"));
+    return wrap;
+  }
+}
+const setNotes = StateEffect.define<{ notes: Inline[]; mark: string; act: Note["act"] }>();
+const noteField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(d, tr) {
+    d = d.map(tr.changes);
+    for (const e of tr.effects) if (e.is(setNotes)) {
+      const doc = tr.state.doc, put = e.value.notes.flatMap((n) => {
+        let line = Math.min(n.line, doc.lines);
+        if (n.at !== undefined && doc.line(line).text !== n.at) { // the code moved while Claude was reading; follow the line, or drop the note
+          let best = 0;
+          for (let i = 1; i <= doc.lines; i++) if (n.at.trim() && doc.line(i).text === n.at && (!best || Math.abs(i - n.line) < Math.abs(best - n.line))) best = i;
+          if (!best) return [];
+          line = best;
+        }
+        const l = doc.line(line);
+        return [Decoration.widget({ widget: new Note(n, /^\s*/.exec(l.text)![0], e.value.mark, e.value.act), side: 1, block: true }).range(l.to)];
+      });
+      d = Decoration.set(put, true);
+    }
+    return d;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+/** Swaps the broken line for the fixed one, if it still reads as it did. */
+function apply(v: EditorView, f: Fix) {
+  if (f.line > v.state.doc.lines) return;
+  const l = v.state.doc.line(f.line);
+  if (l.text !== f.old) return;
+  v.dispatch({ changes: { from: l.from, to: l.to, insert: f.text }, userEvent: "input.fix" });
+  v.focus();
+}
 const theme = EditorView.theme({
   "&": { height: "100%", fontSize: "13.5px", backgroundColor: "transparent" }, "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "1.65", fontVariantLigatures: "none" }, ".cm-content": { padding: "12px 0", caretColor: "var(--now)" },
@@ -36,15 +88,15 @@ const colours = HighlightStyle.define([
   { tag: [t.number, t.bool, t.null], color: "#ffb26b" }, { tag: t.comment, color: "#7d788c", fontStyle: "italic" }, { tag: [t.processingInstruction, t.meta], color: "#ffcb6b" },
 ]);
 
-export function Editor({ value, lang, onChange, onRun, now, problems, label }: { value: string; lang: Lang; onChange: (v: string) => void; onRun: () => void; now: number; problems: Problem[]; label: string }) {
+export function Editor({ value, lang, onChange, onRun, now, problems, notes, onClose, label }: { value: string; lang: Lang; onChange: (v: string) => void; onRun: () => void; now: number; problems: Problem[]; notes: Inline[]; onClose: (key: string) => void; label: string }) {
   const box = useRef<HTMLDivElement>(null), view = useRef<EditorView | null>(null);
-  const on = useRef({ onChange, onRun });
+  const on = useRef({ onChange, onRun, onClose, notes });
   const first = useRef(value);
-  useEffect(() => { on.current = { onChange, onRun }; });
+  useEffect(() => { on.current = { onChange, onRun, onClose, notes }; });
   useEffect(() => {
     const v = new EditorView({ parent: box.current!, state: EditorState.create({ doc: first.current, extensions: [
-      Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => { on.current.onRun(); return true; } }])),
-      basicSetup, keymap.of([indentWithTab]), indentUnit.of("    "), EditorState.tabSize.of(4), lang === "cpp" ? cpp() : python(), nowLine, theme, syntaxHighlighting(colours),
+      Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => { on.current.onRun(); return true; } }, { key: "Mod-.", run: (v) => { const f = on.current.notes.find((n) => n.fix)?.fix; if (f) apply(v, f); return !!f; } }])),
+      basicSetup, keymap.of([indentWithTab]), indentUnit.of("    "), EditorState.tabSize.of(4), lang === "cpp" ? cpp() : python(), nowLine, noteField, theme, syntaxHighlighting(colours),
       EditorView.contentAttributes.of({ "aria-label": label }), EditorView.updateListener.of((u) => { if (u.docChanged) on.current.onChange(u.state.doc.toString()); }),
     ] }) });
     view.current = v;
@@ -54,13 +106,29 @@ export function Editor({ value, lang, onChange, onRun, now, problems, label }: {
     const v = view.current;
     if (v && value !== v.state.doc.toString()) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: value } });
   }, [value]);
+  useEffect(() => {
+    const mark = lang === "cpp" ? "//" : "#";
+    view.current?.dispatch({ effects: setNotes.of({ notes, mark, act: (what, n) => {
+      const v = view.current;
+      if (!v) return;
+      if (what === "apply" && n.fix) { apply(v, n.fix); return; }
+      if (what === "keep") {
+        const doc = v.state.doc;
+        let line = Math.min(n.line, doc.lines);
+        for (let i = 1; n.at !== undefined && doc.line(line).text !== n.at && i <= doc.lines; i++) if (doc.line(i).text === n.at) line = i;
+        const l = doc.line(line);
+        v.dispatch({ changes: { from: l.from, insert: comment(n.text, /^\s*/.exec(l.text)![0], mark, 76) + "\n" } });
+      }
+      on.current.onClose(n.key);
+    } }) });
+  }, [notes, lang]);
   useEffect(() => { view.current?.dispatch({ effects: setNow.of(now) }); }, [now, value]);
   useEffect(() => {
     const v = view.current;
     if (!v) return;
     v.dispatch(setDiagnostics(v.state, problems.filter((p) => p.line >= 1 && p.line <= v.state.doc.lines).map((p) => {
       const l = v.state.doc.line(p.line), lead = l.text.length - l.text.trimStart().length;
-      return { from: Math.min(l.from + lead, l.to), to: l.to, severity: "error" as const, message: p.message };
+      return { from: Math.min(l.from + lead, l.to), to: l.to, severity: p.calm ? "info" as const : "error" as const, message: p.message };
     })));
   }, [problems]);
   return <div ref={box} className="editor" />;

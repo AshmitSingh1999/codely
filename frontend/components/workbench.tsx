@@ -2,11 +2,11 @@
 import { CircleCheck, FlaskConical, Lightbulb, Play, Send, Sparkles, TriangleAlert } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { call, Case, Guide, Json, Lang, Live, MyTest, Problem, Tested, Thought } from "@/lib/api";
+import { call, Case, Fix, Guide, Json, Lang, Live, MyTest, Problem, Tested, Thought } from "@/lib/api";
+import type { Inline } from "./editor";
 import { State, text } from "./player";
 
 const Editor = dynamic(() => import("./editor").then((m) => m.Editor), { ssr: false, loading: () => <div className="editor" /> });
-const NONE: Problem[] = [];
 const REST = 4500, GAP = 20000; // ms: how long you must pause, and the least time between two unasked comments
 const lines = (args: Json[]) => args.map((x) => JSON.stringify(x)).join("\n");
 const bare = (s: string) => s.replace(/\s+/g, "");
@@ -119,18 +119,19 @@ export function Workbench({ q, lang, minutes, onStart, onHelped }: {
 
   // ---- the coach ----
   const [auto, setAuto] = useState(() => localStorage.getItem("coach") !== "off");
-  const [said, setSaid] = useState<(Thought & { id: number; q?: string })[]>([]);
+  const [said, setSaid] = useState<(Thought & { id: number; q?: string; at?: string })[]>([]);
+  const [hidden, setHidden] = useState("");
   const [thinking, setThinking] = useState(false);
   const [ask, setAsk] = useState("");
   const [trouble, setTrouble] = useState("");
   const sent = useRef({ code: bare(q.drafts[lang] ?? start), at: 0 });
-  const status = useMemo(() => [fresh?.error && `Live run: ${fresh.error}`, fresh && !fresh.error && !fresh.truncated && `Live run on ${input.replace(/\n/g, ", ")} returned ${text(fresh.result)}`, res && `Tests: ${res.passed} of ${res.total} passed. ${res.error ?? ""}${res.fail ? ` First failing: input ${JSON.stringify(res.fail.args)}, expected ${JSON.stringify(res.fail.want)}, got ${JSON.stringify(res.fail.got)}` : ""}`].filter(Boolean).join("\n").slice(0, 1400), [fresh, res, input]);
+  const status = useMemo(() => [fresh?.error && `Live run: ${fresh.error}`, fresh && !fresh.error && !fresh.truncated && `Live run on ${input.replace(/\n/g, ", ")} returned ${text(fresh.result)}${fresh.ok === undefined ? "" : fresh.ok ? ", which is correct" : `; the correct answer is ${text(fresh.want!)}`}`, res && `Tests: ${res.passed} of ${res.total} passed. ${res.error ?? ""}${res.fail ? ` First failing: input ${JSON.stringify(res.fail.args)}, expected ${JSON.stringify(res.fail.want)}, got ${JSON.stringify(res.fail.got)}` : ""}`].filter(Boolean).join("\n").slice(0, 1400), [fresh, res, input]);
   const coach = useCallback(async (want: "auto" | "hint" | "ask", question = "") => {
     setThinking(true); setTrouble("");
     sent.current = { code: bare(code), at: Date.now() };
     try {
       const r = await call<Thought>(`/questions/${q.id}/coach`, "POST", { language: lang, code, want, question, minutes, result: status, said: said.slice(0, 8).map((x) => x.say) });
-      setSaid((x) => [{ ...r, id: Date.now(), q: question || undefined }, ...x].slice(0, 30));
+      setSaid((x) => [{ ...r, id: Date.now(), q: question || undefined, at: code.split("\n")[r.line - 1] }, ...x].slice(0, 30));
       if (want !== "auto") { setAsk(""); }
       if (want !== "auto" || r.mood !== "good") onHelped();
     } catch (e) { setTrouble((e as Error).message); if (want === "auto") setAuto(false); }
@@ -145,7 +146,36 @@ export function Workbench({ q, lang, minutes, onStart, onHelped }: {
     return () => clearTimeout(id);
   }, [code, auto, touched, thinking]);
 
-  const problems = fresh?.problems ?? NONE;
+  // ---- syntax, checked almost at once; Claude is asked only when the compiler has no fix of its own ----
+  const [found, setFound] = useState<{ code: string; list: Problem[] }>({ code: "", list: [] });
+  const [mended, setMended] = useState<{ code: string; why: string; fix: Fix | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const id = setTimeout(() => call<Problem[]>("/check", "POST", { language: lang, code }).then((list) => { if (live) setFound({ code, list }); }, () => {}), 250);
+    return () => { live = false; clearTimeout(id); };
+  }, [code, lang]);
+  const first = found.list[0];
+  const stuck = touched && found.code === code && !!first && !first.fix && !first.calm && mended?.code !== code;
+  const mend = useCallback(async () => {
+    try { const r = await call<{ why: string; fix: Fix | null }>("/fix", "POST", { language: lang, code, line: first.line, message: first.message.slice(0, 500) }); setMended({ code, ...r }); }
+    catch (e) { setTrouble((e as Error).message); setAuto(false); }
+  }, [lang, code, first]);
+  useEffect(() => {
+    if (!stuck || !auto) return;
+    const id = setTimeout(() => void mend(), 1500);
+    return () => clearTimeout(id);
+  }, [stuck, auto, mend]);
+  const problems = found.list;
+  const notes = useMemo(() => {
+    const out: Inline[] = [];
+    if (first && found.code) {
+      const m = mended?.code === found.code ? mended : null;
+      out.push({ key: `p${first.line}${first.message}`, line: first.line, kind: first.calm ? "think" : "fix", text: m?.why ?? first.message, fix: first.fix ?? m?.fix, claude: !!m });
+    }
+    const c = said[0];
+    if (c && c.line > 0 && String(c.id) !== hidden) out.push({ key: String(c.id), line: c.line, at: c.at, kind: c.mood, text: c.say.replace(/`/g, ""), claude: true });
+    return out;
+  }, [first, found.code, mended, said, hidden]);
   const now = !stale && touched && steps.length ? steps[at].l : 0;
   return (
     <div className="bench">
@@ -153,7 +183,7 @@ export function Workbench({ q, lang, minutes, onStart, onHelped }: {
         <div className="controls"><strong>{lang === "cpp" ? "C++" : "Python"}</strong><span className="dim small" role="status">{draft}</span><span className="push" />
           {touched && <button className="link" onClick={() => { setCode(start); setRes(null); }}>Start over</button>}
           <button className="primary" disabled={testing} onClick={test} title="Ctrl or Cmd + Enter"><FlaskConical size={15} aria-hidden="true" />{testing ? "Running…" : "Run tests"}</button></div>
-        <Editor value={code} lang={lang} onChange={(v) => { setCode(v); if (bare(v) !== bare(start)) onStart(); }} onRun={test} now={now} problems={problems} label={`${lang === "cpp" ? "C++" : "Python"} editor. Press Escape, then Tab, to leave it.`} />
+        <Editor value={code} lang={lang} onChange={(v) => { setCode(v); if (bare(v) !== bare(start)) onStart(); }} onRun={test} now={now} problems={problems} notes={notes} onClose={setHidden} label={`${lang === "cpp" ? "C++" : "Python"} editor. Press Escape, then Tab, to leave it.`} />
         <Tests qid={q.id} res={res} busy={testing} mine={mine} setMine={(m) => { setMine(m); if (!input.trim() && m.length) setInput(lines(m[0].args)); }} hasGuide={!!guide} onWatch={watch} />
       </section>
       <div className="side">
@@ -164,7 +194,7 @@ export function Workbench({ q, lang, minutes, onStart, onHelped }: {
           {steps.length > 0 && <div className="controls"><input type="range" min={0} max={last} value={at} onChange={(e) => go(+e.target.value)} aria-label="Step" /><span className="num dim">{at + 1} / {last + 1}</span></div>}
           {down ? <p className="error" role="alert">{down}</p> : fresh?.error && <p className={stale || midway ? "notyet" : "warn"}>{stale ? "Not runnable yet. " : ""}{fresh.error}{!stale && fresh.line ? ` (line ${fresh.line})` : ""}</p>}
           {fresh?.truncated && steps.length > 0 && <p className="warn">Stopped after {steps.length} steps. If the input is small, look for a loop that never ends.</p>}
-          {steps.length > 0 ? <div className={stale ? "stale" : ""}><State steps={steps} i={at} view={shown!.view} />{at === last && !shown!.error && !shown!.truncated && <p className="ret">Answer: <code>{text(shown!.result)}</code></p>}</div>
+          {steps.length > 0 ? <div className={stale ? "stale" : ""}><State steps={steps} i={at} view={shown!.view} />{at === last && !shown!.error && !shown!.truncated && <p className="ret">Answer: <code>{text(shown!.result)}</code>{shown!.ok === true && <span className="good"> Correct</span>}{shown!.ok === false && <span className="bad"> Expected <code>{text(shown!.want!)}</code></span>}</p>}</div>
             : !fresh?.error && !down && <p className="empty">{args?.length ? "Start writing. After each pause your code runs on the input below, and every variable shows up here." : "Give your code an input below, one value per line."}</p>}
           {fresh?.printed && <><h4>Printed</h4><pre className="code plain">{fresh.printed}</pre></>}
           <label className="note"><span>Input, one value per line{!args && <em className="error"> This is not valid yet. Write values like [1, 2, 3] or &quot;abc&quot;.</em>}</span><textarea className="mono" rows={Math.min(5, Math.max(2, input.split("\n").length))} value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} /></label>

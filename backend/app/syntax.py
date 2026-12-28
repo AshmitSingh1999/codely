@@ -1,0 +1,122 @@
+"""Finds syntax errors while you type, with a one-line fix where one is certain. A fix is offered only after trying it."""
+import ast
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from . import judge
+
+CLOSE = {"(": ")", "[": "]", "{": "}"}
+
+
+def _swap(code, line, text):
+    ls = code.split("\n")
+    ls[line - 1] = text
+    return "\n".join(ls)
+
+
+def _py_error(code):
+    try:
+        ast.parse(code)
+    except SyntaxError as e:
+        return e
+    except (ValueError, RecursionError, MemoryError):
+        pass
+    return None
+
+
+def _py_candidates(e, s):
+    """Rewrites of the line `s` worth trying for this error, best first."""
+    msg, at = e.msg, max(0, (e.offset or 1) - 1)
+    body, mark, note = s.partition("#")
+    body, tail = body.rstrip(), "  " + mark + note if mark else ""
+    if "expected ':'" in msg:
+        yield body + ":" + tail
+    if m := re.search(r"'(.)' was never closed", msg):
+        yield body[:-1] + CLOSE[m[1]] + ":" + tail if body.endswith(":") else body + CLOSE[m[1]] + tail
+        yield body + CLOSE[m[1]] + tail
+    if "unterminated string" in msg:
+        yield s + s[at]
+        for c in ")]:":
+            if s.endswith(c):
+                yield s[:-1] + s[at] + c
+    if "=" in msg or "invalid syntax" in msg:
+        yield re.sub(r"(?<![=!<>+\-*/%&|^:])=(?!=)", "==", s, count=1)
+    if "print" in msg:
+        yield re.sub(r"\bprint\s+(.+)$", r"print(\1)", body) + tail
+    if "comma" in msg:
+        for k in (e.end_offset, e.offset):
+            if k:
+                yield s[:k - 1].rstrip() + ", " + s[k - 1:].lstrip()
+        for m in re.finditer(r"(?<=[\w\])}\"'])\s+(?=[\w\[({\"'])", s.strip()):
+            k = m.start() + len(s) - len(s.lstrip())
+            yield s[:k] + "," + s[k:]
+    # Habits from C++ and Java
+    t = re.sub(r"\belse\s+if\b", "elif", s)
+    t = re.sub(r"\s*&&\s*", " and ", re.sub(r"\s*\|\|\s*", " or ", re.sub(r"!(?!=)\s*", "not ", t)))
+    t = re.sub(r"([\w\]\[.]+)\s*(\+\+|--)\s*;?\s*$", lambda m: f"{m[1]} {m[2][0]}= 1", t)
+    t = re.sub(r"\s*\{\s*$", ":", t)
+    yield t
+    if t.strip() and not t.rstrip().endswith(":") and re.match(r"\s*(if|elif|else|for|while|def|class)\b", t):
+        yield t.rstrip() + ":"
+
+
+def _python(code):
+    e = _py_error(code)
+    if not e:
+        return []
+    ls, line = code.split("\n"), min(max(e.lineno or 1, 1), code.count("\n") + 1)
+    out = {"line": line, "message": e.msg}
+    if e.msg.startswith("expected an indented block"):
+        return [{**out, "message": "Write the body of this block next.", "calm": True}]
+    for text in _py_candidates(e, ls[line - 1]):
+        if text == ls[line - 1]:
+            continue
+        after = _py_error(_swap(code, line, text))
+        if not after or (after.lineno or 0) > line or after.msg.startswith("expected an indented block"):
+            return [{**out, "fix": {"line": line, "old": ls[line - 1], "text": text}}]
+    return [out]
+
+
+def _cpp(code):
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "solution.cpp").write_text(code + "\n")
+        extra = ["-I", str(judge.CPP / "compat")] if sys.platform == "darwin" else []
+        try:
+            p = subprocess.run([judge._compiler(), "-std=c++20", "-w", "-fsyntax-only", "-fdiagnostics-parseable-fixits", *extra, "-include", str(judge.CPP / "harness.hpp"), "solution.cpp"],
+                               capture_output=True, text=True, timeout=20, cwd=tmp, errors="replace")
+        except subprocess.TimeoutExpired:
+            return []
+    ls, out = code.split("\n"), []
+    for part in re.split(r"(?m)^(?=solution\.cpp:\d+:\d+: (?:fatal )?error: )", p.stderr)[1:]:
+        m = re.match(r"solution\.cpp:(\d+):\d+: (?:fatal )?error: (.+)", part)
+        item = {"line": min(int(m[1]), len(ls)), "message": m[2]}
+        edits = [(int(x[1]), int(x[2]), int(x[3]), int(x[4]), re.sub(r"\\(.)", lambda c: {"n": "\n", "t": "\t"}.get(c[1], c[1]), x[5]))
+                 for x in re.finditer(r'(?m)^fix-it:"solution\.cpp":\{(\d+):(\d+)-(\d+):(\d+)\}:"((?:[^"\\]|\\.)*)"', part)]
+        if edits and len({n for a, _, b, _, _ in edits for n in (a, b)}) == 1 and edits[0][0] <= len(ls):
+            n = edits[0][0]
+            b = ls[n - 1].encode()  # compilers count bytes
+            for _, c1, _, c2, new in sorted(edits, reverse=True):
+                b = b[:c1 - 1] + new.encode() + b[c2 - 1:]
+            text = b.decode(errors="replace")
+            if text != ls[n - 1] and "\n" not in text:
+                item["fix"] = {"line": n, "old": ls[n - 1], "text": text}
+        out.append(item)
+        if len(out) == 5:
+            break
+    return out
+
+
+def check(code, lang):
+    if lang == "python":
+        return _python(code)
+    with judge.SLOTS:
+        return _cpp(code)
+
+
+def better(code, lang, line, text):
+    """Does replacing this line remove the first error, or at least move it further down?"""
+    was, now = check(code, lang), check(_swap(code, line, text), lang)
+    return bool(was) and (not now or now[0].get("calm", False) or (now[0]["line"] > was[0]["line"] and len(now) <= len(was)))
