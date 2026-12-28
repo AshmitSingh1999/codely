@@ -1,0 +1,44 @@
+{
+  "id": "stack-queue-monotonic-stack-span-of-each-minimum",
+  "idea": "Instead of asking for the minimum of every subarray, ask of each element: in how many subarrays, or over what width, am I the minimum? The answer is set by the first smaller element on each side. An increasing stack finds both borders in one pass: when a smaller value arrives, it is the right border of the item being popped, and the entry beneath is the left border. There are O(n^2) subarrays but only n possible minimums, so grouping by the minimum gives O(n).",
+  "signals": [
+    "Largest rectangle, or any area limited by its shortest bar",
+    "Sum over all subarrays of their minimum, maximum or range",
+    "In how many subarrays is this element the smallest",
+    "Brute force expands left and right from each element until something smaller stops it"
+  ],
+  "not_when": [
+    "You need only one border, such as the next warmer day: the plain next greater stack is enough.",
+    "Water trapped between walls: each bar is limited by the highest walls on both sides, so two pointers or running maxima fit better.",
+    "The largest square in a binary matrix: the DP on three neighbours is simpler."
+  ],
+  "template": {
+    "python": "def spans(a):\n    n = len(a)\n    left, right = [-1] * n, [n] * n\n    st = []                        # indexes, values not decreasing\n    for i, x in enumerate(a):\n        while st and a[st[-1]] > x:\n            right[st.pop()] = i    # first strictly smaller on the right\n        if st:\n            left[i] = st[-1]       # last smaller or equal on the left\n        st.append(i)\n    return left, right             # a[i] is the minimum of (left, right)\n\ndef sum_of_minimums(a):\n    left, right = spans(a)\n    return sum(a[i] * (i - left[i]) * (right[i] - i) for i in range(len(a)))\n\ndef largest_rectangle(a):\n    left, right = spans(a)\n    return max((a[i] * (right[i] - left[i] - 1) for i in range(len(a))), default=0)\n",
+    "cpp": "pair<vector<int>, vector<int>> spans(vector<int>& a) {\n    int n = a.size();\n    vector<int> left(n, -1), right(n, n), st;  // st: not decreasing\n    for (int i = 0; i < n; i++) {\n        while (!st.empty() && a[st.back()] > a[i]) {\n            right[st.back()] = i;  // first strictly smaller on the right\n            st.pop_back();\n        }\n        if (!st.empty())\n            left[i] = st.back();   // last smaller or equal on the left\n        st.push_back(i);\n    }\n    return {left, right};          // a[i] is the minimum of (left, right)\n}\n\nlong long sumOfMinimums(vector<int>& a) {\n    auto [left, right] = spans(a);\n    long long total = 0;\n    for (int i = 0; i < (int)a.size(); i++)\n        total += (long long)a[i] * (i - left[i]) * (right[i] - i);\n    return total;\n}\n\nlong long largestRectangle(vector<int>& a) {\n    auto [left, right] = spans(a);\n    long long best = 0;\n    for (int i = 0; i < (int)a.size(); i++)\n        best = max(best, (long long)a[i] * (right[i] - left[i] - 1));\n    return best;\n}\n"
+  },
+  "template_notes": "The spans never change; what you do with them does. Counting multiplies the choices for each end: (i - left) * (right - i). Area multiplies the height by the width: right - left - 1. For maximums, flip the comparison. Ties need care: one side must be strict and the other not, so that among equal values each subarray is credited to exactly one of them. For rectangles, ties do no harm: with this rule the leftmost of several equal bars gets the full width, and the others get less. LeetCode 907 also wants the sum modulo 10^9 + 7.",
+  "pitfalls": [
+    "Using strict comparisons on both sides: subarrays with equal minimums are counted twice. Non-strict on both sides: they are missed.",
+    "Forgetting the bars left on the stack at the end. Default their right border to n, or append a sentinel bar of height 0.",
+    "Width off by one: both borders are excluded, so it is right - left - 1.",
+    "Maximal Rectangle: not resetting a column's height to 0 when the cell is 0."
+  ],
+  "base": "sum-of-subarray-minimums",
+  "relations": [
+    {
+      "from": "sum-of-subarray-minimums",
+      "to": "sum-of-subarray-ranges",
+      "change": "also sum maximums; subtract the minimum sum"
+    },
+    {
+      "from": "sum-of-subarray-minimums",
+      "to": "largest-rectangle-in-histogram",
+      "change": "take best height * width, not a sum"
+    },
+    {
+      "from": "largest-rectangle-in-histogram",
+      "to": "maximal-rectangle",
+      "change": "each row: heights of consecutive 1s, then histogram"
+    }
+  ]
+}

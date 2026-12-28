@@ -1,0 +1,55 @@
+{
+  "id": "dynamic-programming-0-1-knapsack-each-item-once",
+  "idea": "Trying every subset takes 2^n steps, but subsets that use the same capacity are interchangeable for later items, so only the best (or the count) for each capacity needs to be stored. Process items one at a time: for each capacity s, either skip the item and keep dp[s], or take it and use dp[s - weight] from before this item. With a single row, loop s from high to low. Then dp[s - weight] has not been updated in this round, so it cannot already include the item, and each item is used at most once. The cost is O(n * capacity), which is good only when the capacity is small.",
+  "signals": [
+    "Choose a subset where each item is used at most once, under a weight or budget limit",
+    "Split an array into two groups with equal or nearly equal sums",
+    "Put a plus or a minus before each number to reach a target",
+    "Numbers are small and the total is at most a few thousand or tens of thousands"
+  ],
+  "not_when": [
+    "Items can be reused: use unbounded knapsack, where the capacity loop goes up.",
+    "You can take fractions of items: sort by value per weight and be greedy.",
+    "The capacity is huge but there are at most about 40 items: use meet in the middle.",
+    "The chosen items must be contiguous: use prefix sums or a sliding window."
+  ],
+  "template": {
+    "python": "def knapsack(weights, values, capacity):   # best value within the capacity\n    dp = [0] * (capacity + 1)              # dp[s]: best value using weight at most s\n    for w, v in zip(weights, values):\n        for s in range(capacity, w - 1, -1):      # down: dp[s - w] is from before this item\n            dp[s] = max(dp[s], dp[s - w] + v)     # skip, or take\n    return dp[capacity]\n\ndef count_subsets(nums, target):           # same loops, counting exact sums\n    dp = [0] * (target + 1)\n    dp[0] = 1                              # the empty subset\n    for x in nums:\n        for s in range(target, x - 1, -1):\n            dp[s] += dp[s - x]             # for \"possible?\" use: dp[s] or dp[s - x]\n    return dp[target]\n",
+    "cpp": "int knapsack(vector<int>& weights, vector<int>& values, int capacity) {  // best value within the capacity\n    vector<int> dp(capacity + 1, 0);       // dp[s]: best value using weight at most s\n    for (size_t i = 0; i < weights.size(); i++) {\n        int w = weights[i], v = values[i];\n        for (int s = capacity; s >= w; s--)       // down: dp[s - w] is from before this item\n            dp[s] = max(dp[s], dp[s - w] + v);    // skip, or take\n    }\n    return dp[capacity];\n}\n\nint countSubsets(vector<int>& nums, int target) {  // same loops, counting exact sums\n    vector<int> dp(target + 1, 0);\n    dp[0] = 1;                             // the empty subset\n    for (int x : nums)\n        for (int s = target; s >= x; s--)\n            dp[s] += dp[s - x];            // for \"possible?\" use: dp[s] || dp[s - x]\n    return dp[target];\n}\n"
+  },
+  "template_notes": "What varies: what a cell stores (best value, yes or no, number of ways), how many limits there are (one loop for each), and whether s means 'exactly' or 'at most'. What never varies: items outside, capacity inside and going down, and one choice to skip or take. The hard part is often seeing the knapsack at all. With signs, the plus group must sum to (total + target) / 2. When two groups must be close, fill one of them up to total / 2. When the goal is 'at least P', cap that dimension at P.",
+  "pitfalls": [
+    "Looping the capacity upwards with one row: the item can be taken again, which silently solves the unbounded problem.",
+    "Target Sum: total + target must be even, and the size of target must not exceed total. Check both before building the array.",
+    "Setting every cell to 0 when s must be exact: only dp[0] is reachable at the start.",
+    "Calling it polynomial. O(n * capacity) depends on the size of the numbers, so it is pseudo-polynomial; interviewers ask about this."
+  ],
+  "base": "0-1-knapsack",
+  "relations": [
+    {
+      "from": "0-1-knapsack",
+      "to": "partition-equal-subset-sum",
+      "change": "no values: is exactly total / 2 reachable?"
+    },
+    {
+      "from": "partition-equal-subset-sum",
+      "to": "last-stone-weight-ii",
+      "change": "closest reachable sum to total / 2"
+    },
+    {
+      "from": "partition-equal-subset-sum",
+      "to": "target-sum",
+      "change": "count subsets summing to (total + target)/2"
+    },
+    {
+      "from": "0-1-knapsack",
+      "to": "ones-and-zeroes",
+      "change": "two capacities; every item is worth 1"
+    },
+    {
+      "from": "ones-and-zeroes",
+      "to": "profitable-schemes",
+      "change": "count ways; second limit is a capped minimum"
+    }
+  ]
+}

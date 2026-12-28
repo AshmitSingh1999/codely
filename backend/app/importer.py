@@ -123,7 +123,7 @@ def build_dsa_queue(con):
 
 if __name__ == "__main__":
     with db.session() as c:
-        run(c, Path(db.ROOT / "data" / "tracker.xlsx"))
+        run(c, Path(db.CONTENT / "tracker.xlsx"))
         print(db.rows(c, "SELECT tier,COUNT(*) n FROM patterns WHERE in_sheet=1 GROUP BY tier"))
         print(db.rows(c, "SELECT kind,priority,COUNT(*) n,SUM(minutes)/60.0 h FROM queue GROUP BY 1,2"))
         print(db.rows(c, "SELECT role,COUNT(*) n FROM picks GROUP BY 1"))

@@ -1,0 +1,100 @@
+=== meta
+{"entry": "nextGreaterElements", "sample": [[3, 8, 4, 1, 2]], "view": {"nums": ["i", "j", "waiting"]}}
+=== summary
+The array is a circle. For every position, report the first strictly larger value you meet walking forward (wrapping past the end if needed), or -1 if there is none.
+=== spot
+"First larger element to one side, for every position" is the signature of a monotonic stack. The circular twist only means each element needs a second chance to be seen, so walk the array twice.
+=== hints
+- Picture walking the array while keeping a list of positions still waiting for something larger. When a new value arrives, which of those waiting positions does it settle?
+- The waiting values never increase from oldest to newest, so the ones a new value settles are always the most recent. That makes the waiting list a stack. For the circle, what would a second walk over the same values add?
+- Visit positions 0 to 2n-1 modulo n. Pop every waiting index whose value is smaller than the current one and record the current value as its answer. Only add an index to the stack on the first walk; whatever is left at the end keeps -1.
+=== mistakes
+- Storing values on the stack instead of indices. With repeated values you no longer know which answer slot to fill.
+- Popping on `<=`. The answer must be strictly greater, so an equal value settles nothing.
+- Stopping after one pass, which leaves the elements near the end at -1 even when a larger value sits at the front.
+=== followups
+- No wrap-around: one pass is enough (LC 496 adds a value lookup on top).
+- Return the distance to the larger element instead of its value: subtract indices, taking the wrap into account (LC 739 is the linear version).
+- Do it right to left: the stack then holds candidate answers instead of waiting positions. Same cost.
+=== cases
+[[1, 2, 1]] => [2, -1, 2]
+[[1, 2, 3, 4, 3]] => [2, 3, 4, -1, 4]
+[[5, 4, 3, 2, 1]] => [-1, 5, 5, 5, 5]
+[[7, 7, 7]] => [-1, -1, -1]
+[[5]] => [-1]
+[[-2, -1, -3]] => [-1, -1, -2]
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(-5, 9) for _ in range(rng.randint(1, 10))]]
+```
+=== approach | Brute force: walk the circle from each position | O(n²) | O(1) besides the output
+From each index look at the next n-1 positions modulo n and stop at the first larger value. Neighbouring walks repeat almost all of each other's comparisons.
+```python
+def nextGreaterElements(nums):
+    n = len(nums)  #@a
+    answer = [-1] * n  #@b
+    for i in range(n):  #@c
+        for offset in range(1, n):  #@d
+            j = (i + offset) % n  #@e
+            if nums[j] > nums[i]:  #@f
+                answer[i] = nums[j]  #@g
+                break  #@h
+    return answer  #@i
+```
+```cpp
+class Solution {
+public:
+    vector<int> nextGreaterElements(vector<int>& nums) {
+        int n = nums.size();  //@a
+        vector<int> answer(n, -1);  //@b
+        for (int i = 0; i < n; i++) {  //@c
+            for (int offset = 1; offset < n; offset++) {  //@d
+                int j = (i + offset) % n;  //@e
+                if (nums[j] > nums[i]) {  //@f
+                    answer[i] = nums[j];  //@g
+                    break;  //@h
+                }
+            }
+        }
+        return answer;  //@i
+    }
+};
+```
+=== approach | Monotonic stack over two laps | O(n) | O(n)
+Keep the indices still waiting for a larger value; their values never increase from bottom to top. Each new value settles the smaller ones on top. The second lap adds no new indices, it only gives leftovers a chance to see the front of the array. Each index is pushed and popped at most once, so the total is linear.
+```python
+def nextGreaterElements(nums):
+    n = len(nums)  #@a
+    answer = [-1] * n  #@b
+    stack = []  #@c
+    for step in range(2 * n):  #@d
+        i = step % n  #@e
+        while stack and nums[stack[-1]] < nums[i]:  #@f
+            waiting = stack.pop()  #@g
+            answer[waiting] = nums[i]  #@h
+        if step < n:  #@i
+            stack.append(i)  #@j
+    return answer  #@k
+```
+```cpp
+class Solution {
+public:
+    vector<int> nextGreaterElements(vector<int>& nums) {
+        int n = nums.size();  //@a
+        vector<int> answer(n, -1);  //@b
+        vector<int> stack;  //@c
+        for (int step = 0; step < 2 * n; step++) {  //@d
+            int i = step % n;  //@e
+            while (!stack.empty() && nums[stack.back()] < nums[i]) {  //@f
+                int waiting = stack.back();  //@g
+                stack.pop_back();  //@g
+                answer[waiting] = nums[i];  //@h
+            }
+            if (step < n)  //@i
+                stack.push_back(i);  //@j
+        }
+        return answer;  //@k
+    }
+};
+```

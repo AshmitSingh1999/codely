@@ -1,0 +1,155 @@
+=== meta
+{"entry": "canPartition", "sample": [[2, 1, 4, 3]], "view": {"nums": ["item"], "dp": [["i", "total"], ["item", "rest"], "total", "rest"]}}
+=== summary
+Decide whether a list of positive integers can be divided into two groups with the same sum. Every number must go into exactly one group.
+=== spot
+Two equal groups means one group with half the total; the other follows automatically. "Does some subset add up to exactly this number?" is a 0/1 knapsack that stores yes or no.
+=== hints
+- If the two groups have equal sums, what must each sum be? Which totals can be rejected at once?
+- You need only one subset that reaches half the total. Many subsets share a sum, so track which sums are reachable instead of the subsets themselves.
+- Start with only sum 0 reachable. For each number, a sum becomes reachable if it already was, or if the sum smaller by that number was reachable before this number was considered. In a single row, go from the target down. Stop as soon as half the total is reachable.
+=== mistakes
+- Updating sums from small to large. In the sample, the first number is 2: reaching 2 would immediately make 4 reachable from the same 2.
+- Skipping the odd-total check and rounding half of it down. `[1, 2]` would look for 1, find it, and wrongly return true.
+- Sorting and always adding the next number to the lighter group. For `[5, 5, 4, 3, 3]` this ends with 11 and 9, although 5 + 5 = 4 + 3 + 3.
+=== followups
+- Pack the row into a bitset: each number becomes one shift and one OR, about 32 or 64 times fewer operations.
+- Smallest possible difference between the groups (LC 1049 is this in disguise): find the reachable sum closest to half.
+- k equal groups (LC 698): one row of sums is no longer enough; use backtracking or a bitmask over the numbers.
+- Count the subsets instead of asking whether one exists: replace OR by addition, as in Target Sum (LC 494).
+=== cases
+[[1, 5, 11, 5]] => true
+[[1, 2, 3, 5]] => false
+[[2, 2]] => true
+[[7]] => false
+[[1, 2, 5]] => false
+[[5, 5, 4, 3, 3]] => true
+[[2, 2, 3, 5]] => false
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(1, 12) for _ in range(rng.randint(1, 9))]]
+```
+=== approach | Plain recursion: leave or take | O(2ⁿ) | O(n)
+`reach(i, total)` asks whether some of the first `i` numbers add up to exactly `total`. Try without the last of them, then with it.
+```python
+def canPartition(nums):
+    if sum(nums) % 2:  #@a
+        return False  #@b
+
+    def reach(i, total):  #@c
+        if total == 0:  #@d
+            return True  #@e
+        if i == 0:  #@f
+            return False  #@g
+        item = i - 1  #@h
+        if reach(i - 1, total):  #@i
+            return True  #@j
+        return nums[item] <= total and reach(i - 1, total - nums[item])  #@k
+
+    return reach(len(nums), sum(nums) // 2)  #@l
+```
+```cpp
+class Solution {
+    bool reach(int i, int total, const vector<int>& nums) {  //@c
+        if (total == 0)  //@d
+            return true;  //@e
+        if (i == 0)  //@f
+            return false;  //@g
+        int item = i - 1;  //@h
+        if (reach(i - 1, total, nums))  //@i
+            return true;  //@j
+        return nums[item] <= total && reach(i - 1, total - nums[item], nums);  //@k
+    }
+
+public:
+    bool canPartition(vector<int>& nums) {
+        int sum = accumulate(nums.begin(), nums.end(), 0);  //@a
+        if (sum % 2)  //@a
+            return false;  //@b
+        return reach(nums.size(), sum / 2, nums);  //@l
+    }
+};
+```
+=== approach | Table: numbers by sum | O(n·target) | O(n·target)
+`dp[i][total]` is true when some of the first `i` numbers add up to exactly `total`. Here `target` is half the sum. Column 0 is always true: choose nothing. Every other cell looks straight up (leave the number) and up-left by the number's value (take it).
+```python
+def canPartition(nums):
+    if sum(nums) % 2:  #@a
+        return False  #@b
+    target = sum(nums) // 2  #@c
+    n = len(nums)  #@d
+    dp = [[False] * (target + 1) for _ in range(n + 1)]  #@e
+    dp[0][0] = True  #@f
+    for i in range(1, n + 1):  #@g
+        item = i - 1  #@h
+        for total in range(target + 1):  #@i
+            dp[i][total] = dp[i - 1][total]  #@j
+            rest = total - nums[item]  #@k
+            if rest >= 0 and dp[i - 1][rest]:  #@l
+                dp[i][total] = True  #@m
+    return dp[n][target]  #@n
+```
+```cpp
+class Solution {
+public:
+    bool canPartition(vector<int>& nums) {
+        int sum = accumulate(nums.begin(), nums.end(), 0);  //@a
+        if (sum % 2)  //@a
+            return false;  //@b
+        int target = sum / 2;  //@c
+        int n = nums.size();  //@d
+        vector<vector<bool>> dp(n + 1, vector<bool>(target + 1, false));  //@e
+        dp[0][0] = true;  //@f
+        for (int i = 1; i <= n; i++) {  //@g
+            int item = i - 1;  //@h
+            for (int total = 0; total <= target; total++) {  //@i
+                dp[i][total] = dp[i - 1][total];  //@j
+                int rest = total - nums[item];  //@k
+                if (rest >= 0 && dp[i - 1][rest])  //@l
+                    dp[i][total] = true;  //@m
+            }
+        }
+        return dp[n][target];  //@n
+    }
+};
+```
+=== approach | One row of reachable sums | O(n·target) | O(target)
+`dp[total]` is true when the numbers seen so far can make `total`. Going from `target` down keeps `dp[rest]` at its value from before the current number, so no number is used twice. In the sample, 4 reaches the target 5 by building on the earlier 1.
+```python
+def canPartition(nums):
+    if sum(nums) % 2:  #@a
+        return False  #@b
+    target = sum(nums) // 2  #@c
+    dp = [False] * (target + 1)  #@d
+    dp[0] = True  #@e
+    for item in range(len(nums)):  #@f
+        for total in range(target, nums[item] - 1, -1):  #@g
+            rest = total - nums[item]  #@h
+            dp[total] = dp[total] or dp[rest]  #@i
+        if dp[target]:  #@j
+            return True  #@k
+    return False  #@l
+```
+```cpp
+class Solution {
+public:
+    bool canPartition(vector<int>& nums) {
+        int sum = accumulate(nums.begin(), nums.end(), 0);  //@a
+        if (sum % 2)  //@a
+            return false;  //@b
+        int target = sum / 2;  //@c
+        vector<bool> dp(target + 1, false);  //@d
+        dp[0] = true;  //@e
+        for (int item = 0; item < (int)nums.size(); item++) {  //@f
+            for (int total = target; total >= nums[item]; total--) {  //@g
+                int rest = total - nums[item];  //@h
+                dp[total] = dp[total] || dp[rest];  //@i
+            }
+            if (dp[target])  //@j
+                return true;  //@k
+        }
+        return false;  //@l
+    }
+};
+```

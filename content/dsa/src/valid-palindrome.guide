@@ -1,0 +1,101 @@
+=== meta
+{"entry": "isPalindrome", "sample": ["No 'x' oN"], "view": {"s": ["left", "right"]}}
+=== summary
+Decide whether a string reads the same in both directions when you look only at letters and digits and ignore case.
+=== spot
+A palindrome compares the first character with the last, the second with the second-last, and so on. Comparing mirrored positions is the standard use of two pointers moving inward from both ends.
+=== hints
+- Drop everything that is not a letter or digit and ignore case. What must be true of the first and last characters that remain?
+- You do not need a cleaned copy. Two positions, one from each end, can step over the characters that do not count.
+- Move the left position right and the right position left until both rest on letters or digits. Compare them ignoring case and stop on a mismatch. Otherwise step both inward, and finish when they meet.
+=== mistakes
+- Skipping with no bounds check. A string of only punctuation then runs a pointer off the end.
+- Dropping digits: `0P` is not a palindrome, but it looks like one if only letters are kept.
+- In C++, passing a plain `char` to `isalnum` or `tolower`. A negative value is undefined behaviour, so cast to `unsigned char` first.
+=== followups
+- You may delete at most one character: on the first mismatch, test both ways of skipping one (LC 680).
+- Find the longest palindromic substring: expand outward from every centre (LC 5).
+- The input is Unicode: discuss code points, normalisation and case folding before writing the loop.
+=== cases
+["A man, a plan, a canal: Panama"] => true
+["race a car"] => false
+[" "] => true
+["0P"] => false
+[".,"] => true
+["a."] => true
+["ab_a"] => true
+["No 'x' oN"] => true
+=== gen
+```python
+def gen(rng):
+    half = [rng.choice("abAB01 ,.") for _ in range(rng.randint(1, 6))]
+    if rng.random() < 0.4:
+        return ["".join(half + [rng.choice("abAB01 ,.") for _ in range(rng.randint(0, 5))])]
+    back = [c.swapcase() if rng.random() < 0.5 else c for c in reversed(half)]
+    s = half + back
+    for _ in range(rng.randint(0, 3)):
+        s.insert(rng.randint(0, len(s)), rng.choice(" ,.:'"))
+    return ["".join(s)]
+```
+=== approach | Brute force: clean, then reverse | O(n) | O(n)
+Build the cleaned lowercase string and compare it with its reverse. This is clear and already linear; the only cost to remove is the extra memory.
+```python
+def isPalindrome(s):
+    cleaned = ""  #@a
+    for ch in s:  #@b
+        if ch.isalnum():  #@c
+            cleaned += ch.lower()  #@d
+    return cleaned == cleaned[::-1]  #@e
+```
+```cpp
+class Solution {
+public:
+    bool isPalindrome(string s) {
+        string cleaned;  //@a
+        for (unsigned char ch : s) {  //@b
+            if (isalnum(ch))  //@c
+                cleaned += (char)tolower(ch);  //@d
+        }
+        return cleaned == string(cleaned.rbegin(), cleaned.rend());  //@e
+    }
+};
+```
+=== approach | Two pointers from both ends | O(n) | O(1)
+Compare mirrored characters in place, stepping over anything that is not a letter or digit. Each pointer only moves inward, so every character is visited about once.
+```python
+def isPalindrome(s):
+    left, right = 0, len(s) - 1  #@a
+    while left < right:  #@b
+        if not s[left].isalnum():  #@c
+            left += 1  #@d
+        elif not s[right].isalnum():  #@e
+            right -= 1  #@f
+        elif s[left].lower() != s[right].lower():  #@g
+            return False  #@h
+        else:
+            left += 1  #@i
+            right -= 1  #@j
+    return True  #@k
+```
+```cpp
+class Solution {
+public:
+    bool isPalindrome(string s) {
+        int left = 0, right = (int)s.size() - 1;  //@a
+        while (left < right) {  //@b
+            unsigned char a = s[left], b = s[right];
+            if (!isalnum(a)) {  //@c
+                left++;  //@d
+            } else if (!isalnum(b)) {  //@e
+                right--;  //@f
+            } else if (tolower(a) != tolower(b)) {  //@g
+                return false;  //@h
+            } else {
+                left++;  //@i
+                right--;  //@j
+            }
+        }
+        return true;  //@k
+    }
+};
+```

@@ -1,0 +1,121 @@
+=== meta
+{"entry": "threeSum", "sample": [[-3, 1, -1, 2, 2, -1, 0]], "compare": "sorted2", "view": {"nums": ["i", "j", "k", "left", "right"]}}
+=== summary
+Find every distinct set of three values, taken from three different positions, that adds up to zero. The same three values must not be reported twice.
+=== spot
+A sum over three elements, with values wanted rather than indices, so sorting is allowed. Fixing one element leaves a two-element sum on a sorted range, which two pointers solve in linear time. Sorting also puts duplicates side by side, where they are easy to skip.
+=== hints
+- Once you choose the first number, what problem is left for the other two?
+- You return values, not positions, so you may sort. In a sorted range, how does a pair's sum change when you move its left end or its right end?
+- Sort. For each distinct first number, run two pointers over the part after it: move the left one when the total is too small and the right one when it is too large. On a hit, record it, move both, and step past equal values.
+=== mistakes
+- Skipping duplicates by comparing the first number with the next one instead of the previous one. That loses triples such as (-1, -1, 2).
+- Skipping duplicates only for the first number. The pair inside can repeat too: sorted `[-2, 0, 0, 2, 2]` would give (-2, 0, 2) twice.
+- Removing duplicates with a set of triples at the end. It is correct, but interviewers usually ask you to avoid the extra memory.
+=== followups
+- Return the sum closest to a target instead of exact matches (LC 16).
+- Four numbers: add one more outer loop, and watch for overflow in C++ (LC 18).
+- Count triples with a sum below a target: a whole block of pairs counts at once, so there is no duplicate handling (LC 259).
+=== cases
+[[-1, 0, 1, 2, -1, -4]] => [[-1, -1, 2], [-1, 0, 1]]
+[[0, 1, 1]] => []
+[[0, 0, 0, 0]] => [[0, 0, 0]]
+[[-2, 0, 0, 2, 2]] => [[-2, 0, 2]]
+[[1, 2, 3]] => []
+[[-3, 1, -1, 2, 2, -1, 0]] => [[-3, 1, 2], [-1, -1, 2], [-1, 0, 1]]
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(-6, 6) for _ in range(rng.randint(3, 11))]]
+```
+=== approach | Brute force: try every triple | O(n³) | O(m) for m distinct triples
+Test all index triples. Sorting each match before putting it in a set makes repeats collapse into one.
+```python
+def threeSum(nums):
+    found = set()  #@a
+    n = len(nums)  #@b
+    for i in range(n):  #@c
+        for j in range(i + 1, n):  #@d
+            for k in range(j + 1, n):  #@e
+                if nums[i] + nums[j] + nums[k] == 0:  #@f
+                    found.add(tuple(sorted((nums[i], nums[j], nums[k]))))  #@g
+    return list(found)  #@h
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> threeSum(vector<int>& nums) {
+        set<vector<int>> found;  //@a
+        int n = nums.size();  //@b
+        for (int i = 0; i < n; i++) {  //@c
+            for (int j = i + 1; j < n; j++) {  //@d
+                for (int k = j + 1; k < n; k++) {  //@e
+                    if (nums[i] + nums[j] + nums[k] == 0) {  //@f
+                        vector<int> triple = {nums[i], nums[j], nums[k]};  //@g
+                        sort(triple.begin(), triple.end());  //@g
+                        found.insert(triple);  //@g
+                    }
+                }
+            }
+        }
+        return vector<vector<int>>(found.begin(), found.end());  //@h
+    }
+};
+```
+=== approach | Sort, fix one, two pointers | O(n²) | O(1) extra, plus the sort and the output
+After sorting, a total that is too small can only be fixed by moving the left pointer, and one that is too large only by moving the right. Equal neighbours are skipped, so each set of values is produced once.
+```python
+def threeSum(nums):
+    nums.sort()  #@a
+    triples = []  #@b
+    for i in range(len(nums) - 2):  #@c
+        if nums[i] > 0:  #@d
+            break  #@e
+        if i > 0 and nums[i] == nums[i - 1]:  #@f
+            continue  #@g
+        left, right = i + 1, len(nums) - 1  #@h
+        while left < right:  #@i
+            total = nums[i] + nums[left] + nums[right]  #@j
+            if total < 0:  #@k
+                left += 1  #@l
+            elif total > 0:  #@m
+                right -= 1  #@n
+            else:
+                triples.append([nums[i], nums[left], nums[right]])  #@o
+                left += 1  #@p
+                right -= 1  #@q
+                while left < right and nums[left] == nums[left - 1]:  #@r
+                    left += 1  #@s
+    return triples  #@t
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> threeSum(vector<int>& nums) {
+        sort(nums.begin(), nums.end());  //@a
+        vector<vector<int>> triples;  //@b
+        for (int i = 0; i < (int)nums.size() - 2; i++) {  //@c
+            if (nums[i] > 0)  //@d
+                break;  //@e
+            if (i > 0 && nums[i] == nums[i - 1])  //@f
+                continue;  //@g
+            int left = i + 1, right = (int)nums.size() - 1;  //@h
+            while (left < right) {  //@i
+                int total = nums[i] + nums[left] + nums[right];  //@j
+                if (total < 0) {  //@k
+                    left++;  //@l
+                } else if (total > 0) {  //@m
+                    right--;  //@n
+                } else {
+                    triples.push_back({nums[i], nums[left], nums[right]});  //@o
+                    left++;  //@p
+                    right--;  //@q
+                    while (left < right && nums[left] == nums[left - 1])  //@r
+                        left++;  //@s
+                }
+            }
+        }
+        return triples;  //@t
+    }
+};
+```

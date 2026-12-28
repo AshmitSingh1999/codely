@@ -1,0 +1,74 @@
+{
+  "id": "trees-postorder-return-a-value-up",
+  "idea": "Let each call return one small fact about its subtree, and build a node's fact from its two children's facts. It is correct by induction on height: the empty tree has a known answer, and if both children are right then the combining line makes the node right. The key step is to separate two values: what you return must be something the parent can extend (one arm going down), while what you record may use both arms and end here. Every path has exactly one highest node, so recording the best path that bends at each node checks every path once, in O(n).",
+  "signals": [
+    "A node cannot be answered until both subtrees are: height, size, sum, balanced",
+    "Longest or best path between any two nodes, not necessarily through the root",
+    "The obvious solution calls height() again at every node and costs O(n^2)",
+    "Remove or change nodes depending on what lies below them",
+    "Each node needs a state that its parent reacts to, such as covered or not covered"
+  ],
+  "not_when": [
+    "The answer at a node depends on its ancestors (max so far, sum from the root): pass state down the path instead.",
+    "The question is about rows, or the nearest leaf in a very uneven tree: level-order BFS can stop at the first leaf."
+  ],
+  "template": {
+    "python": "def diameter(root):                        # longest path, counted in edges\n    best = 0\n    def height(node):                      # returns: nodes on the longest arm down\n        nonlocal best\n        if not node:\n            return 0                       # the empty tree's answer\n        left = height(node.left)\n        right = height(node.right)\n        best = max(best, left + right)     # record: path that bends here\n        return 1 + max(left, right)        # return: one arm the parent can extend\n    height(root)\n    return best\n\ndef max_path_sum(root):                    # same shape, arms carry sums\n    best = root.val\n    def arm(node):\n        nonlocal best\n        if not node:\n            return 0\n        left = max(0, arm(node.left))      # a negative arm is better left out\n        right = max(0, arm(node.right))\n        best = max(best, node.val + left + right)\n        return node.val + max(left, right)\n    arm(root)\n    return best\n",
+    "cpp": "int diameter(TreeNode* root) {             // longest path, counted in edges\n    int best = 0;\n    function<int(TreeNode*)> height = [&](TreeNode* node) {  // nodes on the longest arm down\n        if (!node)\n            return 0;                      // the empty tree's answer\n        int left = height(node->left);\n        int right = height(node->right);\n        best = max(best, left + right);    // record: path that bends here\n        return 1 + max(left, right);       // return: one arm the parent can extend\n    };\n    height(root);\n    return best;\n}\n\nint maxPathSum(TreeNode* root) {           // same shape, arms carry sums\n    int best = root->val;\n    function<int(TreeNode*)> arm = [&](TreeNode* node) {\n        if (!node)\n            return 0;\n        int left = max(0, arm(node->left));  // a negative arm is better left out\n        int right = max(0, arm(node->right));\n        best = max(best, node->val + left + right);\n        return node->val + max(left, right);\n    };\n    arm(root);\n    return best;\n}\n"
+  },
+  "template_notes": "What varies: the fact returned (height, sum, size, a state, the kept node), the value for an empty tree, and whether a separate best is recorded. What never varies: both children are finished before the node is combined, and the return value describes only this subtree. To design a new one, finish the sentence 'if my children told me ___, I could answer for myself and tell my parent ___'. If the two blanks differ, you need a recorded best as well as a return value.",
+  "pitfalls": [
+    "Returning the recorded value (left + right) instead of one arm. The parent would then extend a path that already bends, which is not a path.",
+    "Minimum depth: a missing child returns 0, but it is not a leaf. With one child you must take that child's depth, not the minimum of the two.",
+    "Starting best at 0 for path sums: the answer is wrong when every value is negative. Start from a real node.",
+    "Python's recursion limit is about 1000, and a tree can be one long chain. Mention raising it, or an explicit stack."
+  ],
+  "base": "maximum-depth-of-binary-tree",
+  "relations": [
+    {
+      "from": "maximum-depth-of-binary-tree",
+      "to": "minimum-depth-of-binary-tree",
+      "change": "min, but a missing child is no leaf"
+    },
+    {
+      "from": "maximum-depth-of-binary-tree",
+      "to": "balanced-binary-tree",
+      "change": "return -1 once child heights differ by 2+"
+    },
+    {
+      "from": "maximum-depth-of-binary-tree",
+      "to": "diameter-of-binary-tree",
+      "change": "record left + right; still return height"
+    },
+    {
+      "from": "diameter-of-binary-tree",
+      "to": "longest-univalue-path",
+      "change": "an arm resets to 0 on value mismatch"
+    },
+    {
+      "from": "diameter-of-binary-tree",
+      "to": "binary-tree-maximum-path-sum",
+      "change": "arms carry sums; drop negative arms"
+    },
+    {
+      "from": "maximum-depth-of-binary-tree",
+      "to": "binary-tree-tilt",
+      "change": "return subtree sum; accumulate |left - right|"
+    },
+    {
+      "from": "maximum-depth-of-binary-tree",
+      "to": "count-complete-tree-nodes",
+      "change": "return size; perfect subtrees answered by formula"
+    },
+    {
+      "from": "maximum-depth-of-binary-tree",
+      "to": "delete-nodes-and-return-forest",
+      "change": "return kept node or null to the parent"
+    },
+    {
+      "from": "balanced-binary-tree",
+      "to": "binary-tree-cameras",
+      "change": "return three states: uncovered, camera, covered"
+    }
+  ]
+}

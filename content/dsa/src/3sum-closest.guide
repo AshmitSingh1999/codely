@@ -1,0 +1,113 @@
+=== meta
+{"entry": "threeSumClosest", "sample": [[4, -2, 8, 1, -5], 5], "view": {"nums": ["i", "j", "k", "left", "right"]}}
+=== summary
+Choose three elements at different positions so that their sum is as near as possible to a target, and return that sum. One closest sum is guaranteed.
+=== spot
+It is 3Sum with "equal" replaced by "nearest". Sorting still tells you which direction raises or lowers the sum, so two pointers still work. You just remember the best sum seen along the way.
+=== hints
+- With one number fixed, you want a pair whose sum is as near as possible to what is left of the target.
+- In sorted order, if the current total is below the target, which pointer move could bring it closer, and which could only make it worse?
+- Sort. For each first number, run two pointers over the rest. Keep the total with the smallest distance to the target, move the left pointer when the total is too low and the right one when it is too high, and return at once on an exact match.
+=== mistakes
+- Returning the distance instead of the sum.
+- Starting the best sum at 0 or at the largest integer. 0 may not be a reachable sum, and subtracting the target from the largest integer can overflow. Start from a real triple.
+- Updating the best sum only after the pointers cross. The nearest total can appear at any step.
+=== followups
+- Return how many triples have a sum below the target: count a whole block of pairs in one step (LC 259).
+- Speed it up: with the first number fixed, check the smallest and largest totals it allows and skip the scan when they settle the answer.
+- Choose k numbers instead of three: recurse down to the two-pointer case, for O(n^(k-1)) time.
+=== cases
+[[-1, 2, 1, -4], 1] => 2
+[[0, 0, 0], 1] => 0
+[[1, 1, 1, 0], -100] => 2
+[[1, 1, 1, 0], 100] => 3
+[[4, -2, 8, 1, -5], 5] => 4
+=== gen
+```python
+def gen(rng):
+    while True:
+        a = [rng.randint(-15, 15) for _ in range(rng.randint(3, 9))]
+        t = rng.randint(-30, 30)
+        n = len(a)
+        sums = {a[i] + a[j] + a[k] for i in range(n) for j in range(i + 1, n) for k in range(j + 1, n)}
+        near = min(abs(s - t) for s in sums)
+        if sum(abs(s - t) == near for s in sums) == 1:
+            return [a, t]
+```
+=== approach | Brute force: try every triple | O(n³) | O(1)
+Compute every three-element sum and keep the one nearest to the target.
+```python
+def threeSumClosest(nums, target):
+    n = len(nums)  #@a
+    best = nums[0] + nums[1] + nums[2]  #@b
+    for i in range(n):  #@c
+        for j in range(i + 1, n):  #@d
+            for k in range(j + 1, n):  #@e
+                total = nums[i] + nums[j] + nums[k]  #@f
+                if abs(total - target) < abs(best - target):  #@g
+                    best = total  #@h
+    return best  #@i
+```
+```cpp
+class Solution {
+public:
+    int threeSumClosest(vector<int>& nums, int target) {
+        int n = nums.size();  //@a
+        int best = nums[0] + nums[1] + nums[2];  //@b
+        for (int i = 0; i < n; i++) {  //@c
+            for (int j = i + 1; j < n; j++) {  //@d
+                for (int k = j + 1; k < n; k++) {  //@e
+                    int total = nums[i] + nums[j] + nums[k];  //@f
+                    if (abs(total - target) < abs(best - target))  //@g
+                        best = total;  //@h
+                }
+            }
+        }
+        return best;  //@i
+    }
+};
+```
+=== approach | Sort, fix one, two pointers | O(n²) | O(1) extra, plus the sort's own space
+When the total is too low, pairing the current left value with anything smaller on the right only makes it lower, so the left value is finished. The mirrored argument holds when the total is too high. No pair that could be nearest is skipped.
+```python
+def threeSumClosest(nums, target):
+    nums.sort()  #@a
+    best = nums[0] + nums[1] + nums[2]  #@b
+    for i in range(len(nums) - 2):  #@c
+        left, right = i + 1, len(nums) - 1  #@d
+        while left < right:  #@e
+            total = nums[i] + nums[left] + nums[right]  #@f
+            if abs(total - target) < abs(best - target):  #@g
+                best = total  #@h
+            if total < target:  #@i
+                left += 1  #@j
+            elif total > target:  #@k
+                right -= 1  #@l
+            else:
+                return total  #@m
+    return best  #@n
+```
+```cpp
+class Solution {
+public:
+    int threeSumClosest(vector<int>& nums, int target) {
+        sort(nums.begin(), nums.end());  //@a
+        int best = nums[0] + nums[1] + nums[2];  //@b
+        for (int i = 0; i < (int)nums.size() - 2; i++) {  //@c
+            int left = i + 1, right = (int)nums.size() - 1;  //@d
+            while (left < right) {  //@e
+                int total = nums[i] + nums[left] + nums[right];  //@f
+                if (abs(total - target) < abs(best - target))  //@g
+                    best = total;  //@h
+                if (total < target)  //@i
+                    left++;  //@j
+                else if (total > target)  //@k
+                    right--;  //@l
+                else
+                    return total;  //@m
+            }
+        }
+        return best;  //@n
+    }
+};
+```

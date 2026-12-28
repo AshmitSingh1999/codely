@@ -1,0 +1,105 @@
+=== meta
+{"entry": "canSeePersonsCount", "sample": [[10, 6, 8, 5, 11, 9]], "view": {"heights": ["i", "j"]}}
+=== summary
+People with distinct heights stand in a line, all looking right. A person sees someone further right when everybody between them is shorter than both. Count how many people each person can see.
+=== spot
+Visibility to one side, where a tall element hides everything shorter behind it, is a monotonic stack. The stack is the skyline still visible from the current position.
+=== hints
+- Stand at position i and look right. If someone to your right has a taller person between you and them, can you, or anyone further left, ever see them?
+- Scan from the right and keep only the people not yet hidden. Nearest first, their heights increase. Which of them can person i see, and where does the view stop?
+- Moving right to left with a stack of heights: pop everyone shorter than person i, counting each one, then count one more if anybody remains (the first taller person ends the view). Record the count and push person i.
+=== mistakes
+- Forgetting the extra +1 for the first taller person. You do see them; you just cannot see past them.
+- Counting everybody shorter up to the first taller person. A short person behind a slightly taller one is hidden, even though both are shorter than you.
+- Not removing the popped people. They are hidden from everyone further left by person i, and keeping them breaks both the count and the linear cost.
+=== followups
+- Heights may repeat: an equal person blocks the view, so when the top equals the current height count that person, pop, and stop.
+- Look both ways: run the same scan from the other side and add the counts.
+- Only report who the first taller person is: that is plain next greater element (LC 496, LC 739).
+=== cases
+[[10, 6, 8, 5, 11, 9]] => [3, 1, 2, 1, 1, 0]
+[[5, 1, 2, 3, 10]] => [4, 1, 1, 1, 0]
+[[5, 4, 3, 2, 1]] => [1, 1, 1, 1, 0]
+[[1, 2, 3]] => [1, 1, 0]
+[[4]] => [0]
+=== gen
+```python
+def gen(rng):
+    return [rng.sample(range(1, 20), rng.randint(1, 10))]
+```
+=== approach | Brute force: look right from each person | O(n²) | O(1) besides the output
+Walk right from each person, remembering the tallest person passed so far. Someone is visible when both ends are taller than that. Stop once somebody taller than the viewer appears.
+```python
+def canSeePersonsCount(heights):
+    n = len(heights)  #@a
+    answer = [0] * n  #@b
+    for i in range(n):  #@c
+        tallest_between = 0  #@d
+        for j in range(i + 1, n):  #@e
+            if min(heights[i], heights[j]) > tallest_between:  #@f
+                answer[i] += 1  #@g
+            tallest_between = max(tallest_between, heights[j])  #@h
+            if tallest_between > heights[i]:  #@i
+                break  #@j
+    return answer  #@k
+```
+```cpp
+class Solution {
+public:
+    vector<int> canSeePersonsCount(vector<int>& heights) {
+        int n = heights.size();  //@a
+        vector<int> answer(n, 0);  //@b
+        for (int i = 0; i < n; i++) {  //@c
+            int tallestBetween = 0;  //@d
+            for (int j = i + 1; j < n; j++) {  //@e
+                if (min(heights[i], heights[j]) > tallestBetween)  //@f
+                    answer[i]++;  //@g
+                tallestBetween = max(tallestBetween, heights[j]);  //@h
+                if (tallestBetween > heights[i])  //@i
+                    break;  //@j
+            }
+        }
+        return answer;  //@k
+    }
+};
+```
+=== approach | Monotonic stack from the right | O(n) | O(n)
+The stack holds the heights not hidden from the current position, nearest on top and growing taller towards the bottom. Person i sees everyone they pop plus the first one they cannot pop. Popped people sit behind person i for everyone further left, so they are gone for good and each person is popped at most once.
+```python
+def canSeePersonsCount(heights):
+    n = len(heights)  #@a
+    answer = [0] * n  #@b
+    stack = []  #@c
+    for i in range(n - 1, -1, -1):  #@d
+        visible = 0  #@e
+        while stack and stack[-1] < heights[i]:  #@f
+            stack.pop()  #@g
+            visible += 1  #@h
+        if stack:  #@i
+            visible += 1  #@j
+        answer[i] = visible  #@k
+        stack.append(heights[i])  #@l
+    return answer  #@m
+```
+```cpp
+class Solution {
+public:
+    vector<int> canSeePersonsCount(vector<int>& heights) {
+        int n = heights.size();  //@a
+        vector<int> answer(n, 0);  //@b
+        vector<int> stack;  //@c
+        for (int i = n - 1; i >= 0; i--) {  //@d
+            int visible = 0;  //@e
+            while (!stack.empty() && stack.back() < heights[i]) {  //@f
+                stack.pop_back();  //@g
+                visible++;  //@h
+            }
+            if (!stack.empty())  //@i
+                visible++;  //@j
+            answer[i] = visible;  //@k
+            stack.push_back(heights[i]);  //@l
+        }
+        return answer;  //@m
+    }
+};
+```

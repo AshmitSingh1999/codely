@@ -1,0 +1,152 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [["FreqStack", "push", "push", "push", "push", "push", "push", "pop", "pop", "pop", "pop"], [[], [5], [7], [5], [7], [4], [5], [], [], [], []]]}
+=== summary
+Build a stack whose pop removes and returns the value that currently occurs most often. If several values tie, remove the one pushed most recently.
+=== spot
+Two orderings at once: highest frequency first, then most recent. When the primary key is a small integer that changes by one at a time, bucket by it; keeping each bucket as a stack handles the recency tie-break for free.
+=== hints
+- Push 5, 7, 5. The second 5 is what makes 5 frequent. If you pop it, the state should be exactly what it was after 5, 7. So which copy of a value goes with which frequency?
+- Label each pushed copy with the count its value has just reached. The next pop always comes from the copies with the highest label, newest first. What container per label gives you newest first?
+- Keep a count per value, one stack per frequency, and the current highest frequency. Push: raise the count and add the value to the stack for that count. Pop: take from the highest stack, lower that value's count, and if the stack is now empty lower the highest frequency by one.
+=== mistakes
+- Moving a value out of its old bucket when its count rises. It should appear in every bucket from 1 up to its count, otherwise later pops lose the older copies.
+- Searching for the next highest frequency after a bucket empties. The value just popped still sits in the bucket one below, so subtracting one is always enough.
+- Forgetting to lower the value's count on pop, so the next push of it lands in the wrong bucket.
+=== followups
+- Use a max-heap of (count, push time, value): shorter to explain, but O(log n) per operation.
+- Pop the least frequent value instead: "subtract one" no longer works, and you need an ordered structure.
+- The same buckets with eviction by key give an LFU cache (LC 460).
+=== cases
+[["FreqStack", "push", "push", "push", "push", "push", "push", "pop", "pop", "pop", "pop"], [[], [5], [7], [5], [7], [4], [5], [], [], [], []]] => [null, null, null, null, null, null, null, 5, 7, 5, 4]
+[["FreqStack", "push", "push", "push", "pop", "pop", "pop"], [[], [1], [2], [3], [], [], []]] => [null, null, null, null, 3, 2, 1]
+[["FreqStack", "push", "pop", "push", "pop"], [[], [9], [], [8], []]] => [null, null, 9, null, 8]
+[["FreqStack", "push", "push", "pop", "push", "push", "pop", "pop"], [[], [1], [1], [], [2], [2], [], []]] => [null, null, null, 1, null, null, 2, 2]
+=== gen
+```python
+def gen(rng):
+    ops, args, size = ["FreqStack"], [[]], 0
+    for _ in range(rng.randint(1, 24)):
+        op = rng.choice(["push", "push", "pop"]) if size else "push"
+        ops.append(op)
+        args.append([rng.randint(0, 4)] if op == "push" else [])
+        size += 1 if op == "push" else -1
+    return [ops, args]
+```
+=== driver
+```python
+def run(ops, args):
+    obj, results = None, []
+    for op, a in zip(ops, args):
+        if op == "FreqStack":
+            obj = FreqStack()
+            results.append(None)
+        else:
+            results.append(getattr(obj, op)(*a))
+    return results
+```
+```cpp
+struct Out { bool isNull; int value; };
+void put(ostream& o, const Out& x) { if (x.isNull) o << "null"; else o << x.value; }
+class Driver {
+public:
+    vector<Out> run(vector<string> ops, vector<vector<int>> args) {
+        FreqStack obj;
+        vector<Out> results;
+        for (size_t i = 0; i < ops.size(); i++) {
+            Out r{true, 0};
+            if (ops[i] == "push") obj.push(args[i][0]);
+            else if (ops[i] == "pop") r = {false, obj.pop()};
+            results.push_back(r);
+        }
+        return results;
+    }
+};
+```
+=== approach | Brute force: recount on every pop | O(n) pop, O(1) push | O(n)
+Keep the values in push order. On pop, count everything, then walk back from the newest until you reach a value with the highest count and remove it.
+```python
+class FreqStack:
+    def __init__(self):
+        self.data = []  #@a
+
+    def push(self, val):
+        self.data.append(val)  #@b
+
+    def pop(self):
+        counts = defaultdict(int)  #@c
+        best = 0  #@d
+        for value in self.data:  #@e
+            counts[value] += 1  #@f
+            best = max(best, counts[value])  #@g
+        i = len(self.data) - 1  #@h
+        while counts[self.data[i]] < best:  #@i
+            i -= 1  #@j
+        return self.data.pop(i)  #@k
+```
+```cpp
+class FreqStack {
+    vector<int> data;  //@a
+public:
+    void push(int val) {
+        data.push_back(val);  //@b
+    }
+    int pop() {
+        unordered_map<int, int> counts;  //@c
+        int best = 0;  //@d
+        for (int value : data) {  //@e
+            counts[value]++;  //@f
+            best = max(best, counts[value]);  //@g
+        }
+        int i = (int)data.size() - 1;  //@h
+        while (counts[data[i]] < best)  //@i
+            i--;  //@j
+        int val = data[i];  //@k
+        data.erase(data.begin() + i);  //@k
+        return val;  //@k
+    }
+};
+```
+=== approach | One stack per frequency | O(1) per operation | O(n)
+The third copy of 5 goes into the stack for frequency 3, while its first two copies stay in stacks 1 and 2. The top of the highest stack is therefore the most frequent value and, among ties, the most recent. Popping it simply reveals the earlier state.
+```python
+class FreqStack:
+    def __init__(self):
+        self.count = defaultdict(int)  #@a
+        self.groups = defaultdict(list)  #@b
+        self.max_freq = 0  #@c
+
+    def push(self, val):
+        self.count[val] += 1  #@d
+        freq = self.count[val]  #@e
+        self.groups[freq].append(val)  #@f
+        self.max_freq = max(self.max_freq, freq)  #@g
+
+    def pop(self):
+        val = self.groups[self.max_freq].pop()  #@h
+        self.count[val] -= 1  #@i
+        if not self.groups[self.max_freq]:  #@j
+            self.max_freq -= 1  #@k
+        return val  #@l
+```
+```cpp
+class FreqStack {
+    unordered_map<int, int> count;  //@a
+    unordered_map<int, vector<int>> groups;  //@b
+    int maxFreq = 0;  //@c
+public:
+    void push(int val) {
+        count[val]++;  //@d
+        int freq = count[val];  //@e
+        groups[freq].push_back(val);  //@f
+        maxFreq = max(maxFreq, freq);  //@g
+    }
+    int pop() {
+        int val = groups[maxFreq].back();  //@h
+        groups[maxFreq].pop_back();  //@h
+        count[val]--;  //@i
+        if (groups[maxFreq].empty())  //@j
+            maxFreq--;  //@k
+        return val;  //@l
+    }
+};
+```

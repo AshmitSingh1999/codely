@@ -1,0 +1,140 @@
+=== meta
+{"entry": "trap", "sample": [[3, 0, 2, 0, 4, 1, 2]], "view": {"height": ["i", "j", "left", "right"], "left_max": ["i"], "right_max": ["i"]}}
+=== summary
+Each array value is the height of a bar of width 1. After rain, work out how many units of water stay trapped between the bars.
+=== spot
+The water above one bar depends only on the tallest bar on each side of it. "Best value to my left and to my right" suggests prefix and suffix maxima. Since only the smaller of the two matters, two pointers can replace the arrays.
+=== hints
+- Consider a single bar instead of whole pools. What decides the water level directly above it?
+- The level is the smaller of the tallest bar to the left and the tallest to the right, counting the bar itself. You can precompute both, but do you need the exact value of the larger one?
+- Work inward from both ends, keeping the tallest bar met so far on each side. The side with the lower maximum is settled, so add that maximum minus the bar's height for its current bar and step inward. Stop when every bar is processed.
+=== mistakes
+- Using the taller of the two sides, or only one side, as the water level. Water spills over the lower side.
+- Leaving the bar itself out of the maxima without clamping at zero, which adds negative water for tall bars.
+- Processing the side with the higher maximum. Its water level is not settled yet, because the other side is still lower.
+=== followups
+- Solve it with a decreasing stack that fills water layer by layer: O(n) time, O(n) space, and a good lead-in to histogram problems.
+- The ground is a 2D height map: process cells inward from the border with a min-heap (LC 407).
+- Heights are too large for memory but can be read twice: which approach streams best, and what must be stored?
+=== cases
+[[0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]] => 6
+[[4, 2, 0, 3, 2, 5]] => 9
+[[5]] => 0
+[[1, 2, 3]] => 0
+[[3, 2, 1]] => 0
+[[2, 0, 2]] => 2
+[[3, 0, 2, 0, 4, 1, 2]] => 8
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(0, 7) for _ in range(rng.randint(1, 14))]]
+```
+=== approach | Brute force: scan both sides of every bar | O(n²) | O(1)
+For each bar, scan left and right for the tallest bar, counting the bar itself. The water above it is the lower of the two minus its own height.
+```python
+def trap(height):
+    total = 0  #@a
+    for i in range(len(height)):  #@b
+        tallest_left = tallest_right = 0  #@c
+        for j in range(i + 1):  #@d
+            tallest_left = max(tallest_left, height[j])  #@e
+        for j in range(i, len(height)):  #@f
+            tallest_right = max(tallest_right, height[j])  #@g
+        total += min(tallest_left, tallest_right) - height[i]  #@h
+    return total  #@i
+```
+```cpp
+class Solution {
+public:
+    int trap(vector<int>& height) {
+        int total = 0;  //@a
+        for (int i = 0; i < (int)height.size(); i++) {  //@b
+            int tallestLeft = 0, tallestRight = 0;  //@c
+            for (int j = 0; j <= i; j++)  //@d
+                tallestLeft = max(tallestLeft, height[j]);  //@e
+            for (int j = i; j < (int)height.size(); j++)  //@f
+                tallestRight = max(tallestRight, height[j]);  //@g
+            total += min(tallestLeft, tallestRight) - height[i];  //@h
+        }
+        return total;  //@i
+    }
+};
+```
+=== approach | Prefix and suffix maxima | O(n) | O(n)
+The brute force recomputes the same maxima for every bar. One pass from each end stores them all, and a third pass adds up the water.
+```python
+def trap(height):
+    n = len(height)  #@a
+    left_max = [0] * n  #@b
+    right_max = [0] * n  #@c
+    left_max[0] = height[0]  #@d
+    for i in range(1, n):  #@e
+        left_max[i] = max(left_max[i - 1], height[i])  #@f
+    right_max[n - 1] = height[n - 1]  #@g
+    for i in range(n - 2, -1, -1):  #@h
+        right_max[i] = max(right_max[i + 1], height[i])  #@i
+    total = 0  #@j
+    for i in range(n):  #@k
+        total += min(left_max[i], right_max[i]) - height[i]  #@l
+    return total  #@m
+```
+```cpp
+class Solution {
+public:
+    int trap(vector<int>& height) {
+        int n = height.size();  //@a
+        vector<int> leftMax(n, 0);  //@b
+        vector<int> rightMax(n, 0);  //@c
+        leftMax[0] = height[0];  //@d
+        for (int i = 1; i < n; i++)  //@e
+            leftMax[i] = max(leftMax[i - 1], height[i]);  //@f
+        rightMax[n - 1] = height[n - 1];  //@g
+        for (int i = n - 2; i >= 0; i--)  //@h
+            rightMax[i] = max(rightMax[i + 1], height[i]);  //@i
+        int total = 0;  //@j
+        for (int i = 0; i < n; i++)  //@k
+            total += min(leftMax[i], rightMax[i]) - height[i];  //@l
+        return total;  //@m
+    }
+};
+```
+=== approach | Two pointers | O(n) | O(1)
+If the best wall seen from the left is no taller than the best seen from the right, the left bar's water level is already certain: unseen bars can only raise the right side. The same holds mirrored, so each step settles one bar and the arrays are not needed.
+```python
+def trap(height):
+    left, right = 0, len(height) - 1  #@a
+    best_left = best_right = 0  #@b
+    total = 0  #@c
+    while left <= right:  #@d
+        if best_left <= best_right:  #@e
+            best_left = max(best_left, height[left])  #@f
+            total += best_left - height[left]  #@g
+            left += 1  #@h
+        else:
+            best_right = max(best_right, height[right])  #@i
+            total += best_right - height[right]  #@j
+            right -= 1  #@k
+    return total  #@l
+```
+```cpp
+class Solution {
+public:
+    int trap(vector<int>& height) {
+        int left = 0, right = (int)height.size() - 1;  //@a
+        int bestLeft = 0, bestRight = 0;  //@b
+        int total = 0;  //@c
+        while (left <= right) {  //@d
+            if (bestLeft <= bestRight) {  //@e
+                bestLeft = max(bestLeft, height[left]);  //@f
+                total += bestLeft - height[left];  //@g
+                left++;  //@h
+            } else {
+                bestRight = max(bestRight, height[right]);  //@i
+                total += bestRight - height[right];  //@j
+                right--;  //@k
+            }
+        }
+        return total;  //@l
+    }
+};
+```

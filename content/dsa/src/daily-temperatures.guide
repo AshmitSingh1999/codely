@@ -1,0 +1,91 @@
+=== meta
+{"entry": "dailyTemperatures", "sample": [[73, 74, 75, 71, 69, 72, 76, 73]], "view": {"temperatures": ["i", "j", "day"], "answer": ["day"]}}
+=== summary
+For each day, tell how many days you have to wait until a strictly warmer one, or 0 if no warmer day follows.
+=== spot
+"Next greater element" for every position. Many positions wait for the same kind of event, and one warm day can answer several of them at once, latest first. That is a monotonic stack.
+=== hints
+- Scan the days and think of the earlier ones that are still waiting for warmer weather. Can an earlier waiting day be colder than a later waiting day?
+- No, because the later day would have answered it. So the waiting days are ordered from warmest to coldest, and a new warm day answers them from the most recent backwards.
+- Keep a stack of day indices still waiting. For each new day, remove every index from the top whose temperature is lower, and record the distance between the two days as its answer. Then add the new day. Whatever is left at the end keeps 0.
+=== mistakes
+- Pushing temperatures instead of indices. The answer is a distance, so you need positions.
+- Removing waiting days on equal temperatures. The next day must be strictly warmer.
+- Using `if` instead of a loop for the removal. One warm day can end the wait of several earlier days.
+=== followups
+- Why O(n) although there is a loop inside a loop? Each index is added once and removed at most once.
+- O(1) extra space: go from right to left and jump ahead using the answers already computed, instead of keeping a stack.
+- The array is circular (LC 503): pass over it twice with indices modulo n. For rectangles in a histogram (LC 84), use the same stack to find the nearest smaller bar on both sides.
+=== cases
+[[73, 74, 75, 71, 69, 72, 76, 73]] => [1, 1, 4, 2, 1, 1, 0, 0]
+[[30, 40, 50, 60]] => [1, 1, 1, 0]
+[[30, 60, 90]] => [1, 1, 0]
+[[90, 80, 70]] => [0, 0, 0]
+[[50, 50, 51]] => [2, 1, 0]
+[[42]] => [0]
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(30, 38) for _ in range(rng.randint(1, 12))]]
+```
+=== approach | Brute force: look ahead from each day | O(n²) | O(1)
+For each day, walk forward until a warmer day appears. A long cooling stretch makes every walk run to the end. The output array is not counted as extra space.
+```python
+def dailyTemperatures(temperatures):
+    answer = [0] * len(temperatures)  #@a
+    for day in range(len(temperatures)):  #@b
+        for j in range(day + 1, len(temperatures)):  #@c
+            if temperatures[j] > temperatures[day]:  #@d
+                answer[day] = j - day  #@e
+                break  #@f
+    return answer  #@g
+```
+```cpp
+class Solution {
+public:
+    vector<int> dailyTemperatures(vector<int>& temperatures) {
+        int n = temperatures.size();
+        vector<int> answer(n, 0);  //@a
+        for (int day = 0; day < n; day++) {  //@b
+            for (int j = day + 1; j < n; j++) {  //@c
+                if (temperatures[j] > temperatures[day]) {  //@d
+                    answer[day] = j - day;  //@e
+                    break;  //@f
+                }
+            }
+        }
+        return answer;  //@g
+    }
+};
+```
+=== approach | Monotonic stack of waiting days | O(n) | O(n)
+The stack holds the days still waiting, and their temperatures never increase from bottom to top. A warmer day clears the colder days off the top, and each cleared day gets its answer at that moment.
+```python
+def dailyTemperatures(temperatures):
+    answer = [0] * len(temperatures)  #@a
+    stack = []  #@b
+    for i in range(len(temperatures)):  #@c
+        while stack and temperatures[stack[-1]] < temperatures[i]:  #@d
+            day = stack.pop()  #@e
+            answer[day] = i - day  #@f
+        stack.append(i)  #@g
+    return answer  #@h
+```
+```cpp
+class Solution {
+public:
+    vector<int> dailyTemperatures(vector<int>& temperatures) {
+        vector<int> answer(temperatures.size(), 0);  //@a
+        vector<int> stack;  //@b
+        for (int i = 0; i < (int)temperatures.size(); i++) {  //@c
+            while (!stack.empty() && temperatures[stack.back()] < temperatures[i]) {  //@d
+                int day = stack.back();  //@e
+                stack.pop_back();  //@e
+                answer[day] = i - day;  //@f
+            }
+            stack.push_back(i);  //@g
+        }
+        return answer;  //@h
+    }
+};
+```

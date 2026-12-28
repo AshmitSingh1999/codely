@@ -1,0 +1,134 @@
+=== meta
+{"entry": "zigzagLevelOrder", "types": ["tree"], "sample": [[5, 3, 8, 1, 4, null, 9]], "view": {"level": ["slot"]}}
+=== summary
+Group a binary tree's values by level, but alternate the reading direction: the root level left to right, the next right to left, and so on.
+=== spot
+This is level-order traversal with a twist in the output only. When just the presentation changes, keep the standard traversal and change where each value is written.
+=== hints
+- Compare the required output with a normal level-order result. Which levels differ, and how?
+- Do not change the order in which nodes are visited, because their children depend on it. Change only the position each value takes within its level's list.
+- Run a normal level-by-level search. For each level create a list of the level's size and fill it from the front or from the back, depending on a direction flag that flips after every level.
+=== mistakes
+- Adding children right to left on alternate levels while still using a plain queue. The order of the level below is then wrong.
+- Flipping the direction once per node instead of once per level.
+- Inserting at the front of an array list for reversed levels. Each insert shifts the rest, so a wide level costs quadratic time; fill by index, or reverse once at the end.
+=== followups
+- Solve it with two stacks, one per direction, pushing children in opposite orders.
+- Return the levels bottom-up as well (LC 107).
+- Stream a huge tree with one output value at a time: a deque read from alternate ends avoids building each level's list.
+=== cases
+[[3, 9, 20, null, null, 15, 7]] => [[3], [20, 9], [15, 7]]
+[[]] => []
+[[1]] => [[1]]
+[[1, 2, 3, 4, null, null, 5]] => [[1], [3, 2], [4, 5]]
+[[1, 2, 3, 4, 5, 6, 7, 8, 9]] => [[1], [3, 2], [4, 5, 6, 7], [9, 8]]
+=== gen
+```python
+def gen(rng):
+    size = rng.randint(0, 14)
+    if size == 0:
+        return [[]]
+    level_order, placed, slots = [rng.randint(-9, 9)], 1, 2
+    while slots and placed < size:
+        if rng.random() < 0.75:
+            level_order.append(rng.randint(-9, 9))
+            placed, slots = placed + 1, slots + 1
+        else:
+            level_order.append(None)
+            slots -= 1
+    return [level_order]
+```
+=== approach | Depth-first, then reverse odd levels | O(n) | O(h) besides the output
+A different route with the same time: collect normal levels by depth, then reverse every second one. It is easy to get right, at the price of a second pass over half the levels.
+```python
+def zigzagLevelOrder(root):
+    levels = []  #@a
+
+    def visit(node, depth):  #@b
+        if node is None:  #@c
+            return  #@d
+        if depth == len(levels):  #@e
+            levels.append([])  #@f
+        levels[depth].append(node.val)  #@g
+        visit(node.left, depth + 1)  #@h
+        visit(node.right, depth + 1)  #@i
+
+    visit(root, 0)  #@j
+    for depth in range(1, len(levels), 2):  #@k
+        levels[depth].reverse()  #@l
+    return levels  #@m
+```
+```cpp
+class Solution {
+    vector<vector<int>> levels;  //@a
+
+    void visit(TreeNode* node, int depth) {  //@b
+        if (!node)  //@c
+            return;  //@d
+        if (depth == (int)levels.size())  //@e
+            levels.push_back({});  //@f
+        levels[depth].push_back(node->val);  //@g
+        visit(node->left, depth + 1);  //@h
+        visit(node->right, depth + 1);  //@i
+    }
+public:
+    vector<vector<int>> zigzagLevelOrder(TreeNode* root) {
+        visit(root, 0);  //@j
+        for (int depth = 1; depth < (int)levels.size(); depth += 2)  //@k
+            reverse(levels[depth].begin(), levels[depth].end());  //@l
+        return levels;  //@m
+    }
+};
+```
+=== approach | Breadth-first, write into the final slot | O(n) | O(w), w = widest level
+The queue works exactly as in ordinary level order. Since the level's size is known up front, each value can go straight to its final position: slot i when reading left to right, slot size - 1 - i otherwise.
+```python
+def zigzagLevelOrder(root):
+    if root is None:  #@a
+        return []  #@b
+    levels = []  #@c
+    queue = deque([root])  #@d
+    left_to_right = True  #@e
+    while queue:  #@f
+        size = len(queue)  #@g
+        level = [0] * size  #@h
+        for i in range(size):  #@i
+            node = queue.popleft()  #@j
+            slot = i if left_to_right else size - 1 - i  #@k
+            level[slot] = node.val  #@l
+            if node.left:  #@m
+                queue.append(node.left)  #@n
+            if node.right:  #@o
+                queue.append(node.right)  #@p
+        levels.append(level)  #@q
+        left_to_right = not left_to_right  #@r
+    return levels  #@s
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> zigzagLevelOrder(TreeNode* root) {
+        if (!root)  //@a
+            return {};  //@b
+        vector<vector<int>> levels;  //@c
+        queue<TreeNode*> q{{root}};  //@d
+        bool leftToRight = true;  //@e
+        while (!q.empty()) {  //@f
+            int size = (int)q.size();  //@g
+            vector<int> level(size);  //@h
+            for (int i = 0; i < size; i++) {  //@i
+                TreeNode* node = q.front(); q.pop();  //@j
+                int slot = leftToRight ? i : size - 1 - i;  //@k
+                level[slot] = node->val;  //@l
+                if (node->left)  //@m
+                    q.push(node->left);  //@n
+                if (node->right)  //@o
+                    q.push(node->right);  //@p
+            }
+            levels.push_back(level);  //@q
+            leftToRight = !leftToRight;  //@r
+        }
+        return levels;  //@s
+    }
+};
+```

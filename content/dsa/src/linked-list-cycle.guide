@@ -1,0 +1,90 @@
+=== meta
+{"entry": "hasCycle", "sample": [{"vals": [3, 2, 0, -4, 7, 5], "pos": 2}], "types": ["list"]}
+=== summary
+Decide whether following `next` pointers from the head ever returns to a node already visited, or whether the list ends.
+=== spot
+"Does this chain of pointers loop?" with a request for constant memory is the fast and slow pointer pattern.
+=== hints
+- A list without a cycle ends in null. In a list with a cycle you never see null, so what other evidence of a loop could you collect?
+- Remembering visited nodes works but costs memory. Think of two runners at different speeds on a circular track: what must eventually happen?
+- Start both pointers at the head. Move one by a single node and the other by two. If the fast one runs out of nodes there is no cycle; if both land on the same node there is one.
+=== mistakes
+- Checking only `fast` and not `fast.next` before the double step, which dereferences null on some list lengths.
+- Comparing node values instead of node identity. Values can repeat in a list without a cycle.
+- Testing `slow == fast` before moving. Both start at the head, so it is true immediately.
+=== followups
+- Return the node where the cycle starts: reset one pointer to the head and move both one step at a time (LC 142).
+- Find the cycle's length: keep one pointer still after the meeting and count until the other returns.
+- The same idea on a sequence of numbers: Happy Number (LC 202) and Find the Duplicate Number (LC 287).
+=== cases
+[{"vals": [3, 2, 0, -4], "pos": 1}] => true
+[{"vals": [1, 2], "pos": 0}] => true
+[{"vals": [1], "pos": 0}] => true
+[{"vals": [1], "pos": -1}] => false
+[{"vals": [2, 2, 2], "pos": -1}] => false
+[[]] => false
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(0, 9)
+    pos = rng.randint(0, n - 1) if n and rng.random() < 0.5 else -1
+    return [{"vals": [rng.randint(-5, 5) for _ in range(n)], "pos": pos}]
+```
+=== approach | Brute force: remember visited nodes | O(n) | O(n)
+Store every node (not its value) in a set. Meeting a stored node again proves a cycle. Fast enough, but the set grows with the list.
+```python
+def hasCycle(head):
+    visited = set()  #@a
+    node = head  #@b
+    while node:  #@c
+        if node in visited:  #@d
+            return True  #@e
+        visited.add(node)  #@f
+        node = node.next  #@g
+    return False  #@h
+```
+```cpp
+class Solution {
+public:
+    bool hasCycle(ListNode* head) {
+        unordered_set<ListNode*> visited;  //@a
+        ListNode* node = head;  //@b
+        while (node) {  //@c
+            if (visited.count(node))  //@d
+                return true;  //@e
+            visited.insert(node);  //@f
+            node = node->next;  //@g
+        }
+        return false;  //@h
+    }
+};
+```
+=== approach | Fast and slow pointers (Floyd) | O(n) | O(1)
+Once both pointers are inside the loop, the gap from fast to slow shrinks by exactly one node per step, so fast cannot jump over slow. They meet within one lap of the slow pointer.
+```python
+def hasCycle(head):
+    slow = head  #@a
+    fast = head  #@b
+    while fast and fast.next:  #@c
+        slow = slow.next  #@d
+        fast = fast.next.next  #@e
+        if slow is fast:  #@f
+            return True  #@g
+    return False  #@h
+```
+```cpp
+class Solution {
+public:
+    bool hasCycle(ListNode* head) {
+        ListNode* slow = head;  //@a
+        ListNode* fast = head;  //@b
+        while (fast && fast->next) {  //@c
+            slow = slow->next;  //@d
+            fast = fast->next->next;  //@e
+            if (slow == fast)  //@f
+                return true;  //@g
+        }
+        return false;  //@h
+    }
+};
+```

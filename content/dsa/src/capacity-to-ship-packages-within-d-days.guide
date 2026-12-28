@@ -1,0 +1,119 @@
+=== meta
+{"entry": "shipWithinDays", "sample": [[3, 2, 4, 1], 2]}
+=== summary
+Packages must be loaded in the given order, one shipload per day. Find the smallest ship capacity that gets everything delivered within `days` days.
+=== spot
+"Minimum capacity so that the job fits in D days", with an order you may not change. For a fixed capacity a simple greedy pass gives the day count, and more capacity never needs more days, so binary search the capacity.
+=== hints
+- Fix a capacity. Since the order is fixed, how should you load each day, and is there ever a reason to leave space for a package that would still fit?
+- A bigger ship never needs more days. So capacities split into "too small" followed by "big enough", and you want the first big enough one.
+- Search between the heaviest package (anything less cannot carry it) and the total weight (everything in one day). For the middle capacity, load greedily and count the days. If the count is within the limit, try smaller; otherwise try larger.
+=== mistakes
+- Starting the lower limit at 1 or 0. A capacity below the heaviest package can never ship it, and the greedy count then gives nonsense.
+- Counting days from 0 and forgetting the last, partly filled day.
+- Sorting or reordering packages to pack them more tightly. The order is part of the question.
+=== followups
+- Any order is allowed: this becomes bin packing, which is NP-hard. Say so, then offer a heuristic such as largest first.
+- Return the actual plan: rerun the greedy pass at the best capacity and record where each day starts.
+- Split array largest sum (LC 410) is the same question in array words; try to spot that before writing code.
+=== cases
+[[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 5] => 15
+[[3, 2, 2, 4, 1, 4], 3] => 6
+[[1, 2, 3, 1, 1], 4] => 3
+[[5], 1] => 5
+[[5, 5, 5], 1] => 15
+[[2, 9, 2], 3] => 9
+=== gen
+```python
+def gen(rng):
+    w = [rng.randint(1, 15) for _ in range(rng.randint(1, 9))]
+    return [w, rng.randint(1, len(w))]
+```
+=== approach | Brute force: grow the ship one unit at a time | O(n · S) | O(1)
+Start at the heaviest package and test every capacity until one is big enough. S is the total weight, so there can be millions of candidates, each costing a full pass.
+```python
+def shipWithinDays(weights, days):
+    capacity = max(weights)  #@a
+    while True:  #@b
+        used, load = 1, 0  #@c
+        for weight in weights:  #@d
+            if load + weight > capacity:  #@e
+                used += 1  #@f
+                load = 0  #@g
+            load += weight  #@h
+        if used <= days:  #@i
+            return capacity  #@j
+        capacity += 1  #@k
+```
+```cpp
+class Solution {
+public:
+    int shipWithinDays(vector<int>& weights, int days) {
+        int capacity = *max_element(weights.begin(), weights.end());  //@a
+        while (true) {  //@b
+            int used = 1, load = 0;  //@c
+            for (int weight : weights) {  //@d
+                if (load + weight > capacity) {  //@e
+                    used++;  //@f
+                    load = 0;  //@g
+                }
+                load += weight;  //@h
+            }
+            if (used <= days)  //@i
+                return capacity;  //@j
+            capacity++;  //@k
+        }
+    }
+};
+```
+=== approach | Binary search on the capacity | O(n log S) | O(1)
+Loading each day as full as possible uses the fewest days for a given capacity. That count only falls as capacity grows, so binary search finds the first capacity that meets the limit.
+```python
+def shipWithinDays(weights, days):
+    def days_needed(capacity):  #@a
+        used, load = 1, 0  #@b
+        for weight in weights:  #@c
+            if load + weight > capacity:  #@d
+                used += 1  #@e
+                load = 0  #@f
+            load += weight  #@g
+        return used  #@h
+
+    lo, hi = max(weights), sum(weights)  #@i
+    while lo < hi:  #@j
+        mid = (lo + hi) // 2  #@k
+        if days_needed(mid) <= days:  #@l
+            hi = mid  #@m
+        else:
+            lo = mid + 1  #@n
+    return lo  #@o
+```
+```cpp
+class Solution {
+    int daysNeeded(vector<int>& weights, int capacity) {  //@a
+        int used = 1, load = 0;  //@b
+        for (int weight : weights) {  //@c
+            if (load + weight > capacity) {  //@d
+                used++;  //@e
+                load = 0;  //@f
+            }
+            load += weight;  //@g
+        }
+        return used;  //@h
+    }
+
+public:
+    int shipWithinDays(vector<int>& weights, int days) {
+        int lo = *max_element(weights.begin(), weights.end());  //@i
+        int hi = accumulate(weights.begin(), weights.end(), 0);  //@i
+        while (lo < hi) {  //@j
+            int mid = lo + (hi - lo) / 2;  //@k
+            if (daysNeeded(weights, mid) <= days)  //@l
+                hi = mid;  //@m
+            else
+                lo = mid + 1;  //@n
+        }
+        return lo;  //@o
+    }
+};
+```

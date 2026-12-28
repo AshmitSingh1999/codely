@@ -1,0 +1,74 @@
+{
+  "id": "trees-level-order-bfs",
+  "idea": "A queue visits nodes in order of depth, because children always join behind every node that is already waiting. If you read the queue's length before you start a row, that number is exactly the size of the row: everything in the queue is on this level, and everything added while you process it belongs to the next. So one inner loop handles one full level, and the row's list, sum, last node or width comes for free. Each node enters and leaves once, so the cost is O(n) time and O(width) space.",
+  "signals": [
+    "The output is grouped by level, or has one value per level",
+    "First, last, leftmost or rightmost node of each row",
+    "The width of a row, or a rule that depends on whether the level is odd or even",
+    "The nearest something from the root: BFS can stop at the first hit"
+  ],
+  "not_when": [
+    "The answer combines whole subtrees, such as height or sums below a node: use postorder.",
+    "You only need one value per level and the tree is wide but shallow: DFS that carries the depth uses O(height) space.",
+    "The tree is perfect or next links already exist, and O(1) space is asked for: walk the finished level through its next links."
+  ],
+  "template": {
+    "python": "def level_order(root):\n    rows = []\n    q = deque([root] if root else [])\n    while q:\n        row = []\n        for _ in range(len(q)):            # size is read once: exactly one level\n            node = q.popleft()\n            row.append(node.val)\n            if node.left:\n                q.append(node.left)        # belongs to the next level\n            if node.right:\n                q.append(node.right)\n        rows.append(row)                   # the level is complete here\n    return rows\n\ndef max_width(root):                       # same loop, the queue carries positions\n    best = 0\n    q = deque([(root, 0)] if root else [])\n    while q:\n        first = q[0][1]\n        last = q[-1][1]\n        best = max(best, last - first + 1)\n        for _ in range(len(q)):\n            node, i = q.popleft()\n            i -= first                     # restart at 0 so numbers stay small\n            if node.left:\n                q.append((node.left, 2 * i))\n            if node.right:\n                q.append((node.right, 2 * i + 1))\n    return best\n",
+    "cpp": "vector<vector<int>> levelOrder(TreeNode* root) {\n    vector<vector<int>> rows;\n    queue<TreeNode*> q;\n    if (root) q.push(root);\n    while (!q.empty()) {\n        vector<int> row;\n        for (int k = q.size(); k > 0; k--) {  // size is read once: exactly one level\n            TreeNode* node = q.front(); q.pop();\n            row.push_back(node->val);\n            if (node->left)\n                q.push(node->left);        // belongs to the next level\n            if (node->right)\n                q.push(node->right);\n        }\n        rows.push_back(row);               // the level is complete here\n    }\n    return rows;\n}\n\nint maxWidth(TreeNode* root) {             // same loop, the queue carries positions\n    unsigned long long best = 0;\n    queue<pair<TreeNode*, unsigned long long>> q;\n    if (root) q.push({root, 0});\n    while (!q.empty()) {\n        unsigned long long first = q.front().second;\n        unsigned long long last = q.back().second;\n        best = max(best, last - first + 1);\n        for (int k = q.size(); k > 0; k--) {\n            auto [node, i] = q.front(); q.pop();\n            i -= first;                    // restart at 0 so numbers stay small\n            if (node->left)\n                q.push({node->left, 2 * i});\n            if (node->right)\n                q.push({node->right, 2 * i + 1});\n        }\n    }\n    return (int)best;\n}\n"
+  },
+  "template_notes": "What varies: what you do with a node inside the row (append, add, compare with the previous one) and what you do when the row ends (store, reverse, overwrite). Sometimes the queue carries extra data such as a position. What never varies: read the size before the inner loop, take exactly that many nodes, and add children left then right. Most of these questions change only the two lines that touch row. Keep the traversal the same and change the output, even for zigzag.",
+  "pitfalls": [
+    "Calling q.size() in the C++ loop condition while pushing children: the bound grows and levels mix. Copy it first.",
+    "Forgetting the empty tree: pushing a null root crashes on the first pop.",
+    "Changing the order in which children are queued to get a zigzag. The next level then comes out wrong; reverse the finished row instead.",
+    "Width positions double at every level and overflow in a deep tree. Subtract the first position of each row."
+  ],
+  "base": "binary-tree-level-order-traversal",
+  "relations": [
+    {
+      "from": "binary-tree-level-order-traversal",
+      "to": "binary-tree-right-side-view",
+      "change": "keep only the last node per level"
+    },
+    {
+      "from": "binary-tree-level-order-traversal",
+      "to": "binary-tree-zigzag-level-order-traversal",
+      "change": "reverse every second row"
+    },
+    {
+      "from": "binary-tree-level-order-traversal",
+      "to": "binary-tree-level-order-traversal-ii",
+      "change": "reverse the list of rows at the end"
+    },
+    {
+      "from": "binary-tree-level-order-traversal",
+      "to": "level-order-sum",
+      "change": "add up a row instead of listing it"
+    },
+    {
+      "from": "level-order-sum",
+      "to": "deepest-leaves-sum",
+      "change": "overwrite the sum: only the last row counts"
+    },
+    {
+      "from": "binary-tree-level-order-traversal",
+      "to": "maximum-width-of-binary-tree",
+      "change": "queue positions 2i, 2i+1; compare the row's ends"
+    },
+    {
+      "from": "binary-tree-level-order-traversal",
+      "to": "populating-next-right-pointers-in-each-node-ii",
+      "change": "next links of finished row replace the queue"
+    },
+    {
+      "from": "binary-tree-zigzag-level-order-traversal",
+      "to": "reverse-odd-levels-of-binary-tree",
+      "change": "swap values inside the tree, not the output"
+    },
+    {
+      "from": "binary-tree-zigzag-level-order-traversal",
+      "to": "even-odd-tree",
+      "change": "level parity picks a validity check, not direction"
+    }
+  ]
+}

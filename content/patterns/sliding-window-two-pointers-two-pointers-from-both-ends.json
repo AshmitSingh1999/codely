@@ -1,0 +1,74 @@
+{
+  "id": "sliding-window-two-pointers-two-pointers-from-both-ends",
+  "idea": "Start with the widest pair and move one pointer inward at a time. A move is safe when you can prove that the element you drop cannot be part of any better answer with anything still between the pointers. In a sorted pair sum, if the smallest remaining plus the largest remaining is too small, the smallest is too small with every partner, so it goes. Each comparison rules out a whole row of pairs, which turns n^2 candidates into n steps.",
+  "signals": [
+    "A sorted array and a pair with a given sum or limit",
+    "Something must mirror from both ends: palindromes, reversing, swapping",
+    "The answer depends on two boundaries and is limited by the weaker one: walls, water, containers",
+    "The largest results sit at the ends of the array, as with squares of sorted numbers"
+  ],
+  "not_when": [
+    "The array is unsorted and you must return original indices: use a hash map of seen values.",
+    "You want the best contiguous stretch, where both ends move right: use a sliding window.",
+    "Moving either pointer could help: you have no elimination argument, so the technique would skip answers."
+  ],
+  "template": {
+    "python": "def pair_with_sum(a, target):      # a is sorted\n    l, r = 0, len(a) - 1\n    while l < r:                   # the answer, if any, lies in a[l..r]\n        s = a[l] + a[r]\n        if s == target:\n            return [l, r]\n        if s < target:\n            l += 1                 # a[l] is too small even with the largest\n        else:\n            r -= 1                 # a[r] is too big even with the smallest\n    return []\n",
+    "cpp": "vector<int> pairWithSum(vector<int>& a, int target) {  // a is sorted\n    int l = 0, r = (int)a.size() - 1;\n    while (l < r) {                // the answer, if any, lies in a[l..r]\n        int s = a[l] + a[r];\n        if (s == target)\n            return {l, r};\n        if (s < target)\n            l++;                   // a[l] is too small even with the largest\n        else\n            r--;                   // a[r] is too big even with the smallest\n    }\n    return {};\n}\n"
+  },
+  "template_notes": "What varies is the rule for choosing which pointer moves, and what you record before moving. Pair sum: compare with the target. Container: record the area, then move the shorter wall, because any narrower container that keeps it is no taller. Trapping rain water: advance the side with the lower running maximum, since that maximum alone fixes the water there. Palindrome and swap questions have no choice: both pointers move. What never varies: the pointers only move inward, and every move needs a one-sentence proof that nothing useful was dropped.",
+  "pitfalls": [
+    "Moving the taller wall in Container With Most Water: width falls and the height is still capped by the shorter wall.",
+    "Mixing up `l < r` and `l <= r`. Pairs need two different elements; Squares of a Sorted Array and Boats must also process the last single one.",
+    "In skip loops (non-letters, consonants), forgetting to test `l < r` again and running off the end.",
+    "Valid Palindrome II: greedily choosing one side to skip. Check both options; after the first mismatch each is one linear scan."
+  ],
+  "base": "two-sum-ii-input-array-is-sorted",
+  "relations": [
+    {
+      "from": "two-sum-ii-input-array-is-sorted",
+      "to": "container-with-most-water",
+      "change": "maximise area; always move the shorter wall"
+    },
+    {
+      "from": "container-with-most-water",
+      "to": "trapping-rain-water",
+      "change": "water per bar; carry running max per side"
+    },
+    {
+      "from": "two-sum-ii-input-array-is-sorted",
+      "to": "boats-to-save-people",
+      "change": "sort; heaviest always leaves, lightest if fits"
+    },
+    {
+      "from": "two-sum-ii-input-array-is-sorted",
+      "to": "squares-of-a-sorted-array",
+      "change": "take larger end; fill output from back"
+    },
+    {
+      "from": "two-sum-ii-input-array-is-sorted",
+      "to": "reverse-string",
+      "change": "no choice to make: swap, move both"
+    },
+    {
+      "from": "reverse-string",
+      "to": "reverse-vowels-of-a-string",
+      "change": "skip consonants on each side before swapping"
+    },
+    {
+      "from": "reverse-string",
+      "to": "valid-palindrome",
+      "change": "compare instead of swap; skip non-alphanumerics"
+    },
+    {
+      "from": "valid-palindrome",
+      "to": "valid-palindrome-ii",
+      "change": "first mismatch: try skipping left or right"
+    },
+    {
+      "from": "two-sum-ii-input-array-is-sorted",
+      "to": "longest-mountain-in-array",
+      "change": "not from ends: expand outward from peaks"
+    }
+  ]
+}

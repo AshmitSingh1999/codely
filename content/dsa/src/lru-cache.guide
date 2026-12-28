@@ -1,0 +1,221 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [["LRUCache", "put", "put", "get", "put", "get", "put"], [[2], [1, 10], [2, 20], [1], [3, 30], [2], [1, 11]]]}
+=== summary
+Build a cache with a fixed capacity. `get` returns a key's value or -1, `put` inserts or updates. When a new key does not fit, the key that has gone unused the longest is dropped. Both operations must take constant time on average.
+=== spot
+You need instant lookup by key and an ordering where any element can jump to the front. No single basic structure does both, so combine a hash map (find) with a doubly linked list (reorder).
+=== hints
+- Every `get` and every `put` changes which key was used most recently. List the things you need to do fast: find a key, move it to "most recent", and remove the least recent.
+- A hash map finds a key but has no order. A linked list has order but is slow to search. What if the map pointed straight at list nodes, and what must a node know to unlink itself in O(1)?
+- Keep nodes in a doubly linked list from most to least recent, between two sentinel nodes, plus a map from key to node. On access, unlink the node and reinsert it at the front. When inserting a new key at full capacity, remove the node before the tail sentinel and delete its key from the map.
+=== mistakes
+- Not storing the key inside the node. On eviction you have the node and need its key to clean up the map.
+- Evicting when `put` only updates an existing key. The size does not grow, so nothing should be dropped.
+- Forgetting that `get`, and `put` on an existing key, also count as use and must move the node to the front.
+- Using a singly linked list: unlinking then needs a search for the predecessor.
+=== followups
+- Use library types: `OrderedDict` with `move_to_end` and `popitem(last=False)` in Python; `std::list` with `splice` plus a map of iterators in C++.
+- Evict the least frequently used key instead (LC 460).
+- Make it thread-safe: even `get` writes to the list, so a read lock is not enough. Discuss one mutex versus splitting the cache into shards.
+- Add expiry times: check on read, and clean up lazily or with a heap ordered by expiry.
+=== cases
+[["LRUCache", "put", "put", "get", "put", "get", "put", "get", "get", "get"], [[2], [1, 1], [2, 2], [1], [3, 3], [2], [4, 4], [1], [3], [4]]] => [null, null, null, 1, null, -1, null, -1, 3, 4]
+[["LRUCache", "put", "put", "get", "get"], [[1], [1, 5], [2, 6], [1], [2]]] => [null, null, null, -1, 6]
+[["LRUCache", "put", "put", "put", "put", "get", "get", "get"], [[2], [1, 1], [2, 2], [1, 9], [3, 3], [1], [2], [3]]] => [null, null, null, null, null, 9, -1, 3]
+[["LRUCache", "get"], [[3], [7]]] => [null, -1]
+=== gen
+```python
+def gen(rng):
+    ops, args = ["LRUCache"], [[rng.randint(1, 4)]]
+    for _ in range(rng.randint(1, 24)):
+        if rng.random() < 0.5:
+            ops.append("get")
+            args.append([rng.randint(0, 6)])
+        else:
+            ops.append("put")
+            args.append([rng.randint(0, 6), rng.randint(0, 50)])
+    return [ops, args]
+```
+=== driver
+```python
+def run(ops, args):
+    obj, results = None, []
+    for op, a in zip(ops, args):
+        if op == "LRUCache":
+            obj = LRUCache(*a)
+            results.append(None)
+        else:
+            results.append(getattr(obj, op)(*a))
+    return results
+```
+```cpp
+struct Out { bool isNull; int value; };
+void put(ostream& o, const Out& x) { if (x.isNull) o << "null"; else o << x.value; }
+class Driver {
+public:
+    vector<Out> run(vector<string> ops, vector<vector<int>> args) {
+        LRUCache obj(args[0][0]);
+        vector<Out> results;
+        for (size_t i = 0; i < ops.size(); i++) {
+            Out r{true, 0};
+            if (ops[i] == "put") obj.put(args[i][0], args[i][1]);
+            else if (ops[i] == "get") r = {false, obj.get(args[i][0])};
+            results.push_back(r);
+        }
+        return results;
+    }
+};
+```
+=== approach | Brute force: a list in order of use | O(capacity) per operation | O(capacity)
+Keep [key, value] pairs from least to most recently used. Every operation searches the list, and moving an entry to the end shifts the ones after it.
+```python
+class LRUCache:
+    def __init__(self, capacity):
+        self.capacity = capacity  #@a
+        self.items = []  #@b
+
+    def get(self, key):
+        for i in range(len(self.items)):  #@c
+            if self.items[i][0] == key:  #@d
+                item = self.items.pop(i)  #@e
+                self.items.append(item)  #@f
+                return item[1]  #@g
+        return -1  #@h
+
+    def put(self, key, value):
+        for i in range(len(self.items)):  #@i
+            if self.items[i][0] == key:  #@j
+                self.items.pop(i)  #@k
+                break  #@l
+        if len(self.items) == self.capacity:  #@m
+            self.items.pop(0)  #@n
+        self.items.append([key, value])  #@o
+```
+```cpp
+class LRUCache {
+    int capacity;
+    vector<pair<int, int>> items;  //@b
+public:
+    LRUCache(int capacity) : capacity(capacity) {}  //@a
+    int get(int key) {
+        for (int i = 0; i < (int)items.size(); i++) {  //@c
+            if (items[i].first == key) {  //@d
+                pair<int, int> item = items[i];  //@e
+                items.erase(items.begin() + i);  //@e
+                items.push_back(item);  //@f
+                return item.second;  //@g
+            }
+        }
+        return -1;  //@h
+    }
+    void put(int key, int value) {
+        for (int i = 0; i < (int)items.size(); i++) {  //@i
+            if (items[i].first == key) {  //@j
+                items.erase(items.begin() + i);  //@k
+                break;  //@l
+            }
+        }
+        if ((int)items.size() == capacity)  //@m
+            items.erase(items.begin());  //@n
+        items.push_back({key, value});  //@o
+    }
+};
+```
+=== approach | Hash map plus doubly linked list | O(1) average per operation | O(capacity)
+The map jumps straight to a node; the `prev` and `next` links let that node leave its place without a search. The front is the most recent, the back is next to be evicted, and the two sentinels remove every empty-list special case. `OrderedDict` (Python) and `std::list` (C++) package the same idea, but interviewers usually want the list written by hand. In the Python code, `Node` extends `ListNode` only so the dry run can draw the chain (it shows values, with 0 at each sentinel); a plain class works the same.
+```python
+class Node(ListNode):
+    key = val = 0
+    prev = next = None
+
+
+class LRUCache:
+    def __init__(self, capacity):
+        self.capacity = capacity  #@a
+        self.nodes = {}  #@b
+        self.head = Node()  #@c
+        self.tail = Node()  #@d
+        self.head.next = self.tail  #@e
+        self.tail.prev = self.head  #@f
+
+    def unlink(self, node):
+        node.prev.next = node.next  #@g
+        node.next.prev = node.prev  #@h
+
+    def add_front(self, node):
+        node.prev = self.head  #@i
+        node.next = self.head.next  #@j
+        self.head.next.prev = node  #@k
+        self.head.next = node  #@l
+
+    def get(self, key):
+        if key not in self.nodes:  #@m
+            return -1  #@n
+        node = self.nodes[key]  #@o
+        self.unlink(node)  #@p
+        self.add_front(node)  #@q
+        return node.val  #@r
+
+    def put(self, key, value):
+        if key in self.nodes:  #@s
+            self.unlink(self.nodes[key])  #@t
+        elif len(self.nodes) == self.capacity:  #@u
+            oldest = self.tail.prev  #@v
+            self.unlink(oldest)  #@w
+            del self.nodes[oldest.key]  #@x
+        node = Node()  #@y
+        node.key, node.val = key, value  #@z
+        self.nodes[key] = node  #@aa
+        self.add_front(node)  #@ab
+```
+```cpp
+struct Node {
+    int key = 0, val = 0;
+    Node *prev = nullptr, *next = nullptr;
+};
+
+class LRUCache {
+    int capacity;
+    unordered_map<int, Node*> nodes;  //@b
+    Node* head = new Node();  //@c
+    Node* tail = new Node();  //@d
+
+    void unlink(Node* node) {
+        node->prev->next = node->next;  //@g
+        node->next->prev = node->prev;  //@h
+    }
+    void addFront(Node* node) {
+        node->prev = head;  //@i
+        node->next = head->next;  //@j
+        head->next->prev = node;  //@k
+        head->next = node;  //@l
+    }
+public:
+    LRUCache(int capacity) : capacity(capacity) {  //@a
+        head->next = tail;  //@e
+        tail->prev = head;  //@f
+    }
+    int get(int key) {
+        if (!nodes.count(key))  //@m
+            return -1;  //@n
+        Node* node = nodes[key];  //@o
+        unlink(node);  //@p
+        addFront(node);  //@q
+        return node->val;  //@r
+    }
+    void put(int key, int value) {
+        if (nodes.count(key)) {  //@s
+            unlink(nodes[key]);  //@t
+        } else if ((int)nodes.size() == capacity) {  //@u
+            Node* oldest = tail->prev;  //@v
+            unlink(oldest);  //@w
+            nodes.erase(oldest->key);  //@x
+        }
+        Node* node = new Node();  //@y
+        node->key = key;  //@z
+        node->val = value;  //@z
+        nodes[key] = node;  //@aa
+        addFront(node);  //@ab
+    }
+};
+```

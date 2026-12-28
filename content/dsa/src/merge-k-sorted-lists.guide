@@ -1,0 +1,176 @@
+=== meta
+{"entry": "mergeKLists", "sample": [[[1, 4, 6], [1, 5], [2, 4]]], "types": ["lists"], "ret": "list"}
+=== summary
+You are given k linked lists, each already in ascending order. Join all their nodes into one ascending list. Some lists, or the whole collection, may be empty.
+=== spot
+Several sorted sources, one sorted output. At any moment only the front of each source can be the next smallest item, so you repeatedly need the minimum of k changing candidates. That is the heap-based k-way merge.
+=== hints
+- The first node of the answer must be the first node of some input list. After you take it, which nodes can come second?
+- Only one node per list is ever a candidate, and one candidate changes per step. Which structure gives the smallest of k items, and accepts a replacement, in O(log k)?
+- Put the front node of every non-empty list into a min-heap ordered by value. Repeatedly remove the smallest, attach it to the end of the answer, and add the node that followed it in its own list. Stop when the heap is empty.
+=== mistakes
+- Pushing `(value, node)` in Python. When two values tie, Python compares the nodes and raises a TypeError. A list index between them breaks the tie.
+- Pushing the front of an empty list, or pushing `node.next` without checking that it exists.
+- Putting every node in the heap at the start. The answer is still right, but the heap grows to N and you lose the O(log k) step.
+- Folding the lists into one accumulated result, one at a time. Early nodes are walked again in every merge, giving O(k·N).
+=== followups
+- Sources are files too large for memory: the same heap works while holding one buffered record per file. This is the merge phase of an external sort.
+- Smallest range that covers a number from each list (LC 632): the same heap, plus the largest value currently in it.
+- K-th smallest value in a matrix with sorted rows (LC 378): treat each row as a list and stop after k removals.
+- No extra heap allowed: merge lists in pairs, as in the second approach.
+=== cases
+[[[1, 4, 5], [1, 3, 4], [2, 6]]] => [1, 1, 2, 3, 4, 4, 5, 6]
+[[]] => []
+[[[]]] => []
+[[[], [2], [], [-1, 3]]] => [-1, 2, 3]
+[[[5]]] => [5]
+[[[2, 2], [2], [2, 2]]] => [2, 2, 2, 2, 2]
+[[[7, 8], [4, 5], [1, 2]]] => [1, 2, 4, 5, 7, 8]
+=== gen
+```python
+def gen(rng):
+    k = rng.randint(0, 6)
+    return [[sorted(rng.randint(-9, 9) for _ in range(rng.randint(0, 5))) for _ in range(k)]]
+```
+=== approach | Brute force: collect and sort | O(N log N) | O(N)
+Ignore that the lists are sorted: copy out all N values, sort them, and build a new list. Simple, but it throws away the order you were given.
+```python
+def mergeKLists(lists):
+    values = []  #@a
+    for head in lists:  #@b
+        node = head  #@c
+        while node:  #@d
+            values.append(node.val)  #@e
+            node = node.next  #@f
+    values.sort()  #@g
+    dummy = tail = ListNode()  #@h
+    for x in values:  #@i
+        tail.next = ListNode(x)  #@j
+        tail = tail.next  #@k
+    return dummy.next  #@l
+```
+```cpp
+class Solution {
+public:
+    ListNode* mergeKLists(vector<ListNode*>& lists) {
+        vector<int> values;  //@a
+        for (ListNode* head : lists) {  //@b
+            ListNode* node = head;  //@c
+            while (node) {  //@d
+                values.push_back(node->val);  //@e
+                node = node->next;  //@f
+            }
+        }
+        sort(values.begin(), values.end());  //@g
+        ListNode dummy;  //@h
+        ListNode* tail = &dummy;  //@h
+        for (int x : values) {  //@i
+            tail->next = new ListNode(x);  //@j
+            tail = tail->next;  //@k
+        }
+        return dummy.next;  //@l
+    }
+};
+```
+=== approach | Merge in pairs | O(N log k) | O(1)
+Merge neighbouring lists two at a time, like the upper levels of merge sort. Each round halves the number of lists, so there are about log k rounds and every node is handled at most once per round. It relinks existing nodes and needs no heap.
+```python
+def mergeTwo(a, b):
+    dummy = tail = ListNode()  #@a
+    while a and b:  #@b
+        if a.val <= b.val:  #@c
+            tail.next = a  #@d
+            a = a.next  #@e
+        else:
+            tail.next = b  #@f
+            b = b.next  #@g
+        tail = tail.next  #@h
+    tail.next = a or b  #@i
+    return dummy.next  #@j
+
+
+def mergeKLists(lists):
+    if not lists:  #@k
+        return None  #@l
+    gap = 1  #@m
+    while gap < len(lists):  #@n
+        for i in range(0, len(lists) - gap, 2 * gap):  #@o
+            lists[i] = mergeTwo(lists[i], lists[i + gap])  #@p
+        gap *= 2  #@q
+    return lists[0]  #@r
+```
+```cpp
+class Solution {
+    ListNode* mergeTwo(ListNode* a, ListNode* b) {
+        ListNode dummy;  //@a
+        ListNode* tail = &dummy;  //@a
+        while (a && b) {  //@b
+            if (a->val <= b->val) {  //@c
+                tail->next = a;  //@d
+                a = a->next;  //@e
+            } else {
+                tail->next = b;  //@f
+                b = b->next;  //@g
+            }
+            tail = tail->next;  //@h
+        }
+        tail->next = a ? a : b;  //@i
+        return dummy.next;  //@j
+    }
+
+public:
+    ListNode* mergeKLists(vector<ListNode*>& lists) {
+        if (lists.empty())  //@k
+            return nullptr;  //@l
+        int k = lists.size();
+        int gap = 1;  //@m
+        while (gap < k) {  //@n
+            for (int i = 0; i + gap < k; i += 2 * gap)  //@o
+                lists[i] = mergeTwo(lists[i], lists[i + gap]);  //@p
+            gap *= 2;  //@q
+        }
+        return lists[0];  //@r
+    }
+};
+```
+=== approach | Min-heap of list fronts | O(N log k) | O(k)
+The heap holds at most one node per list: the first one not yet used. The smallest of them is always the next output node, and its successor takes its place. The same time bound as pairwise merging, but it also works when the sources are streams, because it only looks at their fronts.
+```python
+def mergeKLists(lists):
+    heap = []  #@a
+    for i, head in enumerate(lists):  #@b
+        if head:  #@c
+            heappush(heap, (head.val, i, head))  #@d
+    dummy = tail = ListNode()  #@e
+    while heap:  #@f
+        val, i, node = heappop(heap)  #@g
+        tail.next = node  #@h
+        tail = node  #@i
+        if node.next:  #@j
+            heappush(heap, (node.next.val, i, node.next))  #@k
+    return dummy.next  #@l
+```
+```cpp
+class Solution {
+public:
+    ListNode* mergeKLists(vector<ListNode*>& lists) {
+        using Item = tuple<int, int, ListNode*>;  // value, list index, node
+        priority_queue<Item, vector<Item>, greater<Item>> heap;  //@a
+        for (int i = 0; i < (int)lists.size(); i++) {  //@b
+            if (lists[i])  //@c
+                heap.push({lists[i]->val, i, lists[i]});  //@d
+        }
+        ListNode dummy;  //@e
+        ListNode* tail = &dummy;  //@e
+        while (!heap.empty()) {  //@f
+            auto [val, i, node] = heap.top();  //@g
+            heap.pop();  //@g
+            tail->next = node;  //@h
+            tail = node;  //@i
+            if (node->next)  //@j
+                heap.push({node->next->val, i, node->next});  //@k
+        }
+        return dummy.next;  //@l
+    }
+};
+```

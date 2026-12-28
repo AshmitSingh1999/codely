@@ -1,0 +1,98 @@
+=== meta
+{"entry": "lengthOfLongestSubstring", "sample": ["abcbda"], "view": {"s": ["i", "j", "left", "right"]}}
+=== summary
+Find the length of the longest contiguous piece of a string in which no character appears twice.
+=== spot
+"Longest contiguous piece that satisfies a rule", where adding a character can only break the rule and dropping one from the left can only repair it. That one-way behaviour is the signature of a variable-size sliding window.
+=== hints
+- Suppose a piece has no repeats and you add one more character on the right. What is the only way it can become invalid?
+- When the new character is already inside the piece, no valid piece ending here can include the earlier copy. The left edge can jump straight past it.
+- Sweep the right edge while remembering the last position of every character. If the new character's last position is inside the window, move the left edge just after it. Record the position, then compare the window's length with the best.
+=== mistakes
+- Moving the left edge back to an old position. In `abba` the final `a` was last seen before the window, so that record must be ignored.
+- Clearing the window completely on a repeat, which throws away characters that are still valid. `dvdf` is the classic failure: the answer is 3, not 2.
+- Treating the problem as a subsequence. Characters may not be skipped.
+=== followups
+- Allow at most k distinct characters: keep counts and shrink from the left until the rule holds again (LC 340).
+- Allow each character up to twice: replace last positions with counts, because one jump is no longer enough.
+- Return the piece itself: store the left edge whenever the best length improves.
+=== cases
+["abcabcbb"] => 3
+["bbbbb"] => 1
+["pwwkew"] => 3
+[""] => 0
+[" "] => 1
+["abba"] => 2
+["dvdf"] => 3
+["abcbda"] => 4
+=== gen
+```python
+def gen(rng):
+    letters = "abcde 1"[:rng.randint(2, 7)]
+    return ["".join(rng.choice(letters) for _ in range(rng.randint(0, 14)))]
+```
+=== approach | Brute force: extend from every start | O(n · min(n, k)) for alphabet size k | O(min(n, k))
+For each start, extend until a character repeats. The next start then rebuilds almost the same set from nothing, and that is the waste to remove.
+```python
+def lengthOfLongestSubstring(s):
+    best = 0  #@a
+    for i in range(len(s)):  #@b
+        window = set()  #@c
+        for j in range(i, len(s)):  #@d
+            if s[j] in window:  #@e
+                break  #@f
+            window.add(s[j])  #@g
+            best = max(best, j - i + 1)  #@h
+    return best  #@i
+```
+```cpp
+class Solution {
+public:
+    int lengthOfLongestSubstring(string s) {
+        int best = 0;  //@a
+        for (int i = 0; i < (int)s.size(); i++) {  //@b
+            unordered_set<char> window;  //@c
+            for (int j = i; j < (int)s.size(); j++) {  //@d
+                if (window.count(s[j]))  //@e
+                    break;  //@f
+                window.insert(s[j]);  //@g
+                best = max(best, j - i + 1);  //@h
+            }
+        }
+        return best;  //@i
+    }
+};
+```
+=== approach | Sliding window with last positions | O(n) | O(min(n, k)) for alphabet size k
+The window always holds a piece without repeats. A repeat inside it moves the left edge just past the earlier copy, and a repeat from before the window is ignored, as the final `a` in the dry run shows.
+```python
+def lengthOfLongestSubstring(s):
+    last = {}  #@a
+    left = 0  #@b
+    best = 0  #@c
+    for right in range(len(s)):  #@d
+        ch = s[right]  #@e
+        if ch in last and last[ch] >= left:  #@f
+            left = last[ch] + 1  #@g
+        last[ch] = right  #@h
+        best = max(best, right - left + 1)  #@i
+    return best  #@j
+```
+```cpp
+class Solution {
+public:
+    int lengthOfLongestSubstring(string s) {
+        unordered_map<char, int> last;  //@a
+        int left = 0;  //@b
+        int best = 0;  //@c
+        for (int right = 0; right < (int)s.size(); right++) {  //@d
+            char ch = s[right];  //@e
+            if (last.count(ch) && last[ch] >= left)  //@f
+                left = last[ch] + 1;  //@g
+            last[ch] = right;  //@h
+            best = max(best, right - left + 1);  //@i
+        }
+        return best;  //@j
+    }
+};
+```

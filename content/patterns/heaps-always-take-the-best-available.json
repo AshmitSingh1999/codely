@@ -1,0 +1,75 @@
+{
+  "id": "heaps-always-take-the-best-available",
+  "idea": "Some choices become available over time, and at each step you want the best one you can use now. Sort the options by when they unlock, move the unlocked ones into a heap, and pop the best. Greedy is safe when options that are not chosen stay available: an exchange argument shows that swapping the best option into an earlier step never makes a plan worse. The heap also allows you to delay a decision. Keep passing things you could have used, and only take the best of them when you are forced to. When an item must rest before reuse, hold it outside the heap until it is allowed again.",
+  "signals": [
+    "At each step pick the largest, cheapest or shortest of what is available now",
+    "Options unlock with time, distance or money",
+    "Arrange items so that equal ones are not adjacent, or have a cooldown",
+    "Fewest stops or refills: decide late which earlier option you should have used",
+    "You have a limited number of a strong resource, such as ladders, and want to use it on the worst cases"
+  ],
+  "not_when": [
+    "Nothing unlocks and nothing goes back in: one sort is enough.",
+    "Taking an option blocks others, for example overlapping weighted jobs: the best now can be wrong later. Use DP.",
+    "You only need the number of slots in Task Scheduler: a formula using the largest count takes O(n)."
+  ],
+  "template": {
+    "python": "def ipo(k, w, profits, capital):           # options unlock as w grows\n    order = sorted(range(len(profits)), key=lambda i: capital[i])\n    heap, i = [], 0\n    for _ in range(k):\n        while i < len(order) and capital[order[i]] <= w:\n            heapq.heappush(heap, -profits[order[i]])   # unlock (negated: max-heap)\n            i += 1\n        if not heap:\n            break                          # nothing is available\n        w += -heapq.heappop(heap)          # take the best available\n    return w\n\ndef reorganize(s):                         # no two equal letters together\n    heap = [(-c, ch) for ch, c in Counter(s).items()]\n    heapq.heapify(heap)\n    out, held = [], None                   # held: just used, not allowed yet\n    while heap:\n        c, ch = heapq.heappop(heap)        # most copies left\n        out.append(ch)\n        if held:\n            heapq.heappush(heap, held)     # allowed again from the next step\n        held = (c + 1, ch) if c + 1 < 0 else None\n    return \"\" if held else \"\".join(out)    # copies left over: impossible\n",
+    "cpp": "int ipo(int k, int w, vector<int>& profits, vector<int>& capital) {  // options unlock as w grows\n    vector<int> order(profits.size());\n    iota(order.begin(), order.end(), 0);\n    sort(order.begin(), order.end(), [&](int a, int b) { return capital[a] < capital[b]; });\n    priority_queue<int> heap;\n    size_t i = 0;\n    for (int step = 0; step < k; step++) {\n        while (i < order.size() && capital[order[i]] <= w) {\n            heap.push(profits[order[i]]);  // unlock\n            i++;\n        }\n        if (heap.empty())\n            break;                         // nothing is available\n        w += heap.top(); heap.pop();       // take the best available\n    }\n    return w;\n}\n\nstring reorganize(const string& s) {       // no two equal letters together\n    unordered_map<char, int> count;\n    for (char ch : s)\n        count[ch]++;\n    priority_queue<pair<int, char>> heap;\n    for (auto& [ch, c] : count)\n        heap.push({c, ch});\n    string out;\n    pair<int, char> held{0, ' '};          // held: just used, not allowed yet\n    while (!heap.empty()) {\n        auto [c, ch] = heap.top(); heap.pop();  // most copies left\n        out += ch;\n        if (held.first > 0)\n            heap.push(held);               // allowed again from the next step\n        held = {c - 1, ch};\n    }\n    return held.first > 0 ? \"\" : out;      // copies left over: impossible\n}\n"
+  },
+  "template_notes": "What varies: what unlocks an option (money, distance, time, the end of a cooldown), what 'best' means, and when you pop: every step, or only when you are stuck. What never varies: unlock everything you can before you pop, and pop only from what is unlocked. There are two families here. In one, options are used once and a sorted pointer feeds the heap. In the other, items are counts that go back in after a rest. Before coding, say what the heap contains and why an option you skip now is still usable later.",
+  "pitfalls": [
+    "Popping before every newly unlocked option has been pushed: a better one may be missing from the heap.",
+    "Single-Threaded CPU: when the heap is empty, jump the clock to the next arrival instead of stepping by one.",
+    "Putting an item back in the heap in the same step you used it, which makes it adjacent to itself.",
+    "Refuelling: count a stop only when you run short, and remember the final stretch to the target after the last station."
+  ],
+  "base": "last-stone-weight",
+  "relations": [
+    {
+      "from": "last-stone-weight",
+      "to": "ipo",
+      "change": "options unlock once capital covers their cost"
+    },
+    {
+      "from": "ipo",
+      "to": "minimum-number-of-refueling-stops",
+      "change": "unlock by distance; pop only when fuel fails"
+    },
+    {
+      "from": "ipo",
+      "to": "single-threaded-cpu",
+      "change": "unlock by arrival time; take the shortest task"
+    },
+    {
+      "from": "ipo",
+      "to": "maximum-subsequence-score",
+      "change": "sort fixes the minimum; keep k largest instead"
+    },
+    {
+      "from": "minimum-number-of-refueling-stops",
+      "to": "furthest-building-you-can-reach",
+      "change": "short of ladders: pay the smallest climb instead"
+    },
+    {
+      "from": "last-stone-weight",
+      "to": "reorganize-string",
+      "change": "heap of counts; last used letter waits"
+    },
+    {
+      "from": "reorganize-string",
+      "to": "distant-barcodes",
+      "change": "numbers, not letters; an answer always exists"
+    },
+    {
+      "from": "reorganize-string",
+      "to": "task-scheduler",
+      "change": "wait is n slots, and idling is allowed"
+    },
+    {
+      "from": "reorganize-string",
+      "to": "longest-happy-string",
+      "change": "two in a row allowed; leftovers are fine"
+    }
+  ]
+}

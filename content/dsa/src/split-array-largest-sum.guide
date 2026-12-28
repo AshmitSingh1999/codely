@@ -1,0 +1,160 @@
+=== meta
+{"entry": "splitArray", "sample": [[3, 6, 2, 7], 2], "view": {"nums": ["start", "end"], "dp": [["parts", "i"]]}}
+=== summary
+Cut an array of non-negative numbers into exactly `k` non-empty contiguous parts so that the largest part sum is as small as possible. Return that sum.
+=== spot
+"Minimise the maximum" over contiguous parts. Choosing the cuts directly is hard, but if you fix a limit on the part sum, counting the parts you need is one greedy pass. That swap is binary search on the answer.
+=== hints
+- Do not look for the cuts. Instead assume a limit L that no part may exceed: how few parts can you get away with?
+- Raising the limit never increases the number of parts needed. So limits split into "needs too many parts" and then "fine", and the answer is the first fine one.
+- Search between the largest single number and the total sum. For the middle limit, extend the current part until the next number would break the limit, then start a new one. If at most `k` parts were needed, lower the limit; otherwise raise it.
+=== mistakes
+- Requiring exactly `k` parts in the check. Using fewer is fine, because a part with several numbers can be cut further without raising the maximum.
+- Setting the lower limit to 0 or to the average. It must be at least the largest number, or some number fits in no part.
+- Worrying that the search may land on a sum no part has. The first limit that works is always a real part sum, because otherwise a limit one smaller would work too.
+=== followups
+- Numbers can be negative: the greedy check and the monotone property break, so use the DP.
+- Maximise the smallest part instead (LC 1231, Divide Chocolate): same search, mirrored check.
+- Return the cuts: run the greedy pass once more at the final limit, then cut further if it used fewer than `k` parts.
+=== cases
+[[7, 2, 5, 10, 8], 2] => 18
+[[1, 2, 3, 4, 5], 2] => 9
+[[1, 4, 4], 3] => 4
+[[5], 1] => 5
+[[0, 0, 0], 2] => 0
+[[2, 3, 1, 2, 4, 3], 1] => 15
+[[1, 1, 9, 1, 1], 4] => 9
+=== gen
+```python
+def gen(rng):
+    a = [rng.randint(0, 12) for _ in range(rng.randint(1, 8))]
+    return [a, rng.randint(1, len(a))]
+```
+=== approach | Brute force: try every first cut | O(n · C(n, k)) | O(k)
+Choose where the first part ends, solve the rest with one part fewer, and keep the best result. The same suffixes are solved again and again.
+```python
+def splitArray(nums, k):
+    def best(start, parts):  #@a
+        if parts == 1:  #@b
+            return sum(nums[start:])  #@c
+        answer = inf  #@d
+        total = 0  #@e
+        for end in range(start, len(nums) - parts + 1):  #@f
+            total += nums[end]  #@g
+            rest = best(end + 1, parts - 1)  #@h
+            answer = min(answer, max(total, rest))  #@i
+        return answer  #@j
+
+    return best(0, k)  #@k
+```
+```cpp
+class Solution {
+    int best(vector<int>& nums, int start, int parts) {  //@a
+        if (parts == 1)  //@b
+            return accumulate(nums.begin() + start, nums.end(), 0);  //@c
+        int answer = INT_MAX;  //@d
+        int total = 0;  //@e
+        for (int end = start; end <= (int)nums.size() - parts; end++) {  //@f
+            total += nums[end];  //@g
+            int rest = best(nums, end + 1, parts - 1);  //@h
+            answer = min(answer, max(total, rest));  //@i
+        }
+        return answer;  //@j
+    }
+
+public:
+    int splitArray(vector<int>& nums, int k) {
+        return best(nums, 0, k);  //@k
+    }
+};
+```
+=== approach | DP over prefixes | O(k · n²) | O(k · n)
+Store each subproblem once: `dp[parts][i]` is the best result for the first `i` numbers cut into `parts` parts. The last part covers positions `j` to `i - 1`. This is the version that still works with negative numbers.
+```python
+def splitArray(nums, k):
+    n = len(nums)  #@a
+    prefix = [0] * (n + 1)  #@b
+    for i in range(n):  #@c
+        prefix[i + 1] = prefix[i] + nums[i]  #@d
+    dp = [[inf] * (n + 1) for _ in range(k + 1)]  #@e
+    dp[0][0] = 0  #@f
+    for parts in range(1, k + 1):  #@g
+        for i in range(parts, n + 1):  #@h
+            for j in range(parts - 1, i):  #@i
+                last = prefix[i] - prefix[j]  #@j
+                dp[parts][i] = min(dp[parts][i], max(dp[parts - 1][j], last))  #@k
+    return dp[k][n]  #@l
+```
+```cpp
+class Solution {
+public:
+    int splitArray(vector<int>& nums, int k) {
+        int n = nums.size();  //@a
+        vector<int> prefix(n + 1, 0);  //@b
+        for (int i = 0; i < n; i++)  //@c
+            prefix[i + 1] = prefix[i] + nums[i];  //@d
+        vector<vector<int>> dp(k + 1, vector<int>(n + 1, INT_MAX));  //@e
+        dp[0][0] = 0;  //@f
+        for (int parts = 1; parts <= k; parts++) {  //@g
+            for (int i = parts; i <= n; i++) {  //@h
+                for (int j = parts - 1; j < i; j++) {  //@i
+                    int last = prefix[i] - prefix[j];  //@j
+                    dp[parts][i] = min(dp[parts][i], max(dp[parts - 1][j], last));  //@k
+                }
+            }
+        }
+        return dp[k][n];  //@l
+    }
+};
+```
+=== approach | Binary search on the limit | O(n log S) | O(1)
+S is the total sum. Filling each part as far as the limit allows gives the fewest parts, and that count only falls as the limit rises. Binary search finds the smallest limit that needs at most `k` parts.
+```python
+def splitArray(nums, k):
+    def parts_needed(limit):  #@a
+        parts, total = 1, 0  #@b
+        for num in nums:  #@c
+            if total + num > limit:  #@d
+                parts += 1  #@e
+                total = 0  #@f
+            total += num  #@g
+        return parts  #@h
+
+    lo, hi = max(nums), sum(nums)  #@i
+    while lo < hi:  #@j
+        mid = (lo + hi) // 2  #@k
+        if parts_needed(mid) <= k:  #@l
+            hi = mid  #@m
+        else:
+            lo = mid + 1  #@n
+    return lo  #@o
+```
+```cpp
+class Solution {
+    int partsNeeded(vector<int>& nums, int limit) {  //@a
+        int parts = 1, total = 0;  //@b
+        for (int num : nums) {  //@c
+            if (total + num > limit) {  //@d
+                parts++;  //@e
+                total = 0;  //@f
+            }
+            total += num;  //@g
+        }
+        return parts;  //@h
+    }
+
+public:
+    int splitArray(vector<int>& nums, int k) {
+        int lo = *max_element(nums.begin(), nums.end());  //@i
+        int hi = accumulate(nums.begin(), nums.end(), 0);  //@i
+        while (lo < hi) {  //@j
+            int mid = lo + (hi - lo) / 2;  //@k
+            if (partsNeeded(nums, mid) <= k)  //@l
+                hi = mid;  //@m
+            else
+                lo = mid + 1;  //@n
+        }
+        return lo;  //@o
+    }
+};
+```

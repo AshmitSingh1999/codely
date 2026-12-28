@@ -1,0 +1,74 @@
+{
+  "id": "trees-bst-use-the-sorted-order",
+  "idea": "In a binary search tree everything on the left is smaller and everything on the right is larger. This gives you two tools. For a search, one comparison rules out a whole subtree, so you follow a single path and pay O(h). For anything about order, an inorder walk (left, node, right) visits values in sorted order, so the question becomes one about a sorted array, and comparing with just the previous value is enough. The rule applies to whole subtrees, not only to parent and child, so when you validate, each node must fit between bounds set by all its ancestors.",
+  "signals": [
+    "The statement says binary search tree, or asks if a tree is one",
+    "K-th smallest, closest pair of values, next larger value",
+    "Find, insert or delete one value, faster than visiting every node",
+    "Values inside a range [low, high]",
+    "The same task would be easy on a sorted array"
+  ],
+  "not_when": [
+    "The tree is a plain binary tree with no ordering: one comparison rules out nothing, so you must visit both sides.",
+    "You need sorted order with many inserts in an interview: use a balanced structure (std::map, sortedcontainers), because a plain BST can become a chain."
+  ],
+  "template": {
+    "python": "def search(node, target):                  # one path down: O(h)\n    while node and node.val != target:\n        node = node.left if target < node.val else node.right\n    return node\n\ndef is_valid_bst(root):                    # bounds come from all ancestors\n    def go(node, low, high):\n        if not node:\n            return True\n        if not low < node.val < high:\n            return False\n        return go(node.left, low, node.val) and go(node.right, node.val, high)\n    return go(root, -inf, inf)\n\ndef kth_smallest(root, k):                 # inorder with a stack: sorted order\n    stack, node = [], root\n    while stack or node:\n        while node:                        # go to the smallest value not yet visited\n            stack.append(node)\n            node = node.left\n        node = stack.pop()                 # visit: next value in sorted order\n        k -= 1\n        if k == 0:\n            return node.val\n        node = node.right\n    return -1\n",
+    "cpp": "TreeNode* search(TreeNode* node, int target) {  // one path down: O(h)\n    while (node && node->val != target)\n        node = target < node->val ? node->left : node->right;\n    return node;\n}\n\nbool isValidBST(TreeNode* root) {          // bounds come from all ancestors\n    function<bool(TreeNode*, long long, long long)> go = [&](TreeNode* node, long long low, long long high) {\n        if (!node)\n            return true;\n        if (!(low < node->val && node->val < high))\n            return false;\n        return go(node->left, low, node->val) && go(node->right, node->val, high);\n    };\n    return go(root, LLONG_MIN, LLONG_MAX);\n}\n\nint kthSmallest(TreeNode* root, int k) {   // inorder with a stack: sorted order\n    stack<TreeNode*> st;\n    TreeNode* node = root;\n    while (!st.empty() || node) {\n        while (node) {                     // go to the smallest value not yet visited\n            st.push(node);\n            node = node->left;\n        }\n        node = st.top(); st.pop();         // visit: next value in sorted order\n        if (--k == 0)\n            return node->val;\n        node = node->right;\n    }\n    return -1;\n}\n"
+  },
+  "template_notes": "What varies: which tool you use, and the visit line. Choose one-way search when you can say which side the answer is on. Choose inorder when neighbours in sorted order matter; then the visit line compares with a previous value (gap, equal run, wrong order), counts down, or pauses. What never varies: the inorder walk itself and the strict ordering. The stack version is worth memorising, because it can stop early and pause between calls; the BST iterator is this loop cut in half.",
+  "pitfalls": [
+    "Validating only parent against child. In [5,4,6,null,null,3,7] each child fits its parent, but 3 sits in the right subtree of 5.",
+    "Using INT_MIN and INT_MAX as bounds in C++: nodes may hold those values. Use long long or null pointers.",
+    "Saying O(log n) for search. It is O(h), which is O(n) for a chain, unless the tree is balanced.",
+    "Deleting a node with two children: copy the inorder successor's value, then delete the successor from the right subtree, and re-attach the subtree each call returns."
+  ],
+  "base": "search-in-a-binary-search-tree",
+  "relations": [
+    {
+      "from": "search-in-a-binary-search-tree",
+      "to": "validate-binary-search-tree",
+      "change": "pass bounds down instead of following a target"
+    },
+    {
+      "from": "search-in-a-binary-search-tree",
+      "to": "range-sum-of-bst",
+      "change": "range, not one value: may need both sides"
+    },
+    {
+      "from": "search-in-a-binary-search-tree",
+      "to": "delete-node-in-a-bst",
+      "change": "then relink; two children need the successor"
+    },
+    {
+      "from": "validate-binary-search-tree",
+      "to": "kth-smallest-element-in-a-bst",
+      "change": "walk inorder and stop at the k-th"
+    },
+    {
+      "from": "validate-binary-search-tree",
+      "to": "minimum-absolute-difference-in-bst",
+      "change": "walk inorder: smallest gap to the previous value"
+    },
+    {
+      "from": "validate-binary-search-tree",
+      "to": "recover-binary-search-tree",
+      "change": "find both out-of-order values and swap them"
+    },
+    {
+      "from": "minimum-absolute-difference-in-bst",
+      "to": "find-mode-in-binary-search-tree",
+      "change": "count runs equal to previous, not gaps"
+    },
+    {
+      "from": "kth-smallest-element-in-a-bst",
+      "to": "binary-search-tree-iterator",
+      "change": "pause the same stack loop between calls"
+    },
+    {
+      "from": "binary-search-tree-iterator",
+      "to": "two-sum-iv-input-is-a-bst",
+      "change": "forward and backward iterators as two pointers"
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+=== meta
+{"entry": "asteroidCollision", "sample": [[-6, 4, 7, -7, 8, 3, -5]], "view": {"row": ["i"], "asteroids": ["i"]}}
+=== summary
+Each number is an asteroid: its size is the absolute value, and its sign is the direction (positive goes right, negative goes left), all at the same speed. When two meet, the smaller one explodes, and equal sizes destroy each other. Return what survives, in order.
+=== spot
+Each new element fights the most recent survivor, then possibly the one before it, and so on. "The newcomer removes items from the end until something stops it" is a stack.
+=== hints
+- Which neighbours can actually meet? Only a right-mover with a left-mover directly after it. Every other pair drifts apart or keeps its distance.
+- Process from left to right and keep the survivors so far. A new left-mover first meets the right-mover closest to it, which is the last survivor added.
+- Keep survivors on a stack. A right-mover is simply added. A left-mover fights the top while the top moves right: a smaller top is removed and the fight goes on, an equal top is removed and both are gone, a larger top destroys the newcomer. If it is still alive when nothing blocks it, add it.
+=== mistakes
+- Making every pair with opposite signs collide. A left-mover followed by a right-mover, like `[-2, 3]`, never meets.
+- Stopping after one fight. A big left-mover may destroy several right-movers in a row.
+- Getting equal sizes wrong: removing the top but then still adding the newcomer, or letting it continue to the next one.
+=== followups
+- Why is it O(n) with a loop inside a loop? Each asteroid is added once and removed at most once.
+- The winner loses mass, or health drops by one (LC 2751, Robot Collisions): same stack, but update the survivor instead of leaving it alone.
+- Asteroids move at different speeds: the order of meetings then depends on time, so you need an event queue instead of a stack.
+=== cases
+[[5, 10, -5]] => [5, 10]
+[[8, -8]] => []
+[[10, 2, -5]] => [10]
+[[-2, -1, 1, 2]] => [-2, -1, 1, 2]
+[[1, 2, 3, -10]] => [-10]
+[[4, 4, -4]] => [4]
+[[-3, 5, -5, -1]] => [-3, -1]
+=== gen
+```python
+def gen(rng):
+    return [[rng.choice([-1, 1]) * rng.randint(1, 6) for _ in range(rng.randint(2, 10))]]
+```
+=== approach | Brute force: resolve one collision, start again | O(n²) | O(n)
+Find a right-mover directly followed by a left-mover, resolve that collision, and search again from the beginning. When no such pair remains, everything is stable.
+```python
+def asteroidCollision(asteroids):
+    row = asteroids[:]  #@a
+    i = 0  #@b
+    while i + 1 < len(row):  #@c
+        if row[i] > 0 and row[i + 1] < 0:  #@d
+            left, right = row[i], -row[i + 1]  #@e
+            if left <= right:  #@f
+                row.pop(i)  #@g
+            if left == right:  #@h
+                row.pop(i)  #@i
+            elif left > right:  #@j
+                row.pop(i + 1)  #@k
+            i = 0  #@l
+        else:
+            i += 1  #@m
+    return row  #@n
+```
+```cpp
+class Solution {
+public:
+    vector<int> asteroidCollision(vector<int>& asteroids) {
+        vector<int> row = asteroids;  //@a
+        int i = 0;  //@b
+        while (i + 1 < (int)row.size()) {  //@c
+            if (row[i] > 0 && row[i + 1] < 0) {  //@d
+                int left = row[i], right = -row[i + 1];  //@e
+                if (left <= right)  //@f
+                    row.erase(row.begin() + i);  //@g
+                if (left == right)  //@h
+                    row.erase(row.begin() + i);  //@i
+                else if (left > right)  //@j
+                    row.erase(row.begin() + i + 1);  //@k
+                i = 0;  //@l
+            } else {
+                i++;  //@m
+            }
+        }
+        return row;  //@n
+    }
+};
+```
+=== approach | Stack of survivors | O(n) | O(n)
+The stack is the stable result for everything read so far. A new left-mover fights right-movers from the top until it dies or nothing is left in its way.
+```python
+def asteroidCollision(asteroids):
+    stack = []  #@a
+    for i, rock in enumerate(asteroids):  #@b
+        alive = True  #@c
+        while alive and rock < 0 and stack and stack[-1] > 0:  #@d
+            top = stack[-1]  #@e
+            if top <= -rock:  #@f
+                stack.pop()  #@g
+            if top >= -rock:  #@h
+                alive = False  #@i
+        if alive:  #@j
+            stack.append(rock)  #@k
+    return stack  #@l
+```
+```cpp
+class Solution {
+public:
+    vector<int> asteroidCollision(vector<int>& asteroids) {
+        vector<int> stack;  //@a
+        for (int i = 0; i < (int)asteroids.size(); i++) {  //@b
+            int rock = asteroids[i];  //@b
+            bool alive = true;  //@c
+            while (alive && rock < 0 && !stack.empty() && stack.back() > 0) {  //@d
+                int top = stack.back();  //@e
+                if (top <= -rock)  //@f
+                    stack.pop_back();  //@g
+                if (top >= -rock)  //@h
+                    alive = false;  //@i
+            }
+            if (alive)  //@j
+                stack.push_back(rock);  //@k
+        }
+        return stack;  //@l
+    }
+};
+```

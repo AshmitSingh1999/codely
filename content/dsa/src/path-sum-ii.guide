@@ -1,0 +1,133 @@
+=== meta
+{"entry": "pathSum", "types": ["tree", ""], "compare": "sorted", "sample": [[4, 3, 6, 5, 2, null, 2], 12]}
+=== summary
+List every path that starts at the root, ends at a leaf, and whose values add up to the target. Return the values of each path from top to bottom, in any order of paths.
+=== spot
+"Return all paths" with a condition on the complete path calls for depth-first search with backtracking: one shared path that grows on the way down and shrinks on the way up.
+=== hints
+- Walking down one branch, what two things must you know on reaching a leaf to decide whether it counts and to report it?
+- Many paths share the same beginning, so building each from scratch wastes work. Use one path for the whole walk, and undo your change when leaving a node.
+- Depth-first: append the node's value and subtract it from what remains. At a leaf with nothing remaining, save a copy of the path. Visit both children, then remove the value you appended.
+=== mistakes
+- Saving the shared path itself instead of a copy. Later steps keep changing it, and every saved answer ends up empty.
+- Forgetting to remove the value on the way back up, or returning early at a matching leaf before removing it.
+- Accepting a node whose remaining sum is 0 but which still has a child. The path must end at a leaf.
+- Stopping when the remaining sum goes below 0. Values can be negative, so a deeper node may still fix it.
+=== followups
+- Only say whether such a path exists (LC 112): no path is needed, and you can stop at the first match.
+- Count paths that may start and end at any nodes going downward (LC 437): use prefix sums.
+- Very deep trees: replace recursion with a stack and parent links, and rebuild a path only when a leaf matches.
+=== cases
+[[5, 4, 8, 11, null, 13, 4, 7, 2, null, null, 5, 1], 22] => [[5, 4, 11, 2], [5, 8, 4, 5]]
+[[1, 2, 3], 5] => []
+[[], 0] => []
+[[1, 2], 1] => []
+[[-2, null, -3], -5] => [[-2, -3]]
+[[1, -2, 3, 4], 3] => [[1, -2, 4]]
+=== gen
+```python
+def gen(rng):
+    size = rng.randint(0, 13)
+    if size == 0:
+        return [[], rng.randint(-2, 2)]
+    level_order, placed, slots = [rng.randint(-3, 4)], 1, 2
+    while slots and placed < size:
+        if rng.random() < 0.7:
+            level_order.append(rng.randint(-3, 4))
+            placed, slots = placed + 1, slots + 1
+        else:
+            level_order.append(None)
+            slots -= 1
+    return [level_order, rng.randint(-3, 8)]
+```
+=== approach | Collect every path, then filter | O(n·h) | O(n·h)
+Give each call its own copy of the path so far, store all root-to-leaf paths, and keep those with the right sum. Simple and hard to get wrong, but it copies a list at every node even when nothing matches.
+```python
+def pathSum(root, targetSum):
+    all_paths = []  #@a
+
+    def collect(node, path):  #@b
+        if node is None:  #@c
+            return  #@d
+        path = path + [node.val]  #@e
+        if node.left is None and node.right is None:  #@f
+            all_paths.append(path)  #@g
+        collect(node.left, path)  #@h
+        collect(node.right, path)  #@i
+
+    collect(root, [])  #@j
+    found = []  #@k
+    for path in all_paths:  #@l
+        if sum(path) == targetSum:  #@m
+            found.append(path)  #@n
+    return found  #@o
+```
+```cpp
+class Solution {
+    vector<vector<int>> allPaths;  //@a
+
+    void collect(TreeNode* node, vector<int> path) {  //@b
+        if (!node)  //@c
+            return;  //@d
+        path.push_back(node->val);  //@e
+        if (!node->left && !node->right)  //@f
+            allPaths.push_back(path);  //@g
+        collect(node->left, path);  //@h
+        collect(node->right, path);  //@i
+    }
+public:
+    vector<vector<int>> pathSum(TreeNode* root, int targetSum) {
+        collect(root, {});  //@j
+        vector<vector<int>> found;  //@k
+        for (auto& path : allPaths) {  //@l
+            if (accumulate(path.begin(), path.end(), 0) == targetSum)  //@m
+                found.push_back(path);  //@n
+        }
+        return found;  //@o
+    }
+};
+```
+=== approach | Backtracking with one shared path | O(n·h) worst case | O(h) besides the output
+One path list serves the whole walk: append on entry, pop on exit. A copy is made only when a leaf matches, so the work is O(n) plus the size of the answer. The worst case stays O(n·h) because many leaves can match.
+```python
+def pathSum(root, targetSum):
+    found = []  #@a
+    path = []  #@b
+
+    def walk(node, remaining):  #@c
+        if node is None:  #@d
+            return  #@e
+        path.append(node.val)  #@f
+        remaining -= node.val  #@g
+        if node.left is None and node.right is None and remaining == 0:  #@h
+            found.append(path[:])  #@i
+        walk(node.left, remaining)  #@j
+        walk(node.right, remaining)  #@k
+        path.pop()  #@l
+
+    walk(root, targetSum)  #@m
+    return found  #@n
+```
+```cpp
+class Solution {
+    vector<vector<int>> found;  //@a
+    vector<int> path;  //@b
+
+    void walk(TreeNode* node, int remaining) {  //@c
+        if (!node)  //@d
+            return;  //@e
+        path.push_back(node->val);  //@f
+        remaining -= node->val;  //@g
+        if (!node->left && !node->right && remaining == 0)  //@h
+            found.push_back(path);  //@i
+        walk(node->left, remaining);  //@j
+        walk(node->right, remaining);  //@k
+        path.pop_back();  //@l
+    }
+public:
+    vector<vector<int>> pathSum(TreeNode* root, int targetSum) {
+        walk(root, targetSum);  //@m
+        return found;  //@n
+    }
+};
+```

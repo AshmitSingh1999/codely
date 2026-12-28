@@ -1,0 +1,74 @@
+{
+  "id": "trees-build-flatten-or-serialise-a-tree",
+  "idea": "To build a tree, answer two questions: which value is the root, and which values go left and which go right. The rest is the same task on smaller ranges, so recursion finishes it. Preorder puts the root first and postorder puts it last; inorder puts it between the two sides, so its position gives their sizes. One traversal alone is usually not enough, because it does not show where the left side ends. If you also write a marker for every null, each subtree marks its own end, so preorder on its own can be read back in one pass.",
+  "signals": [
+    "Make a tree from one or two arrays, a list or a string",
+    "Save a tree and load it back, or send it over a network",
+    "Two traversals are given, with distinct values",
+    "Compare or group whole subtrees: give each one a text or id key",
+    "Rearrange a tree into a list in a given traversal order"
+  ],
+  "not_when": [
+    "The tree already exists and you only need a value from it: use postorder or pass state down.",
+    "The input is only a preorder or inorder list of a general tree, with no null markers: many trees match, so it cannot be rebuilt."
+  ],
+  "template": {
+    "python": "def build(preorder, inorder):              # values are distinct\n    where = {v: i for i, v in enumerate(inorder)}\n    pos = 0                                # next root in preorder\n    def go(lo, hi):                        # builds inorder[lo..hi]\n        nonlocal pos\n        if lo > hi:\n            return None\n        root = TreeNode(preorder[pos])     # 1. find the root\n        pos += 1\n        mid = where[root.val]              # 2. split around it\n        root.left = go(lo, mid - 1)        # 3. recurse, in preorder's order\n        root.right = go(mid + 1, hi)\n        return root\n    return go(0, len(inorder) - 1)\n\ndef serialize(root):                       # preorder with null markers\n    out = []\n    def go(node):\n        if not node:\n            out.append(\"#\")\n            return\n        out.append(str(node.val))\n        go(node.left)\n        go(node.right)\n    go(root)\n    return \" \".join(out)\n\ndef deserialize(text):\n    tokens = iter(text.split())\n    def go():                              # reads exactly one subtree\n        token = next(tokens)\n        if token == \"#\":\n            return None\n        node = TreeNode(int(token))\n        node.left = go()\n        node.right = go()\n        return node\n    return go()\n",
+    "cpp": "TreeNode* build(vector<int>& preorder, vector<int>& inorder) {  // values are distinct\n    unordered_map<int, int> where;\n    for (int i = 0; i < (int)inorder.size(); i++)\n        where[inorder[i]] = i;\n    int pos = 0;                           // next root in preorder\n    function<TreeNode*(int, int)> go = [&](int lo, int hi) -> TreeNode* {  // builds inorder[lo..hi]\n        if (lo > hi)\n            return nullptr;\n        TreeNode* root = new TreeNode(preorder[pos]);  // 1. find the root\n        pos++;\n        int mid = where[root->val];        // 2. split around it\n        root->left = go(lo, mid - 1);      // 3. recurse, in preorder's order\n        root->right = go(mid + 1, hi);\n        return root;\n    };\n    return go(0, (int)inorder.size() - 1);\n}\n\nstring serialize(TreeNode* root) {         // preorder with null markers\n    string out;\n    function<void(TreeNode*)> go = [&](TreeNode* node) {\n        if (!node) {\n            out += \"# \";\n            return;\n        }\n        out += to_string(node->val) + \" \";\n        go(node->left);\n        go(node->right);\n    };\n    go(root);\n    return out;\n}\n\nTreeNode* deserialize(const string& text) {\n    istringstream tokens(text);\n    function<TreeNode*()> go = [&]() -> TreeNode* {  // reads exactly one subtree\n        string token;\n        tokens >> token;\n        if (token == \"#\")\n            return nullptr;\n        TreeNode* node = new TreeNode(stoi(token));\n        node->left = go();\n        node->right = go();\n        return node;\n    };\n    return go();\n}\n"
+  },
+  "template_notes": "What varies: how you find the root (middle, first, last, largest) and how you find the split (index map, value bounds, sizes, null markers). What never varies: find the root, split, recurse on ranges. Pass index ranges or a moving cursor, not copied slices, so each node costs O(1). The order of the recursive calls must match the order in which the cursor meets the values: left first for preorder, right first when you read postorder from the end. Flattening and comparing subtrees use the same traversals, but write output instead of reading it.",
+  "pitfalls": [
+    "Slicing the arrays and calling index() at every node: that is O(n^2) on a chain. Use an index map and ranges.",
+    "Reading postorder from the back but building the left side first. The value before the root belongs to the right subtree.",
+    "Leaving out separators or null markers when subtrees become text keys: values 1 and 12, or left and right children, then look the same.",
+    "Flattening in place and overwriting node.right before saving it."
+  ],
+  "base": "convert-sorted-array-to-binary-search-tree",
+  "relations": [
+    {
+      "from": "convert-sorted-array-to-binary-search-tree",
+      "to": "convert-sorted-list-to-binary-search-tree",
+      "change": "no indexing: build inorder while the list advances"
+    },
+    {
+      "from": "convert-sorted-array-to-binary-search-tree",
+      "to": "maximum-binary-tree",
+      "change": "root is the range's maximum, not its middle"
+    },
+    {
+      "from": "convert-sorted-array-to-binary-search-tree",
+      "to": "construct-binary-tree-from-preorder-and-inorder-traversal",
+      "change": "root comes from preorder; inorder position splits"
+    },
+    {
+      "from": "construct-binary-tree-from-preorder-and-inorder-traversal",
+      "to": "construct-binary-tree-from-inorder-and-postorder-traversal",
+      "change": "root is last; build the right side first"
+    },
+    {
+      "from": "construct-binary-tree-from-preorder-and-inorder-traversal",
+      "to": "construct-binary-tree-from-preorder-and-postorder-traversal",
+      "change": "left child's postorder position gives the split"
+    },
+    {
+      "from": "construct-binary-tree-from-preorder-and-inorder-traversal",
+      "to": "construct-binary-search-tree-from-preorder-traversal",
+      "change": "value bounds replace the inorder array"
+    },
+    {
+      "from": "construct-binary-tree-from-preorder-and-inorder-traversal",
+      "to": "serialize-and-deserialize-binary-tree",
+      "change": "null markers replace the inorder array"
+    },
+    {
+      "from": "serialize-and-deserialize-binary-tree",
+      "to": "find-duplicate-subtrees",
+      "change": "each subtree's text becomes a map key"
+    },
+    {
+      "from": "serialize-and-deserialize-binary-tree",
+      "to": "flatten-binary-tree-to-linked-list",
+      "change": "write preorder into right pointers, not text"
+    }
+  ]
+}

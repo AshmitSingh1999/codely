@@ -1,0 +1,73 @@
+{
+  "id": "trees-pass-state-down-the-path",
+  "idea": "When the answer depends on the path from the root, carry a summary of that path as a parameter of the recursion. A node has only one path from the root, so its state is fixed: the parent's state combined with the node's own value. No search over ancestors is needed, which turns O(n * height) into O(n). If the state is a number, each call has its own copy. If it is a shared list or map, undo your change after both children return, so that on entry to any node it holds exactly the ancestors and nothing from another branch.",
+  "signals": [
+    "Root-to-leaf paths: does one exist, list them, add them up",
+    "Compare a node with its ancestors: the largest above it, the greatest difference",
+    "The value at a leaf is built from the digits or letters above it",
+    "Paths that go only downward but may start at any node and must sum to a target"
+  ],
+  "not_when": [
+    "The path may bend, going up and then down between any two nodes: use postorder and record a best at the bend.",
+    "The answer needs facts from below, such as subtree sums or heights: return a value up instead."
+  ],
+  "template": {
+    "python": "def path_sum_all(root, target):            # list every root-to-leaf path with this sum\n    out, path = [], []\n    def go(node, left):                    # left: what is still needed\n        if not node:\n            return\n        path.append(node.val)              # enter: add this node to the state\n        left -= node.val\n        if not node.left and not node.right and left == 0:\n            out.append(path[:])            # answer at a leaf; copy the list\n        go(node.left, left)\n        go(node.right, left)\n        path.pop()                         # leave: undo the shared state\n    go(root, target)\n    return out\n\ndef count_downward_paths(root, target):    # may start and end at any node\n    seen = {0: 1}                          # prefix sums of the ancestors\n    def go(node, total):\n        if not node:\n            return 0\n        total += node.val\n        found = seen.get(total - target, 0)    # starts that make a path ending here\n        seen[total] = seen.get(total, 0) + 1   # enter\n        found += go(node.left, total)\n        found += go(node.right, total)\n        seen[total] -= 1                       # leave\n        return found\n    return go(root, 0)\n",
+    "cpp": "vector<vector<int>> pathSumAll(TreeNode* root, int target) {  // list every root-to-leaf path\n    vector<vector<int>> out;\n    vector<int> path;\n    function<void(TreeNode*, int)> go = [&](TreeNode* node, int left) {  // left: still needed\n        if (!node)\n            return;\n        path.push_back(node->val);         // enter: add this node to the state\n        left -= node->val;\n        if (!node->left && !node->right && left == 0)\n            out.push_back(path);           // answer at a leaf; this copies the list\n        go(node->left, left);\n        go(node->right, left);\n        path.pop_back();                   // leave: undo the shared state\n    };\n    go(root, target);\n    return out;\n}\n\nint countDownwardPaths(TreeNode* root, int target) {  // may start and end at any node\n    unordered_map<long long, int> seen{{0, 1}};       // prefix sums of the ancestors\n    function<int(TreeNode*, long long)> go = [&](TreeNode* node, long long total) {\n        if (!node)\n            return 0;\n        total += node->val;\n        auto it = seen.find(total - target);\n        int found = it == seen.end() ? 0 : it->second;  // starts that make a path ending here\n        seen[total]++;                     // enter\n        found += go(node->left, total);\n        found += go(node->right, total);\n        seen[total]--;                     // leave\n        return found;\n    };\n    return go(root, 0);\n}\n"
+  },
+  "template_notes": "What varies: the state (remaining sum, max, min and max, number so far, digit parity, prefix counts), how one node updates it, and where you answer: at leaves only, or at every node. What never varies: the state on entry describes the path above and nothing else, and shared state is undone on the way out. Decide first what a leaf needs to know in order to answer; that is the state to carry. Many of these questions differ only in the update line and the leaf test.",
+  "pitfalls": [
+    "Testing the sum at a null child instead of at a leaf. A node with one child would then count as the end of a path.",
+    "Stopping early when the remaining sum goes below 0: values can be negative.",
+    "Appending the shared list itself instead of a copy: every saved answer ends up empty.",
+    "Not removing the prefix sum on the way out, or looking it up after adding it. The first counts pairs from different branches; the second counts empty paths when the target is 0."
+  ],
+  "base": "path-sum",
+  "relations": [
+    {
+      "from": "path-sum",
+      "to": "path-sum-ii",
+      "change": "also carry the path; pop after the children"
+    },
+    {
+      "from": "path-sum",
+      "to": "sum-root-to-leaf-numbers",
+      "change": "carry the number so far; add at leaves"
+    },
+    {
+      "from": "path-sum",
+      "to": "count-good-nodes-in-binary-tree",
+      "change": "carry max so far; answer at every node"
+    },
+    {
+      "from": "count-good-nodes-in-binary-tree",
+      "to": "maximum-difference-between-node-and-ancestor",
+      "change": "carry both min and max so far"
+    },
+    {
+      "from": "path-sum-ii",
+      "to": "binary-tree-paths",
+      "change": "no target: output every root-to-leaf path"
+    },
+    {
+      "from": "binary-tree-paths",
+      "to": "smallest-string-starting-from-leaf",
+      "change": "read paths from the leaf; keep the smallest"
+    },
+    {
+      "from": "path-sum",
+      "to": "pseudo-palindromic-paths-in-a-binary-tree",
+      "change": "carry digit parity bits; allow one odd digit"
+    },
+    {
+      "from": "path-sum",
+      "to": "insufficient-nodes-in-root-to-leaf-paths",
+      "change": "also return whether any leaf path survives"
+    },
+    {
+      "from": "path-sum-ii",
+      "to": "path-sum-iii",
+      "change": "any start or end: carry prefix-sum counts instead"
+    }
+  ]
+}

@@ -1,0 +1,159 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [["MinStack", "push", "push", "push", "getMin", "pop", "getMin", "pop", "getMin", "top"], [[], [5], [2], [2], [], [], [], [], [], []]]}
+=== summary
+Build a stack that supports push, pop and top as usual and can also report its smallest element, with every operation in constant time.
+=== spot
+A stack must answer a question about its whole contents in O(1). Because a stack only changes at the top, you can store the answer for each depth next to the element at that depth.
+=== hints
+- Keeping one variable for the minimum works for pushes. What goes wrong when the minimum itself is popped?
+- When an element is popped, the stack returns to exactly the state it had before that element was pushed. So what could you have saved at push time?
+- Keep a second stack of the same height. On push, add the smaller of the new value and the previous minimum. On pop, pop both. The top of the second stack is always the current minimum.
+=== mistakes
+- Tracking only one global minimum, with no way to recover the previous one after a pop.
+- In the version that pushes to the second stack only for new minimums, comparing with `<` instead of `<=`. A repeated minimum is then removed too early.
+- In C++, reading the previous minimum before checking that the stack is empty.
+=== followups
+- Save space when minimums rarely change: store (minimum, count) pairs, or push only when the value is `<=` the current minimum.
+- O(1) extra space: store differences from the minimum, with 64-bit integers to avoid overflow.
+- Also support removing the maximum: that needs a linked list plus an ordered map (LC 716).
+- A queue with getMin: build it from two of these stacks.
+=== cases
+[["MinStack", "push", "push", "push", "getMin", "pop", "top", "getMin"], [[], [-2], [0], [-3], [], [], [], []]] => [null, null, null, null, -3, null, 0, -2]
+[["MinStack", "push", "push", "pop", "getMin"], [[], [1], [1], [], []]] => [null, null, null, null, 1]
+[["MinStack", "push", "getMin", "top"], [[], [-2147483648], [], []]] => [null, null, -2147483648, -2147483648]
+[["MinStack", "push", "pop", "push", "getMin"], [[], [1], [], [9], []]] => [null, null, null, null, 9]
+=== gen
+```python
+def gen(rng):
+    ops, args, size = ["MinStack"], [[]], 0
+    for _ in range(rng.randint(1, 20)):
+        op = rng.choice(["push", "push", "pop", "top", "getMin"]) if size else "push"
+        ops.append(op)
+        args.append([rng.randint(-6, 6)] if op == "push" else [])
+        size += (op == "push") - (op == "pop")
+    return [ops, args]
+```
+=== driver
+```python
+def run(ops, args):
+    obj, results = None, []
+    for op, a in zip(ops, args):
+        if op == "MinStack":
+            obj = MinStack()
+            results.append(None)
+        else:
+            results.append(getattr(obj, op)(*a))
+    return results
+```
+```cpp
+struct Out { bool isNull; int value; };
+void put(ostream& o, const Out& x) { if (x.isNull) o << "null"; else o << x.value; }
+class Driver {
+public:
+    vector<Out> run(vector<string> ops, vector<vector<int>> args) {
+        MinStack obj;
+        vector<Out> results;
+        for (size_t i = 0; i < ops.size(); i++) {
+            Out r{true, 0};
+            if (ops[i] == "push") obj.push(args[i][0]);
+            else if (ops[i] == "pop") obj.pop();
+            else if (ops[i] == "top") r = {false, obj.top()};
+            else if (ops[i] == "getMin") r = {false, obj.getMin()};
+            results.push_back(r);
+        }
+        return results;
+    }
+};
+```
+=== approach | Brute force: scan for the minimum | O(n) getMin, O(1) others | O(n)
+A plain stack that looks through all its elements whenever the minimum is requested. Simple and correct, but repeated getMin calls redo the same scan.
+```python
+class MinStack:
+    def __init__(self):
+        self.data = []  #@a
+
+    def push(self, val):
+        self.data.append(val)  #@b
+
+    def pop(self):
+        self.data.pop()  #@c
+
+    def top(self):
+        return self.data[-1]  #@d
+
+    def getMin(self):
+        smallest = self.data[0]  #@e
+        for value in self.data:  #@f
+            smallest = min(smallest, value)  #@g
+        return smallest  #@h
+```
+```cpp
+class MinStack {
+    vector<int> data;  //@a
+public:
+    void push(int val) {
+        data.push_back(val);  //@b
+    }
+    void pop() {
+        data.pop_back();  //@c
+    }
+    int top() {
+        return data.back();  //@d
+    }
+    int getMin() {
+        int smallest = data[0];  //@e
+        for (int value : data)  //@f
+            smallest = min(smallest, value);  //@g
+        return smallest;  //@h
+    }
+};
+```
+=== approach | Second stack of minimums | O(1) per operation | O(n)
+`mins[d]` is the smallest of the bottom d+1 elements. That value depends only on what lies below, so it stays valid until its element is popped, and both stacks shrink together.
+```python
+class MinStack:
+    def __init__(self):
+        self.data = []  #@a
+        self.mins = []  #@b
+
+    def push(self, val):
+        smallest = val  #@c
+        if self.mins:  #@d
+            smallest = min(val, self.mins[-1])  #@e
+        self.data.append(val)  #@f
+        self.mins.append(smallest)  #@g
+
+    def pop(self):
+        self.data.pop()  #@h
+        self.mins.pop()  #@i
+
+    def top(self):
+        return self.data[-1]  #@j
+
+    def getMin(self):
+        return self.mins[-1]  #@k
+```
+```cpp
+class MinStack {
+    vector<int> data;  //@a
+    vector<int> mins;  //@b
+public:
+    void push(int val) {
+        int smallest = val;  //@c
+        if (!mins.empty())  //@d
+            smallest = min(val, mins.back());  //@e
+        data.push_back(val);  //@f
+        mins.push_back(smallest);  //@g
+    }
+    void pop() {
+        data.pop_back();  //@h
+        mins.pop_back();  //@i
+    }
+    int top() {
+        return data.back();  //@j
+    }
+    int getMin() {
+        return mins.back();  //@k
+    }
+};
+```

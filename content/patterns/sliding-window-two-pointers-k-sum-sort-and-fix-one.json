@@ -1,0 +1,45 @@
+{
+  "id": "sliding-window-two-pointers-k-sum-sort-and-fix-one",
+  "idea": "Sorting costs O(n log n), which is cheap next to the O(n^2) you need anyway, and it buys two things: two pointers can solve the pair problem in O(n), and equal values sit side by side. Fix the smallest member of the group, then solve a sorted pair sum on everything to its right. Because the fixed element is always the leftmost, each group is found in one order only, and skipping equal neighbours at each position removes the remaining duplicates.",
+  "signals": [
+    "Three or four numbers that add up to a target, or come closest to it",
+    "All unique triplets or quadruplets: values are returned, not indices",
+    "Order in the input does not matter, so sorting is allowed",
+    "n is a few hundred to a few thousand, which allows O(n^2) or O(n^3)",
+    "Three lengths and an inequality on their sum"
+  ],
+  "not_when": [
+    "Only two numbers and original indices are needed: a hash map is O(n) without sorting.",
+    "The numbers come from separate arrays and you only count (4Sum II): hash the sums of pairs in O(n^2).",
+    "The elements must be contiguous: use prefix sums or a window, since sorting destroys positions."
+  ],
+  "template": {
+    "python": "def three_sum(nums, target):\n    nums = sorted(nums)\n    n, out = len(nums), []\n    for i in range(n - 2):\n        if i > 0 and nums[i] == nums[i - 1]:\n            continue                       # this smallest value is done\n        l, r = i + 1, n - 1                # sorted pair sum on the rest\n        while l < r:\n            s = nums[i] + nums[l] + nums[r]\n            if s < target:\n                l += 1\n            elif s > target:\n                r -= 1\n            else:\n                out.append([nums[i], nums[l], nums[r]])\n                l += 1\n                r -= 1\n                while l < r and nums[l] == nums[l - 1]:\n                    l += 1                 # skip repeated second values\n    return out\n",
+    "cpp": "vector<vector<int>> threeSum(vector<int> nums, long long target) {\n    sort(nums.begin(), nums.end());\n    int n = nums.size();\n    vector<vector<int>> out;\n    for (int i = 0; i < n - 2; i++) {\n        if (i > 0 && nums[i] == nums[i - 1])\n            continue;                      // this smallest value is done\n        int l = i + 1, r = n - 1;          // sorted pair sum on the rest\n        while (l < r) {\n            long long s = (long long)nums[i] + nums[l] + nums[r];\n            if (s < target) {\n                l++;\n            } else if (s > target) {\n                r--;\n            } else {\n                out.push_back({nums[i], nums[l], nums[r]});\n                l++;\n                r--;\n                while (l < r && nums[l] == nums[l - 1])\n                    l++;                   // skip repeated second values\n            }\n        }\n    }\n    return out;\n}\n"
+  },
+  "template_notes": "What varies: how many outer loops fix elements (k - 2 of them, so O(n^(k-1))), which element you fix, and what you do with each sum: collect an exact match, track the nearest, or count a whole block at once. For counting with an inequality, fix the element that makes one comparison enough. In Valid Triangle Number that is the largest side, and one success at (l, r) proves every index from l to r - 1 works with r. What never varies: sort first, let inner positions start after outer ones, and use the two-pointer elimination argument on the rest.",
+  "pitfalls": [
+    "Skipping duplicates by comparing with the next element (`nums[i] == nums[i + 1]`), which throws away valid groups such as [-1, -1, 2].",
+    "In 4Sum, writing the second loop's duplicate check as `j > 0` instead of `j > i + 1`.",
+    "Overflow in C++: four values near 10^9 do not fit in int.",
+    "Stopping early because `nums[i] > target`. That is only valid when the target is not negative."
+  ],
+  "base": "3sum",
+  "relations": [
+    {
+      "from": "3sum",
+      "to": "3sum-closest",
+      "change": "track nearest sum; no duplicate handling needed"
+    },
+    {
+      "from": "3sum",
+      "to": "4sum",
+      "change": "one more fixed loop; sums need 64-bit"
+    },
+    {
+      "from": "3sum",
+      "to": "valid-triangle-number",
+      "change": "fix the largest; each success adds r-l"
+    }
+  ]
+}

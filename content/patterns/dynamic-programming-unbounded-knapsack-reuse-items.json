@@ -1,0 +1,49 @@
+{
+  "id": "dynamic-programming-unbounded-knapsack-reuse-items",
+  "idea": "To reach amount s, some item x is used last, and what remains is the same problem for s - x. Items never run out, so dp[s - x] may already include x. That is why the amount loop goes up: smaller amounts are finished first, including those that already use the current item. For a best value, the loop order does not matter. For a count it does. With items outside, each combination is built in one fixed item order and counted once. With amounts outside, every item can come last at every amount, so different orderings are counted separately.",
+  "signals": [
+    "Reach an amount with an unlimited supply of each item, using the fewest or counting ways",
+    "Break a number into squares, parts or steps that may repeat",
+    "The same coin, number or word can be used many times",
+    "The order of items matters in one version of the question and not in another"
+  ],
+  "not_when": [
+    "Each item can be used once: use 0/1 knapsack, where the capacity loop goes down.",
+    "You must list every combination, not count them: use backtracking.",
+    "Always taking the largest coin: with coins 1, 3, 4 and amount 6, greedy gives 3 coins but 3 + 3 needs 2."
+  ],
+  "template": {
+    "python": "def fewest_coins(coins, amount):\n    dp = [0] + [inf] * amount              # dp[s]: fewest coins that make exactly s\n    for c in coins:\n        for s in range(c, amount + 1):     # up: coin c may be used again\n            dp[s] = min(dp[s], dp[s - c] + 1)\n    return dp[amount] if dp[amount] != inf else -1\n\ndef count_combinations(coins, amount):     # 1+2 and 2+1 are the same\n    dp = [1] + [0] * amount\n    for c in coins:                        # items outside\n        for s in range(c, amount + 1):\n            dp[s] += dp[s - c]\n    return dp[amount]\n\ndef count_orderings(nums, target):         # 1+2 and 2+1 are different\n    dp = [1] + [0] * target\n    for s in range(1, target + 1):         # amounts outside\n        for x in nums:                     # x is the last item used\n            if x <= s:\n                dp[s] += dp[s - x]\n    return dp[target]\n",
+    "cpp": "int fewestCoins(vector<int>& coins, int amount) {\n    const int INF = amount + 1;            // more coins than any real answer\n    vector<int> dp(amount + 1, INF);       // dp[s]: fewest coins that make exactly s\n    dp[0] = 0;\n    for (int c : coins)\n        for (int s = c; s <= amount; s++)  // up: coin c may be used again\n            dp[s] = min(dp[s], dp[s - c] + 1);\n    return dp[amount] != INF ? dp[amount] : -1;\n}\n\nint countCombinations(vector<int>& coins, int amount) {  // 1+2 and 2+1 are the same\n    vector<unsigned> dp(amount + 1, 0);    // unsigned: a middle value may wrap safely\n    dp[0] = 1;\n    for (int c : coins)                    // items outside\n        for (int s = c; s <= amount; s++)\n            dp[s] += dp[s - c];\n    return dp[amount];\n}\n\nint countOrderings(vector<int>& nums, int target) {  // 1+2 and 2+1 are different\n    vector<unsigned> dp(target + 1, 0);\n    dp[0] = 1;\n    for (int s = 1; s <= target; s++)      // amounts outside\n        for (int x : nums)                 // x is the last item used\n            if (x <= s)\n                dp[s] += dp[s - x];\n    return dp[target];\n}\n"
+  },
+  "template_notes": "What varies: the items (coins, squares, any part size), how results combine (min, add, max of a product), and the loop order when you count. What never varies: dp[0] is the answer for using nothing, and smaller amounts are complete before they are read. Compare it with 0/1 knapsack: the body is the same and only the direction of the inner loop changes. To choose the loop order for a count, ask whether 1 + 2 and 2 + 1 are one answer or two. One answer means items outside; two means amounts outside.",
+  "pitfalls": [
+    "Swapping the loops in a counting question: the code runs, but it answers the other question.",
+    "Using INT_MAX for 'not reachable' in C++ and adding 1 to it, which overflows. Use amount + 1.",
+    "Returning the 'not reachable' marker instead of -1 when no combination exists.",
+    "Integer Break: at least two parts are required, so the whole number is not allowed as a single part, except inside a larger split."
+  ],
+  "base": "coin-change",
+  "relations": [
+    {
+      "from": "coin-change",
+      "to": "coin-change-ii",
+      "change": "count ways instead of fewest; coins outside"
+    },
+    {
+      "from": "coin-change-ii",
+      "to": "combination-sum-iv",
+      "change": "order matters: put amounts in the outer loop"
+    },
+    {
+      "from": "coin-change",
+      "to": "perfect-squares",
+      "change": "coins are 1, 4, 9, and so on"
+    },
+    {
+      "from": "coin-change",
+      "to": "integer-break",
+      "change": "maximise a product; need at least two parts"
+    }
+  ]
+}

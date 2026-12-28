@@ -1,0 +1,139 @@
+=== meta
+{"entry": "minWindow", "sample": ["aabdcba", "abc"], "view": {"s": ["i", "j", "left", "right"]}}
+=== summary
+Find the shortest contiguous piece of s that contains every character of t, counting repeats, or an empty string if there is none. The shortest piece is guaranteed to be unique.
+=== spot
+"Shortest contiguous piece that contains all of ..." is a sliding window that grows until it is valid and shrinks while it stays valid. Because repeats in t matter, the validity test needs counts, not a set.
+=== hints
+- Order inside the piece does not matter. What do you have to know about a piece to tell whether it covers t?
+- Once a piece covers t, adding more on the right cannot help. Remove from the left until it stops covering t, and avoid recounting the whole piece at every step.
+- Track how many of each character are still owed and one total of characters still missing. Extend the right edge and update both. While nothing is missing, record the piece if it is the shortest, give back the leftmost character and move the left edge.
+=== mistakes
+- Using a set for t. With t = `aa`, a piece holding one `a` would wrongly pass.
+- Lowering the missing total for every character that appears in t, even surplus copies. Only a copy that was still owed counts.
+- Building the substring each time the best improves. Store its start and length, and slice once at the end.
+=== followups
+- Find all positions where a permutation of t starts in s: the window has a fixed size (LC 438).
+- The characters of t must appear in order: the counting window no longer works, so scan forward and then backward (LC 727).
+- s is huge and t is tiny: first keep only the positions of characters that occur in t, then slide over those.
+=== cases
+["ADOBECODEBANC", "ABC"] => "BANC"
+["a", "a"] => "a"
+["a", "aa"] => ""
+["aa", "aa"] => "aa"
+["abbbca", "ca"] => "ca"
+["bbaac", "aba"] => "baa"
+["aabdcba", "abc"] => "cba"
+=== gen
+```python
+def gen(rng):
+    while True:
+        s = "".join(rng.choice("abcdA") for _ in range(rng.randint(1, 14)))
+        t = "".join(rng.choice("abcA") for _ in range(rng.randint(1, 4)))
+        n = len(s)
+        fits = [(j - i, i) for i in range(n) for j in range(i + 1, n + 1)
+                if all(s[i:j].count(c) >= t.count(c) for c in t)]
+        if sum(size == min(fits)[0] for size, _ in fits) <= 1:
+            return [s, t]
+```
+=== approach | Brute force: extend from every start | O(n · (n + m)) for lengths n of s and m of t | O(m + k) for alphabet size k
+For each start, recount what t needs and extend until nothing is missing. The first end that works is the shortest for that start.
+```python
+def minWindow(s, t):
+    best_start, best_len = 0, len(s) + 1  #@a
+    for i in range(len(s)):  #@b
+        need = Counter(t)  #@c
+        missing = len(t)  #@d
+        for j in range(i, len(s)):  #@e
+            if need[s[j]] > 0:  #@f
+                missing -= 1  #@g
+            need[s[j]] -= 1  #@h
+            if missing == 0:  #@i
+                if j - i + 1 < best_len:  #@j
+                    best_start, best_len = i, j - i + 1  #@k
+                break  #@l
+    if best_len > len(s):  #@m
+        return ""  #@n
+    return s[best_start:best_start + best_len]  #@o
+```
+```cpp
+class Solution {
+public:
+    string minWindow(string s, string t) {
+        int bestStart = 0, bestLen = (int)s.size() + 1;  //@a
+        for (int i = 0; i < (int)s.size(); i++) {  //@b
+            unordered_map<char, int> need;  //@c
+            for (char ch : t) need[ch]++;  //@c
+            int missing = t.size();  //@d
+            for (int j = i; j < (int)s.size(); j++) {  //@e
+                if (need[s[j]] > 0)  //@f
+                    missing--;  //@g
+                need[s[j]]--;  //@h
+                if (missing == 0) {  //@i
+                    if (j - i + 1 < bestLen) {  //@j
+                        bestStart = i;  //@k
+                        bestLen = j - i + 1;  //@k
+                    }
+                    break;  //@l
+                }
+            }
+        }
+        if (bestLen > (int)s.size())  //@m
+            return "";  //@n
+        return s.substr(bestStart, bestLen);  //@o
+    }
+};
+```
+=== approach | Sliding window with owed counts | O(n + m) | O(k) for alphabet size k
+`need` holds how many of each character the window still owes; a negative number means it has spare copies. `missing` sums up the debt, so checking validity costs O(1), and each edge crosses s once.
+```python
+def minWindow(s, t):
+    need = Counter(t)  #@a
+    missing = len(t)  #@b
+    best_start, best_len = 0, len(s) + 1  #@c
+    left = 0  #@d
+    for right in range(len(s)):  #@e
+        if need[s[right]] > 0:  #@f
+            missing -= 1  #@g
+        need[s[right]] -= 1  #@h
+        while missing == 0:  #@i
+            if right - left + 1 < best_len:  #@j
+                best_start, best_len = left, right - left + 1  #@k
+            need[s[left]] += 1  #@l
+            if need[s[left]] > 0:  #@m
+                missing += 1  #@n
+            left += 1  #@o
+    if best_len > len(s):  #@p
+        return ""  #@q
+    return s[best_start:best_start + best_len]  #@r
+```
+```cpp
+class Solution {
+public:
+    string minWindow(string s, string t) {
+        unordered_map<char, int> need;  //@a
+        for (char ch : t) need[ch]++;  //@a
+        int missing = t.size();  //@b
+        int bestStart = 0, bestLen = (int)s.size() + 1;  //@c
+        int left = 0;  //@d
+        for (int right = 0; right < (int)s.size(); right++) {  //@e
+            if (need[s[right]] > 0)  //@f
+                missing--;  //@g
+            need[s[right]]--;  //@h
+            while (missing == 0) {  //@i
+                if (right - left + 1 < bestLen) {  //@j
+                    bestStart = left;  //@k
+                    bestLen = right - left + 1;  //@k
+                }
+                need[s[left]]++;  //@l
+                if (need[s[left]] > 0)  //@m
+                    missing++;  //@n
+                left++;  //@o
+            }
+        }
+        if (bestLen > (int)s.size())  //@p
+            return "";  //@q
+        return s.substr(bestStart, bestLen);  //@r
+    }
+};
+```

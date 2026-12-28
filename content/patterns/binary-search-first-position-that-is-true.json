@@ -1,0 +1,74 @@
+{
+  "id": "binary-search-first-position-that-is-true",
+  "idea": "Binary search does not need a target value. It needs a yes/no test that is false for a prefix of positions and true for the rest, and it finds the border between them. Keep one invariant: everything left of `lo` is false, and `hi` is true or is the end sentinel. When lo meets hi, that position is the first true one. Exact match, insert point, last occurrence and floor lookups are all this one search with a different test.",
+  "signals": [
+    "Sorted data and an O(log n) requirement",
+    "First, last, insert position, at most, at least, latest before time t",
+    "A test on an index or integer that flips once from false to true",
+    "Weighted random choice, or a lookup in prefix sums or version history"
+  ],
+  "not_when": [
+    "The array is rotated or only locally ordered: find the ordered half instead.",
+    "You search over possible answers and each check costs a full pass: that is search on the answer, the same loop with a greedy test.",
+    "The test is not monotonic: binary search returns some border, not the right one."
+  ],
+  "template": {
+    "python": "def first_true(lo, hi, ok):\n    # ok is false ... false true ... true on [lo, hi); returns hi if never true\n    while lo < hi:\n        mid = (lo + hi) // 2       # lo <= mid < hi\n        if ok(mid):\n            hi = mid               # mid may be the first true: keep it\n        else:\n            lo = mid + 1           # mid is false: drop it\n    return lo\n\ndef equal_range(a, target):\n    left = first_true(0, len(a), lambda i: a[i] >= target)\n    right = first_true(left, len(a), lambda i: a[i] > target)\n    return [left, right - 1] if left < right else [-1, -1]\n",
+    "cpp": "template <class F>\nint firstTrue(int lo, int hi, F ok) {\n    // ok is false ... false true ... true on [lo, hi); returns hi if never true\n    while (lo < hi) {\n        int mid = lo + (hi - lo) / 2;  // lo <= mid < hi\n        if (ok(mid))\n            hi = mid;                  // mid may be the first true: keep it\n        else\n            lo = mid + 1;              // mid is false: drop it\n    }\n    return lo;\n}\n\nvector<int> equalRange(vector<int>& a, int target) {\n    int n = a.size();\n    int left = firstTrue(0, n, [&](int i) { return a[i] >= target; });\n    int right = firstTrue(left, n, [&](int i) { return a[i] > target; });\n    if (left < right) return {left, right - 1};\n    return {-1, -1};\n}\n"
+  },
+  "template_notes": "What varies: the range [lo, hi) and the test. What never varies is the loop. Turn every request into a first-true question: last position with a[i] <= x is first_true(a[i] > x) - 1; exact match is first_true(a[i] >= x) and then an equality check; integer square root is first_true(m*m > x) - 1. In real code use `bisect_left`, `bisect_right`, `lower_bound` and `upper_bound`, but be ready to write the loop. It ends because mid < hi, so each step removes at least one position.",
+  "pitfalls": [
+    "Mixing loop styles: `hi = mid` with `while lo <= hi` can loop forever.",
+    "Setting hi to n - 1 when the answer may be n (insert at the end, no true position).",
+    "Reading a[lo] without checking lo < n after the search.",
+    "Overflow in C++: `lo + hi`, and `mid * mid` in square-root questions. Use `long long`."
+  ],
+  "base": "search-insert-position",
+  "relations": [
+    {
+      "from": "search-insert-position",
+      "to": "binary-search",
+      "change": "after the search, check a[lo] equals target"
+    },
+    {
+      "from": "binary-search",
+      "to": "guess-number-higher-or-lower",
+      "change": "compare by calling guess(mid), not reading array"
+    },
+    {
+      "from": "search-insert-position",
+      "to": "find-first-and-last-position-of-element-in-sorted-array",
+      "change": "search twice: >= target, then > target"
+    },
+    {
+      "from": "search-insert-position",
+      "to": "time-based-key-value-store",
+      "change": "answer is one before first time > t"
+    },
+    {
+      "from": "time-based-key-value-store",
+      "to": "snapshot-array",
+      "change": "one (snap id, value) log per index"
+    },
+    {
+      "from": "search-insert-position",
+      "to": "random-pick-with-weight",
+      "change": "search prefix sums for a random number"
+    },
+    {
+      "from": "search-insert-position",
+      "to": "find-k-closest-elements",
+      "change": "search window start; compare distances at ends"
+    },
+    {
+      "from": "search-insert-position",
+      "to": "sqrtx",
+      "change": "search integers: one before first m*m > x"
+    },
+    {
+      "from": "sqrtx",
+      "to": "valid-perfect-square",
+      "change": "then check m*m equals x exactly"
+    }
+  ]
+}

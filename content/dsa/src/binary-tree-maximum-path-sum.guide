@@ -1,0 +1,112 @@
+=== meta
+{"entry": "maxPathSum", "types": ["tree"], "sample": [[-8, 4, 9, -3, null, 6, 5]]}
+=== summary
+A path connects nodes through parent-child links and never repeats a node. Find the largest sum of values on any path with at least one node. Values may be negative, and the path can start and end anywhere.
+=== spot
+As with tree diameter, every path has one highest node where it bends. What a node can offer its parent (one arm) differs from what it can score on its own (both arms), so return the first and record the second.
+=== hints
+- Every path has a single highest node. If you fix that node, what are the best things that could hang below it on the left and on the right?
+- Let each subtree report the best sum of a downward path starting at its top. If that sum is negative, the parent is better off without it.
+- Work bottom-up. At each node, take each child's arm but never less than 0. Compare node + left arm + right arm with the best so far, then return node + the larger arm.
+=== mistakes
+- Returning node + left + right to the parent. A path that bends at the child cannot continue upward.
+- Starting the best at 0. When every value is negative, the answer is the largest single value, not 0.
+- Forgetting to cut negative arms, which lets a bad subtree lower a good node's sum.
+=== followups
+- Return the path itself: remember the bend node and which arm each node chose, then rebuild it.
+- Require the path to run between two leaves: arms can no longer be cut, and only nodes with two children may update the best.
+- Count edges instead of summing values (LC 543): no arm is ever negative, so no cutting is needed.
+=== cases
+[[1, 2, 3]] => 6
+[[-10, 9, 20, null, null, 15, 7]] => 42
+[[-3]] => -3
+[[-2, -1, -5]] => -1
+[[2, -1, 4]] => 6
+=== gen
+```python
+def gen(rng):
+    size = rng.randint(1, 12)
+    low, high = rng.choice([(-9, 9), (-9, -1), (-4, 12)])
+    level_order, placed, slots = [rng.randint(low, high)], 1, 2
+    while slots and placed < size:
+        if rng.random() < 0.65:
+            level_order.append(rng.randint(low, high))
+            placed, slots = placed + 1, slots + 1
+        else:
+            level_order.append(None)
+            slots -= 1
+    return [level_order]
+```
+=== approach | Brute force: try every node as the bend | O(n·h), O(n²) for a chain | O(h)
+For each node, compute its two best downward arms from scratch and join them. Then ask the same question of both subtrees. The arms of deep nodes are recomputed for every ancestor.
+```python
+def best_arm(node):
+    if node is None:  #@a
+        return 0  #@b
+    return max(0, node.val + max(best_arm(node.left), best_arm(node.right)))  #@c
+
+
+def maxPathSum(root):
+    best = root.val + best_arm(root.left) + best_arm(root.right)  #@d
+    if root.left:  #@e
+        best = max(best, maxPathSum(root.left))  #@f
+    if root.right:  #@g
+        best = max(best, maxPathSum(root.right))  #@h
+    return best  #@i
+```
+```cpp
+class Solution {
+    int bestArm(TreeNode* node) {
+        if (!node)  //@a
+            return 0;  //@b
+        return max(0, node->val + max(bestArm(node->left), bestArm(node->right)));  //@c
+    }
+public:
+    int maxPathSum(TreeNode* root) {
+        int best = root->val + bestArm(root->left) + bestArm(root->right);  //@d
+        if (root->left)  //@e
+            best = max(best, maxPathSum(root->left));  //@f
+        if (root->right)  //@g
+            best = max(best, maxPathSum(root->right));  //@h
+        return best;  //@i
+    }
+};
+```
+=== approach | One post-order pass | O(n) | O(h)
+Each call returns the best sum of a path going down from its node, and on the way updates `best` with the path that bends there. Taking `max(0, ...)` means "leave this side out". In the dry run, watch the arm from -3 get cut and the winning path form at 9, without the root.
+```python
+def maxPathSum(root):
+    best = root.val  #@a
+
+    def best_down(node):  #@b
+        nonlocal best
+        if node is None:  #@c
+            return 0  #@d
+        left_arm = max(0, best_down(node.left))  #@e
+        right_arm = max(0, best_down(node.right))  #@f
+        best = max(best, node.val + left_arm + right_arm)  #@g
+        return node.val + max(left_arm, right_arm)  #@h
+
+    best_down(root)  #@i
+    return best  #@j
+```
+```cpp
+class Solution {
+    int best;
+
+    int bestDown(TreeNode* node) {  //@b
+        if (!node)  //@c
+            return 0;  //@d
+        int leftArm = max(0, bestDown(node->left));  //@e
+        int rightArm = max(0, bestDown(node->right));  //@f
+        best = max(best, node->val + leftArm + rightArm);  //@g
+        return node->val + max(leftArm, rightArm);  //@h
+    }
+public:
+    int maxPathSum(TreeNode* root) {
+        best = root->val;  //@a
+        bestDown(root);  //@i
+        return best;  //@j
+    }
+};
+```
