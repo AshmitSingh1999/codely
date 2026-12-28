@@ -1,0 +1,99 @@
+=== meta
+{"entry": "removeDuplicates", "sample": ["abbcccbdd", 3], "view": {"s": ["i"]}}
+=== summary
+Whenever `k` equal letters stand next to each other, delete them and let the two sides close up. Keep going until no such group exists, and return what is left.
+=== spot
+A deletion joins the text before it to the text after it, so an older, unfinished group can start growing again. "Return to the most recent unfinished group" is a stack, here with a count stored for each group.
+=== hints
+- After a group disappears, which letters become neighbours? Only the end of what came before and the next letter you read.
+- So the text kept so far behaves like a stack. Recounting equal letters at its end each time is wasteful; what small extra fact could you store with each group?
+- Keep a stack of runs, each a letter with its length. A new letter extends the top run if it matches, or starts a new run. When a run's length reaches `k`, remove the run. At the end, write out the remaining runs.
+=== mistakes
+- Making one pass over the original string and removing groups there. That misses groups that only form after a deletion.
+- Resetting the count to 1 after a deletion. The run now on top already has a count, and the next equal letter must continue it.
+- Storing plain letters and counting back `k` positions for every new letter, which costs O(n · k).
+=== followups
+- `k = 2` (LC 1047): the count is not needed, because comparing with the top letter is enough.
+- Save memory: overwrite the string in place with a write pointer and keep the counts in a parallel array.
+- Remove every group of 3 or more at its full length, as in Candy Crush: now a run cannot be removed as soon as it reaches 3; you must wait until it ends.
+=== cases
+["abcd", 2] => "abcd"
+["deeedbbcccbdaa", 3] => "aa"
+["pbbcggttciiippooaais", 2] => "ps"
+["aaa", 3] => ""
+["aaaa", 3] => "a"
+["aab", 3] => "aab"
+=== gen
+```python
+def gen(rng):
+    letters = "ab" if rng.random() < 0.5 else "abc"
+    return ["".join(rng.choice(letters) for _ in range(rng.randint(1, 16))), rng.randint(2, 4)]
+```
+=== approach | Brute force: delete a group, start again | O(n²) | O(n)
+Look for `k` equal letters in a row, cut them out, and search again from the start. There are up to n/k deletions, and each search compares up to n windows of length k.
+```python
+def removeDuplicates(s, k):
+    i = 0  #@a
+    while i + k <= len(s):  #@b
+        if s[i:i + k] == s[i] * k:  #@c
+            s = s[:i] + s[i + k:]  #@d
+            i = 0  #@e
+        else:
+            i += 1  #@f
+    return s  #@g
+```
+```cpp
+class Solution {
+public:
+    string removeDuplicates(string s, int k) {
+        int i = 0;  //@a
+        while (i + k <= (int)s.size()) {  //@b
+            if (s.substr(i, k) == string(k, s[i])) {  //@c
+                s.erase(i, k);  //@d
+                i = 0;  //@e
+            } else {
+                i++;  //@f
+            }
+        }
+        return s;  //@g
+    }
+};
+```
+=== approach | Stack of runs with counts | O(n) | O(n)
+Each stack entry is a letter and how many of it stand together. When a full run is removed, the run below it is on top again with its count intact, so it can keep growing.
+```python
+def removeDuplicates(s, k):
+    stack = []  #@a
+    for i, ch in enumerate(s):  #@b
+        if stack and stack[-1][0] == ch:  #@c
+            stack[-1][1] += 1  #@d
+        else:
+            stack.append([ch, 1])  #@e
+        if stack[-1][1] == k:  #@f
+            stack.pop()  #@g
+    result = ""  #@h
+    for letter, count in stack:  #@i
+        result += letter * count  #@j
+    return result  #@k
+```
+```cpp
+class Solution {
+public:
+    string removeDuplicates(string s, int k) {
+        vector<pair<char, int>> stack;  //@a
+        for (int i = 0; i < (int)s.size(); i++) {  //@b
+            char ch = s[i];  //@b
+            if (!stack.empty() && stack.back().first == ch)  //@c
+                stack.back().second++;  //@d
+            else
+                stack.push_back({ch, 1});  //@e
+            if (stack.back().second == k)  //@f
+                stack.pop_back();  //@g
+        }
+        string result;  //@h
+        for (auto& [letter, count] : stack)  //@i
+            result += string(count, letter);  //@j
+        return result;  //@k
+    }
+};
+```

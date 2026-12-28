@@ -1,0 +1,137 @@
+=== meta
+{"entry": "numDecodings", "sample": ["226106"], "view": {"s": ["i"], "dp": ["i"]}}
+=== summary
+Letters A to Z were written as the numbers 1 to 26 with no separators. Given the digit string, count how many different letter strings could have produced it. A number is never written with a leading zero.
+=== spot
+Count the ways to cut a string into valid pieces, where each piece has one or two characters. The choice at a position affects only where you continue, so the answer for each suffix can be reused. It is climbing stairs where some moves are forbidden.
+=== hints
+- Look at the first letter only. How many digits can it use, and what makes each option invalid? Pay attention to 0.
+- After the first letter is fixed, the rest is the same question on a shorter suffix. There are only n suffixes, so count each one once.
+- Go from the end of the string to the start, treating the empty suffix as one way. A position holding 0 has no ways. Otherwise take the count for the next position, and add the count two positions on if the two digits here form at most 26.
+=== mistakes
+- Treating 0 like any other digit. It is valid only as the second digit of 10 or 20, so "06" and "30" have no decoding.
+- Checking only that the pair is at most 26. "06" passes that test, so you must also reject a pair that starts with 0.
+- Giving the empty suffix 0 ways. It must be 1, meaning "everything was decoded"; with 0, every answer becomes 0.
+- Reading a pair beyond the end of the string at the last position.
+=== followups
+- The string can contain `*`, which stands for any digit 1 to 9 (LC 639): the same recurrence, but each option is multiplied by the number of digits that fit.
+- List every decoding instead of counting: backtracking, with output that can be exponential.
+- Digits arrive as a stream: use the prefix form, where each new digit extends counts for the last two prefixes.
+=== cases
+["12"] => 2
+["226"] => 3
+["06"] => 0
+["0"] => 0
+["10"] => 1
+["27"] => 1
+["100"] => 0
+["2101"] => 1
+["11111"] => 8
+=== gen
+```python
+def gen(rng):
+    return ["".join(rng.choice("0111222345678") for _ in range(rng.randint(1, 12)))]
+```
+=== approach | Plain recursion: one digit or two | O(2ⁿ) | O(n)
+`ways(i)` counts decodings of the suffix that starts at `i`. Use one digit, or two if they form a number up to 26. A long run of 1s makes both branches valid everywhere, and the same suffixes are counted again and again.
+```python
+def numDecodings(s):
+    def ways(i):  #@a
+        if i == len(s):  #@b
+            return 1  #@c
+        if s[i] == "0":  #@d
+            return 0  #@e
+        total = ways(i + 1)  #@f
+        if i + 1 < len(s) and int(s[i:i + 2]) <= 26:  #@g
+            total += ways(i + 2)  #@h
+        return total  #@i
+
+    return ways(0)  #@j
+```
+```cpp
+class Solution {
+    int ways(int i, const string& s) {  //@a
+        if (i == (int)s.size())  //@b
+            return 1;  //@c
+        if (s[i] == '0')  //@d
+            return 0;  //@e
+        int total = ways(i + 1, s);  //@f
+        if (i + 1 < (int)s.size() && stoi(s.substr(i, 2)) <= 26)  //@g
+            total += ways(i + 2, s);  //@h
+        return total;  //@i
+    }
+
+public:
+    int numDecodings(string s) {
+        return ways(0, s);  //@j
+    }
+};
+```
+=== approach | Table over suffixes | O(n) | O(n)
+`dp[i]` is the number of ways to decode the suffix starting at index `i`, exactly what `ways(i)` returned. Fill from right to left, because each cell needs the one or two cells after it. `dp[n]` stands for the empty suffix. Cells start at 0, so a position holding "0" needs no work.
+```python
+def numDecodings(s):
+    n = len(s)  #@a
+    dp = [0] * (n + 1)  #@b
+    dp[n] = 1  #@c
+    for i in range(n - 1, -1, -1):  #@d
+        if s[i] != "0":  #@e
+            dp[i] = dp[i + 1]  #@f
+            if i + 1 < n and int(s[i:i + 2]) <= 26:  #@g
+                dp[i] += dp[i + 2]  #@h
+    return dp[0]  #@i
+```
+```cpp
+class Solution {
+public:
+    int numDecodings(string s) {
+        int n = s.size();  //@a
+        vector<int> dp(n + 1, 0);  //@b
+        dp[n] = 1;  //@c
+        for (int i = n - 1; i >= 0; i--) {  //@d
+            if (s[i] != '0') {  //@e
+                dp[i] = dp[i + 1];  //@f
+                if (i + 1 < n && stoi(s.substr(i, 2)) <= 26)  //@g
+                    dp[i] += dp[i + 2];  //@h
+            }
+        }
+        return dp[0];  //@i
+    }
+};
+```
+=== approach | Two saved counts | O(n) | O(1)
+Each cell reads only the next two, so keep those: `after1` is the count for the suffix at `i + 1` and `after2` is the count for the suffix at `i + 2`. A zero sets the current count to 0, which then flows into earlier positions through the two saved values.
+```python
+def numDecodings(s):
+    after1 = 1  #@a
+    after2 = 0  #@b
+    for i in range(len(s) - 1, -1, -1):  #@c
+        ways = 0  #@d
+        if s[i] != "0":  #@e
+            ways = after1  #@f
+            if i + 1 < len(s) and int(s[i:i + 2]) <= 26:  #@g
+                ways += after2  #@h
+        after2 = after1  #@i
+        after1 = ways  #@j
+    return after1  #@k
+```
+```cpp
+class Solution {
+public:
+    int numDecodings(string s) {
+        int after1 = 1;  //@a
+        int after2 = 0;  //@b
+        for (int i = (int)s.size() - 1; i >= 0; i--) {  //@c
+            int ways = 0;  //@d
+            if (s[i] != '0') {  //@e
+                ways = after1;  //@f
+                if (i + 1 < (int)s.size() && stoi(s.substr(i, 2)) <= 26)  //@g
+                    ways += after2;  //@h
+            }
+            after2 = after1;  //@i
+            after1 = ways;  //@j
+        }
+        return after1;  //@k
+    }
+};
+```

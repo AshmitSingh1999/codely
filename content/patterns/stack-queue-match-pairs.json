@@ -1,0 +1,44 @@
+{
+  "id": "stack-queue-match-pairs",
+  "idea": "Closers must match openers in reverse order of opening, and a stack gives you exactly that: the top is always the most recent opener still waiting. At every point the stack holds the unmatched openers of the prefix, in order, so a closer has only one possible partner. If you push indexes instead of characters, whatever stays unmatched at the end tells you what to delete or where the valid stretches begin and end.",
+  "signals": [
+    "Brackets, tags or any begin/end markers that must nest correctly",
+    "Remove the fewest characters to make a string valid",
+    "Longest valid or balanced stretch",
+    "A value that is built from nested groups"
+  ],
+  "not_when": [
+    "Only one bracket type and only a yes/no answer: a counter that never goes below zero is enough, with O(1) space.",
+    "Generate all valid strings: that is backtracking on open and close counts.",
+    "The text also holds numbers and operators: use the expression evaluation pattern."
+  ],
+  "template": {
+    "python": "def is_valid(s):\n    opener = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    st = []                        # openers still waiting, newest on top\n    for c in s:\n        if c not in opener:\n            st.append(c)\n        elif not st or st.pop() != opener[c]:\n            return False           # nothing to close, or the wrong type\n    return not st                  # leftovers were never closed\n\ndef unmatched(s):                  # indexes of '(' and ')' without a partner\n    st = []\n    for i, c in enumerate(s):\n        if c == \"(\":\n            st.append(i)\n        elif c == \")\":\n            if st and s[st[-1]] == \"(\":\n                st.pop()\n            else:\n                st.append(i)       # this closer can never be matched\n    return st\n",
+    "cpp": "bool isValid(const string& s) {\n    unordered_map<char, char> opener{{')', '('}, {']', '['}, {'}', '{'}};\n    vector<char> st;               // openers still waiting, newest on top\n    for (char c : s) {\n        if (!opener.count(c)) {\n            st.push_back(c);\n        } else {\n            if (st.empty() || st.back() != opener[c])\n                return false;      // nothing to close, or the wrong type\n            st.pop_back();\n        }\n    }\n    return st.empty();             // leftovers were never closed\n}\n\nvector<int> unmatched(const string& s) {  // '(' and ')' without a partner\n    vector<int> st;\n    for (int i = 0; i < (int)s.size(); i++) {\n        if (s[i] == '(') {\n            st.push_back(i);\n        } else if (s[i] == ')') {\n            if (!st.empty() && s[st.back()] == '(')\n                st.pop_back();\n            else\n                st.push_back(i);   // this closer can never be matched\n        }\n    }\n    return st;\n}\n"
+  },
+  "template_notes": "What varies is what you push: the opener's type (validity), its index (lengths and edits), or the partial result outside it (score). What never varies: push on open, resolve against the top on close, and treat both an empty stack at a closer and a non-empty stack at the end as special cases. The `unmatched` form answers several questions at once: empty means valid, delete those indexes for the minimum removal, and the widest gap between neighbouring unmatched indexes (with -1 and n added as walls) is the longest valid stretch.",
+  "pitfalls": [
+    "Popping without checking that the stack is empty.",
+    "Forgetting the final check: '((' never fails inside the loop.",
+    "Longest Valid Parentheses: measuring from the matched opener. '()()' then gives 2; measure from the last unmatched index below it.",
+    "Editing the string while scanning, which shifts indexes. Collect indexes and rebuild once at the end."
+  ],
+  "base": "valid-parentheses",
+  "relations": [
+    {
+      "from": "valid-parentheses",
+      "to": "minimum-remove-to-make-valid-parentheses",
+      "change": "push indexes; delete whatever stays unmatched"
+    },
+    {
+      "from": "minimum-remove-to-make-valid-parentheses",
+      "to": "longest-valid-parentheses",
+      "change": "unmatched indexes are walls; measure widest gap"
+    },
+    {
+      "from": "valid-parentheses",
+      "to": "score-of-parentheses",
+      "change": "push outer score; double inner on close"
+    }
+  ]
+}

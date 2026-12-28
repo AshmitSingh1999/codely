@@ -42,11 +42,11 @@ inline void put(ostream& o, TreeNode* r) { vector<string> v; queue<TreeNode*> q;
   while (!q.empty()) { auto n = q.front(); q.pop(); v.push_back(n ? to_string(n->val) : "null"); if (n) { q.push(n->left); q.push(n->right); } }
   while (!v.empty() && v.back() == "null") v.pop_back(); o << '['; for (size_t i = 0; i < v.size(); i++) o << (i ? "," : "") << v[i]; o << ']'; }
 template <class T> void put(ostream& o, const vector<T>& v) { o << '['; for (size_t i = 0; i < v.size(); i++) { if (i) o << ','; put(o, (T)v[i]); } o << ']'; }
+template <class T> struct Ty { using type = T; };
 template <class C, class R, class... A> void loop(R (C::*f)(A...), int inplace) {
   string line; while (getline(cin, line)) { if (line.empty()) continue; In in{line}; in.need('['); bool first = true;
     auto next = [&](auto tag) { if (!first) in.need(','); first = false; return Rd<typename decltype(tag)::type>::get(in); };
-    struct Tag {}; (void)sizeof(Tag);
-    tuple<decay_t<A>...> args{next(type_identity<decay_t<A>>{})...};
+    tuple<decay_t<A>...> args{next(Ty<decay_t<A>>{})...};
     C obj; if constexpr (is_void_v<R>) { apply([&](auto&... a) { (obj.*f)(a...); }, args); (void)inplace; put(cout, get<0>(args)); }
     else put(cout, apply([&](auto&... a) { return (obj.*f)(a...); }, args));
     cout << "\n"; } }

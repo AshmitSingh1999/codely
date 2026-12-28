@@ -1,0 +1,128 @@
+=== meta
+{"entry": "findTargetSumWays", "sample": [[1, 1, 2, 3], 3], "view": {"nums": ["i", "item"], "dp": ["total", "rest"]}}
+=== summary
+Put a plus or a minus sign in front of every number in the list. Count how many sign choices make the expression equal the target. The numbers are not negative, but some can be zero.
+=== spot
+Two choices per item and a count of the ways to hit an exact total. The signs split the numbers into a plus group and a minus group. Together with the known sum this fixes the plus group's total, which leaves a subset-counting knapsack.
+=== hints
+- Different sign choices often reach the same running total. After the first few numbers, does it matter how that total was reached?
+- Let P be the sum of the numbers with a plus and M the sum of those with a minus. You know both P + M and P - M, so what is P?
+- P is half of (sum + target). If that is not a whole number, or the target is out of reach, the answer is 0. Otherwise count the subsets with sum P: start with one way to make 0, and for each number, from the largest sum down, add the ways to make the sum without that number.
+=== mistakes
+- Halving `sum + target` without checking that it is even. Rounding down counts subsets for a different target.
+- Not checking `abs(target) > sum`. A very negative target makes the subset sum negative, which breaks the table size.
+- Starting the total loop at 1, or treating 0 as "nothing to do". A zero can take either sign, so it must double every count, including the count for sum 0.
+- Going from small to large sums in the one-row version, which uses the same number more than once.
+=== followups
+- Numbers can be negative: the subset-sum table no longer has a fixed range, but the map of running totals still works. Or replace each number by its absolute value, since both signs are tried anyway.
+- Numbers are huge but there are at most about 40: split the list in half, list the totals of each half, and match them.
+- Ask only whether some choice works: store true or false, which is Partition Equal Subset Sum (LC 416).
+=== cases
+[[1, 1, 1, 1, 1], 3] => 5
+[[1], 1] => 1
+[[1], 2] => 0
+[[0, 0, 1], 1] => 4
+[[2, 3], 4] => 0
+[[5], -5] => 1
+[[1, 1, 2, 3], 3] => 2
+[[7, 9, 3], -100] => 0
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(0, 6) for _ in range(rng.randint(1, 9))], rng.randint(-12, 12)]
+```
+=== approach | Plain recursion: try both signs | O(2ⁿ) | O(n)
+`count(i, total)` is the number of ways to sign the numbers from index `i` onward when the earlier ones add up to `total`. Every full assignment is one leaf.
+```python
+def findTargetSumWays(nums, target):
+    def count(i, total):  #@a
+        if i == len(nums):  #@b
+            return 1 if total == target else 0  #@c
+        plus = count(i + 1, total + nums[i])  #@d
+        minus = count(i + 1, total - nums[i])  #@e
+        return plus + minus  #@f
+
+    return count(0, 0)  #@g
+```
+```cpp
+class Solution {
+    int count(int i, int total, const vector<int>& nums, int target) {  //@a
+        if (i == (int)nums.size())  //@b
+            return total == target ? 1 : 0;  //@c
+        int plus = count(i + 1, total + nums[i], nums, target);  //@d
+        int minus = count(i + 1, total - nums[i], nums, target);  //@e
+        return plus + minus;  //@f
+    }
+
+public:
+    int findTargetSumWays(vector<int>& nums, int target) {
+        return count(0, 0, nums, target);  //@g
+    }
+};
+```
+=== approach | Count by running total | O(n·sum) | O(sum)
+Process one number at a time and keep, for each running total, how many sign choices reach it. Choices that meet at the same total are merged into one count. There are at most `2·sum + 1` totals, however many choices exist. The Python version uses a hash map; the C++ version uses an ordered map, which adds a log factor but visits totals in a fixed order.
+```python
+def findTargetSumWays(nums, target):
+    ways = {0: 1}  #@a
+    for i in range(len(nums)):  #@b
+        next_ways = defaultdict(int)  #@c
+        for total, count in ways.items():  #@d
+            next_ways[total + nums[i]] += count  #@e
+            next_ways[total - nums[i]] += count  #@f
+        ways = next_ways  #@g
+    return ways.get(target, 0)  #@h
+```
+```cpp
+class Solution {
+public:
+    int findTargetSumWays(vector<int>& nums, int target) {
+        map<int, int> ways = {{0, 1}};  //@a
+        for (int i = 0; i < (int)nums.size(); i++) {  //@b
+            map<int, int> nextWays;  //@c
+            for (auto [total, count] : ways) {  //@d
+                nextWays[total + nums[i]] += count;  //@e
+                nextWays[total - nums[i]] += count;  //@f
+            }
+            ways = nextWays;  //@g
+        }
+        return ways.count(target) ? ways[target] : 0;  //@h
+    }
+};
+```
+=== approach | Subset count in one row | O(n·P) | O(P)
+Adding `P + M = sum` and `P - M = target` gives `P = (sum + target) / 2`. So count the subsets that add up to P; in the code P is `plus_sum`. `dp[total]` is the number of subsets of the numbers seen so far with that sum. Going from right to left uses each number at most once.
+```python
+def findTargetSumWays(nums, target):
+    full = sum(nums)  #@a
+    if abs(target) > full or (full + target) % 2:  #@b
+        return 0  #@c
+    plus_sum = (full + target) // 2  #@d
+    dp = [0] * (plus_sum + 1)  #@e
+    dp[0] = 1  #@f
+    for item in range(len(nums)):  #@g
+        for total in range(plus_sum, nums[item] - 1, -1):  #@h
+            rest = total - nums[item]  #@i
+            dp[total] += dp[rest]  #@j
+    return dp[plus_sum]  #@k
+```
+```cpp
+class Solution {
+public:
+    int findTargetSumWays(vector<int>& nums, int target) {
+        int full = accumulate(nums.begin(), nums.end(), 0);  //@a
+        if (abs(target) > full || (full + target) % 2)  //@b
+            return 0;  //@c
+        int plusSum = (full + target) / 2;  //@d
+        vector<int> dp(plusSum + 1, 0);  //@e
+        dp[0] = 1;  //@f
+        for (int item = 0; item < (int)nums.size(); item++) {  //@g
+            for (int total = plusSum; total >= nums[item]; total--) {  //@h
+                int rest = total - nums[item];  //@i
+                dp[total] += dp[rest];  //@j
+            }
+        }
+        return dp[plusSum];  //@k
+    }
+};
+```

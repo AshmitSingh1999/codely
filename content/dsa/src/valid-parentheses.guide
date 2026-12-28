@@ -1,0 +1,111 @@
+=== meta
+{"entry": "isValid", "sample": ["{[()]}[)"], "view": {"s": ["i"]}}
+=== summary
+Decide whether every bracket in a string of `()[]{}` is closed by the same kind of bracket and in the right order.
+=== spot
+Nesting. A closing bracket must match the most recent opening bracket that is still waiting, and "most recent first" is what a stack gives you.
+=== hints
+- When you meet a closing bracket, which one of the earlier opening brackets does it have to match?
+- Only the latest unmatched opening bracket matters, and once it is matched the one before it becomes the latest. Which structure hands items back in that order?
+- Scan left to right and push every opening bracket. On a closing bracket, the top of the stack must be its partner; remove it, or fail if it is missing or of another kind. At the end nothing may be left waiting.
+=== mistakes
+- Returning true at the end without checking that the stack is empty, so that `((` passes.
+- Looking at the top of an empty stack when the string starts with a closing bracket.
+- Counting each bracket type separately. The counts balance for `([)]`, but the order is wrong.
+=== followups
+- Only one kind of bracket: a single counter that never goes negative replaces the stack, O(1) space.
+- Remove as few brackets as possible to make it valid (LC 1249): keep indices on the stack instead of characters.
+- A `*` can stand for either bracket or nothing (LC 678): track the lowest and highest possible depth.
+=== cases
+["()"] => true
+["()[]{}"] => true
+["(]"] => false
+["([)]"] => false
+["{[]}"] => true
+["(("] => false
+["]"] => false
+=== gen
+```python
+def gen(rng):
+    def build(depth):
+        out = ""
+        for _ in range(rng.randint(1, 2)):
+            o, c = rng.choice(["()", "[]", "{}"])
+            out += o + (build(depth - 1) if depth and rng.random() < 0.6 else "") + c
+        return out
+    s = list(build(2))
+    if rng.random() < 0.5:
+        i = rng.randrange(len(s))
+        if rng.random() < 0.5 and len(s) > 1:
+            s.pop(i)
+        else:
+            s[i] = rng.choice("()[]{}")
+    return ["".join(s)]
+```
+=== approach | Brute force: delete adjacent pairs | O(n²) | O(n)
+Any valid string contains a touching pair such as `()`. Delete it, start over, and see whether everything disappears. Correct, but it rescans the same prefix after each deletion.
+```python
+def isValid(s):
+    i = 0  #@a
+    while i + 1 < len(s):  #@b
+        pair = s[i:i + 2]  #@c
+        if pair == "()" or pair == "[]" or pair == "{}":  #@d
+            s = s[:i] + s[i + 2:]  #@e
+            i = 0  #@f
+        else:
+            i += 1  #@g
+    return s == ""  #@h
+```
+```cpp
+class Solution {
+public:
+    bool isValid(string s) {
+        int i = 0;  //@a
+        while (i + 1 < (int)s.size()) {  //@b
+            string pair = s.substr(i, 2);  //@c
+            if (pair == "()" || pair == "[]" || pair == "{}") {  //@d
+                s.erase(i, 2);  //@e
+                i = 0;  //@f
+            } else {
+                i++;  //@g
+            }
+        }
+        return s.empty();  //@h
+    }
+};
+```
+=== approach | Stack of open brackets | O(n) | O(n)
+The stack holds the opening brackets still waiting, newest on top. Each closing bracket must match the top.
+```python
+def isValid(s):
+    partner = {")": "(", "]": "[", "}": "{"}  #@a
+    stack = []  #@b
+    for i, ch in enumerate(s):  #@c
+        if ch not in partner:  #@d
+            stack.append(ch)  #@e
+        else:
+            if not stack or stack[-1] != partner[ch]:  #@f
+                return False  #@g
+            stack.pop()  #@h
+    return not stack  #@i
+```
+```cpp
+class Solution {
+public:
+    bool isValid(string s) {
+        unordered_map<char, char> partner = {{')', '('}, {']', '['}, {'}', '{'}};  //@a
+        vector<char> stack;  //@b
+        for (int i = 0; i < (int)s.size(); i++) {  //@c
+            char ch = s[i];  //@c
+            if (!partner.count(ch)) {  //@d
+                stack.push_back(ch);  //@e
+            } else {
+                if (stack.empty() || stack.back() != partner[ch])  //@f
+                    return false;  //@g
+                stack.pop_back();  //@h
+            }
+        }
+        return stack.empty();  //@i
+    }
+};
+```

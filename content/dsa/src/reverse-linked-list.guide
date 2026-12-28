@@ -1,0 +1,117 @@
+=== meta
+{"entry": "reverseList", "sample": [[1, 2, 3, 4, 5]], "types": ["list"], "ret": "list"}
+=== summary
+Reverse a singly linked list and return its new head.
+=== spot
+You are asked to change the direction of links without extra storage. Any "reverse this list, or part of it" question rests on the same three-pointer walk.
+=== hints
+- In the reversed list, what should each node's `next` point to? What do you lose the moment you overwrite it?
+- A node cannot see its predecessor, so carry it with you. Also save the rest of the list before cutting the link to it.
+- Walk with a previous pointer (starting at nothing) and a current pointer. At each node: save the following node, point current back at previous, then advance both. When current runs off the end, previous is the new head.
+=== mistakes
+- Overwriting `curr.next` before saving it, which loses the rest of the list.
+- Returning `curr` (which is null at the end) or the old head (now the tail) instead of `prev`.
+- Starting `prev` at the head instead of null, which leaves a cycle at the tail of the result.
+=== followups
+- Reverse only positions left to right (LC 92).
+- Reverse in blocks of k (LC 25).
+- Check whether a list is a palindrome in O(1) space: reverse the second half and compare (LC 234).
+=== cases
+[[1, 2, 3, 4, 5]] => [5, 4, 3, 2, 1]
+[[1, 2]] => [2, 1]
+[[7]] => [7]
+[[]] => []
+[[4, 4, 1]] => [1, 4, 4]
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(-9, 9) for _ in range(rng.randint(0, 9))]]
+```
+=== approach | Brute force: copy the values out | O(n) | O(n)
+Collect all values in an array, then overwrite the nodes in reverse order. Already linear in time, but it uses extra memory and moves data instead of links, which interviewers usually rule out.
+```python
+def reverseList(head):
+    values = []  #@a
+    node = head  #@b
+    while node:  #@c
+        values.append(node.val)  #@d
+        node = node.next  #@e
+    node = head  #@f
+    while node:  #@g
+        node.val = values.pop()  #@h
+        node = node.next  #@i
+    return head  #@j
+```
+```cpp
+class Solution {
+public:
+    ListNode* reverseList(ListNode* head) {
+        vector<int> values;  //@a
+        ListNode* node = head;  //@b
+        while (node) {  //@c
+            values.push_back(node->val);  //@d
+            node = node->next;  //@e
+        }
+        node = head;  //@f
+        while (node) {  //@g
+            node->val = values.back();  //@h
+            values.pop_back();  //@h
+            node = node->next;  //@i
+        }
+        return head;  //@j
+    }
+};
+```
+=== approach | Recursion: reverse the rest first | O(n) | O(n) call stack
+Trust the call to reverse everything after `head`. Then `head.next` is the tail of that reversed part, so hang `head` behind it. A common follow-up, but long lists can overflow the call stack.
+```python
+def reverseList(head):
+    if head is None or head.next is None:  #@a
+        return head  #@b
+    new_head = reverseList(head.next)  #@c
+    head.next.next = head  #@d
+    head.next = None  #@e
+    return new_head  #@f
+```
+```cpp
+class Solution {
+public:
+    ListNode* reverseList(ListNode* head) {
+        if (head == nullptr || head->next == nullptr)  //@a
+            return head;  //@b
+        ListNode* newHead = reverseList(head->next);  //@c
+        head->next->next = head;  //@d
+        head->next = nullptr;  //@e
+        return newHead;  //@f
+    }
+};
+```
+=== approach | Iterative: flip one link at a time | O(n) | O(1)
+At every step the list is in two pieces: `prev` heads the reversed part and `curr` heads the untouched part. Moving one node across keeps that true until nothing is left.
+```python
+def reverseList(head):
+    prev = None  #@a
+    curr = head  #@b
+    while curr:  #@c
+        next_node = curr.next  #@d
+        curr.next = prev  #@e
+        prev = curr  #@f
+        curr = next_node  #@g
+    return prev  #@h
+```
+```cpp
+class Solution {
+public:
+    ListNode* reverseList(ListNode* head) {
+        ListNode* prev = nullptr;  //@a
+        ListNode* curr = head;  //@b
+        while (curr) {  //@c
+            ListNode* nextNode = curr->next;  //@d
+            curr->next = prev;  //@e
+            prev = curr;  //@f
+            curr = nextNode;  //@g
+        }
+        return prev;  //@h
+    }
+};
+```

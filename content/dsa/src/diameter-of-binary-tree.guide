@@ -1,0 +1,110 @@
+=== meta
+{"entry": "diameterOfBinaryTree", "types": ["tree"], "sample": [[1, 2, null, 3, 4, 5, null, null, 6]]}
+=== summary
+Find the longest path between any two nodes of a binary tree, measured in edges. The path does not have to pass through the root.
+=== spot
+A path in a tree has one highest node, where it bends. For a fixed bend the best length depends only on the heights of the two subtrees. "Best over all nodes, each using its children's heights" means one post-order pass that returns a height and updates a separate best.
+=== hints
+- Pick any path and find its highest node. In terms of the two subtrees below that node, how long can such a path be?
+- The best path bending at a node has left height + right height edges. Computing heights again for every node repeats work: could one traversal deliver both the height and the candidate?
+- Traverse bottom-up. At each node get both child heights, compare their sum with the best so far, and return one plus the larger height to the parent.
+=== mistakes
+- Returning the diameter from the helper instead of the height. The parent can only extend one side, so it needs a single arm.
+- Checking only the root. The longest path may sit entirely inside one subtree, as in the sample.
+- Counting nodes when edges are asked. With heights counted in nodes, left + right is already the number of edges; do not add 1.
+=== followups
+- Weighted nodes, possibly negative (LC 124, maximum path sum): the same shape, but an arm with a negative sum is dropped.
+- An N-ary tree: keep the two largest child heights at each node (LC 1522).
+- A general tree given as edges: run BFS twice, the second time from the farthest node found by the first (LC 1245).
+=== cases
+[[1, 2, 3, 4, 5]] => 3
+[[1, 2]] => 1
+[[7]] => 0
+[[1, 2, null, 3, 4, 5, null, null, 6]] => 4
+[[1, null, 2, null, 3, null, 4]] => 3
+=== gen
+```python
+def gen(rng):
+    size = rng.randint(1, 13)
+    level_order, placed, slots = [rng.randint(0, 9)], 1, 2
+    while slots and placed < size:
+        if rng.random() < 0.6:
+            level_order.append(rng.randint(0, 9))
+            placed, slots = placed + 1, slots + 1
+        else:
+            level_order.append(None)
+            slots -= 1
+    return [level_order]
+```
+=== approach | Brute force: measure heights at every node | O(n·h), O(n²) for a chain | O(h)
+The longest path either bends at this node or lies in one subtree. Computing the heights from scratch at every node visits deep nodes once per ancestor.
+```python
+def height(node):
+    if node is None:  #@a
+        return 0  #@b
+    return 1 + max(height(node.left), height(node.right))  #@c
+
+
+def diameterOfBinaryTree(root):
+    if root is None:  #@d
+        return 0  #@e
+    through_root = height(root.left) + height(root.right)  #@f
+    inside_left = diameterOfBinaryTree(root.left)  #@g
+    inside_right = diameterOfBinaryTree(root.right)  #@h
+    return max(through_root, inside_left, inside_right)  #@i
+```
+```cpp
+class Solution {
+    int height(TreeNode* node) {
+        if (!node)  //@a
+            return 0;  //@b
+        return 1 + max(height(node->left), height(node->right));  //@c
+    }
+public:
+    int diameterOfBinaryTree(TreeNode* root) {
+        if (!root)  //@d
+            return 0;  //@e
+        int throughRoot = height(root->left) + height(root->right);  //@f
+        int insideLeft = diameterOfBinaryTree(root->left);  //@g
+        int insideRight = diameterOfBinaryTree(root->right);  //@h
+        return max({throughRoot, insideLeft, insideRight});  //@i
+    }
+};
+```
+=== approach | One post-order pass | O(n) | O(h)
+While computing heights, each node already holds both numbers it needs. The helper returns the height, which the parent can use, and records the bend length in `best`, which the parent cannot use.
+```python
+def diameterOfBinaryTree(root):
+    best = 0  #@a
+
+    def height(node):  #@b
+        nonlocal best
+        if node is None:  #@c
+            return 0  #@d
+        left_height = height(node.left)  #@e
+        right_height = height(node.right)  #@f
+        best = max(best, left_height + right_height)  #@g
+        return 1 + max(left_height, right_height)  #@h
+
+    height(root)  #@i
+    return best  #@j
+```
+```cpp
+class Solution {
+    int best = 0;  //@a
+
+    int height(TreeNode* node) {  //@b
+        if (!node)  //@c
+            return 0;  //@d
+        int leftHeight = height(node->left);  //@e
+        int rightHeight = height(node->right);  //@f
+        best = max(best, leftHeight + rightHeight);  //@g
+        return 1 + max(leftHeight, rightHeight);  //@h
+    }
+public:
+    int diameterOfBinaryTree(TreeNode* root) {
+        height(root);  //@i
+        return best;  //@j
+    }
+};
+```

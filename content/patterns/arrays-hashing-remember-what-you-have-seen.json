@@ -1,0 +1,75 @@
+{
+  "id": "arrays-hashing-remember-what-you-have-seen",
+  "idea": "A brute-force pair search asks the same question again and again: is the value I need somewhere in the array? Store what you have already passed in a set or map and that question costs O(1). Look up before you insert, so the structure holds exactly the items to the left of the current one. That is why nothing can match itself and why each pair is found once, at its right-hand member.",
+  "signals": [
+    "Find a pair where one element fully determines the other (`target - x`, the same value, `x - 1`)",
+    "Words such as duplicate, already used, appears again, first repeat",
+    "The O(n^2) solution has an inner loop that only searches for one exact value",
+    "A process that may repeat a state, and you must detect the repeat",
+    "Order does not matter, or original indices are needed, so sorting would lose information"
+  ],
+  "not_when": [
+    "The array is already sorted and you want a pair sum: two pointers from both ends gives O(1) space.",
+    "The values lie in 1..n and extra space is forbidden: use the index as a hash.",
+    "The target is the sum of a contiguous stretch, not of two elements: use prefix sums with a hash map."
+  ],
+  "template": {
+    "python": "def find_pair(nums, target):\n    seen = {}                      # value -> index, only items left of i\n    for i, x in enumerate(nums):\n        need = target - x          # the one value that completes x\n        if need in seen:           # look up first\n            return [seen[need], i]\n        seen[x] = i                # then store\n    return []\n",
+    "cpp": "vector<int> findPair(vector<int>& nums, int target) {\n    unordered_map<int, int> seen;  // value -> index, only items left of i\n    for (int i = 0; i < (int)nums.size(); i++) {\n        int need = target - nums[i];  // the one value that completes nums[i]\n        auto it = seen.find(need);\n        if (it != seen.end())         // look up first\n            return {it->second, i};\n        seen[nums[i]] = i;            // then store\n    }\n    return {};\n}\n"
+  },
+  "template_notes": "What varies: the key you look up (the value itself, `target - x`, a row/column/box tag, a pair of words, a sum of two numbers) and what you store (nothing, an index, a count). What never varies: the lookup key must be computable from the current item alone, and the structure must hold exactly the candidates you are allowed to match. When the whole input is needed up front, as in Longest Consecutive Sequence, fill the set first and use a rule to avoid repeated work: start counting only at x where x - 1 is absent, so each run is walked once.",
+  "pitfalls": [
+    "Storing before looking up, so an element pairs with itself when target = 2x.",
+    "Using a set when the question counts matches or allows each copy to be used once; that needs counts.",
+    "Longest Consecutive Sequence: counting up from every number instead of only from run starts, which is O(n^2) on one long run.",
+    "Promising O(1) worst case. Hash operations are O(1) on average, and an interviewer may ask about collisions."
+  ],
+  "base": "contains-duplicate",
+  "relations": [
+    {
+      "from": "contains-duplicate",
+      "to": "two-sum",
+      "change": "look up target - x; store its index"
+    },
+    {
+      "from": "two-sum",
+      "to": "4sum-ii",
+      "change": "store counts of pair sums, not single values"
+    },
+    {
+      "from": "contains-duplicate",
+      "to": "valid-sudoku",
+      "change": "one seen-set per row, column and box"
+    },
+    {
+      "from": "contains-duplicate",
+      "to": "set-mismatch",
+      "change": "also find the value missing from 1..n"
+    },
+    {
+      "from": "contains-duplicate",
+      "to": "happy-number",
+      "change": "items are generated; a repeat means a loop"
+    },
+    {
+      "from": "contains-duplicate",
+      "to": "longest-consecutive-sequence",
+      "change": "fill set first; count from run starts only"
+    },
+    {
+      "from": "contains-duplicate",
+      "to": "intersection-of-two-arrays-ii",
+      "change": "count one array; the other consumes counts"
+    },
+    {
+      "from": "contains-duplicate",
+      "to": "sentence-similarity",
+      "change": "store word pairs; check both orders"
+    },
+    {
+      "from": "contains-duplicate",
+      "to": "concatenation-of-array",
+      "change": "not this pattern: copy the array, no lookup"
+    }
+  ]
+}

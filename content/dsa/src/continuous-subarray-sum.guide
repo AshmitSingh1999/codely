@@ -1,0 +1,92 @@
+=== meta
+{"entry": "checkSubarraySum", "sample": [[4, 3, 6, 6], 6], "view": {"nums": ["i", "j"]}}
+=== summary
+Decide whether some contiguous stretch of at least two elements has a sum that is a multiple of k. Values are non-negative, and 0 counts as a multiple.
+=== spot
+"Contiguous sum divisible by k" is prefix sums again, but keyed by remainder: two running totals with the same remainder differ by a multiple of k. The minimum length means you need positions, not counts.
+=== hints
+- A stretch's sum is the difference of two running totals. When is a difference divisible by k?
+- Two running totals leave the same remainder exactly when the elements between them sum to a multiple of k. You also need to know how far apart they are.
+- Sweep with the running remainder and store the first index at which each remainder appears, with remainder 0 placed just before the array. When a remainder repeats, answer yes if its first index is at least two back. Otherwise keep the old index and move on.
+=== mistakes
+- Overwriting the stored index when a remainder repeats. With `[4, 3, 6, 6]` and k = 6 every gap would stay 1 and the answer would be missed.
+- Accepting a gap of 1, which is a single element that happens to be a multiple of k.
+- Forgetting the starting entry (remainder 0 at index -1), which misses stretches that begin at index 0.
+=== followups
+- Count the stretches divisible by k: store remainder counts, and normalise negative remainders in C++ (LC 974).
+- Require at least m elements: record a remainder only once it is m positions behind, or keep first indices and compare the gap with m.
+- Remove the shortest stretch so that the rest is divisible by p: look up the latest index of a complementary remainder (LC 1590).
+=== cases
+[[23, 2, 4, 6, 7], 6] => true
+[[23, 2, 6, 4, 7], 6] => true
+[[23, 2, 6, 4, 7], 13] => false
+[[5, 0, 0], 3] => true
+[[0], 1] => false
+[[6], 6] => false
+[[1, 0], 2] => false
+[[4, 3, 6, 6], 6] => true
+[[1000000000, 1000000000, 147483647], 2147483647] => true
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(0, 12) for _ in range(rng.randint(1, 8))], rng.randint(1, 25)]
+```
+=== approach | Brute force: extend from every start | O(n²) | O(1)
+Fix a start, extend the end while carrying the sum, and test divisibility once the stretch has two or more elements.
+```python
+def checkSubarraySum(nums, k):
+    for i in range(len(nums)):  #@a
+        total = nums[i]  #@b
+        for j in range(i + 1, len(nums)):  #@c
+            total += nums[j]  #@d
+            if total % k == 0:  #@e
+                return True  #@f
+    return False  #@g
+```
+```cpp
+class Solution {
+public:
+    bool checkSubarraySum(vector<int>& nums, int k) {
+        for (int i = 0; i < (int)nums.size(); i++) {  //@a
+            long long total = nums[i];  //@b
+            for (int j = i + 1; j < (int)nums.size(); j++) {  //@c
+                total += nums[j];  //@d
+                if (total % k == 0)  //@e
+                    return true;  //@f
+            }
+        }
+        return false;  //@g
+    }
+};
+```
+=== approach | First index of each prefix remainder | O(n) average | O(min(n, k))
+Equal remainders at two positions mean the elements between them sum to a multiple of k. Keeping the earliest position gives each repeat the best chance of spanning two elements.
+```python
+def checkSubarraySum(nums, k):
+    first = {0: -1}  #@a
+    remainder = 0  #@b
+    for i in range(len(nums)):  #@c
+        remainder = (remainder + nums[i]) % k  #@d
+        if remainder not in first:  #@e
+            first[remainder] = i  #@f
+        elif i - first[remainder] >= 2:  #@g
+            return True  #@h
+    return False  #@i
+```
+```cpp
+class Solution {
+public:
+    bool checkSubarraySum(vector<int>& nums, int k) {
+        unordered_map<int, int> first{{0, -1}};  //@a
+        int remainder = 0;  //@b
+        for (int i = 0; i < (int)nums.size(); i++) {  //@c
+            remainder = (int)(((long long)remainder + nums[i]) % k);  //@d
+            if (!first.count(remainder))  //@e
+                first[remainder] = i;  //@f
+            else if (i - first[remainder] >= 2)  //@g
+                return true;  //@h
+        }
+        return false;  //@i
+    }
+};
+```

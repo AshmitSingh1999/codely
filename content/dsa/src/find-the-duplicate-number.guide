@@ -1,0 +1,131 @@
+=== meta
+{"entry": "findDuplicate", "sample": [[3, 4, 1, 1, 2]], "view": {"nums": ["slow", "fast", "finder", "i", "j"]}}
+=== summary
+An array of n+1 numbers uses only values 1 to n. Exactly one value repeats, possibly more than twice. Find it without changing the array and with constant extra space.
+=== spot
+Values in 1..n over indices 0..n mean every value is also a valid index. Read `i -> nums[i]` as a pointer and the array becomes a linked list; two indices holding the same value are two arrows into one node, which is a cycle entrance.
+=== hints
+- Sorting changes the array and a set costs memory. What is special about the values being in 1..n when the indices run 0..n?
+- Treat each index as a node with an arrow to index `nums[i]`. Nothing points to 0, so a walk from 0 starts outside any loop. Which node do two arrows enter, and what does that say about the walk?
+- Run slow and fast pointers from index 0 until they meet inside the loop. Then start one new pointer at 0 and move it and slow one step at a time. They meet at the loop's entrance, and that index is the repeated value.
+=== mistakes
+- Returning the first meeting point. It is only somewhere inside the loop; the second phase finds the entrance.
+- Relying on a sum or XOR trick. The value may appear three or more times, and then some numbers are missing altogether.
+- Starting the second phase from `nums[0]` while slow is still counted from index 0. Both phases must use the same starting node.
+=== followups
+- Modifying the array is allowed: mark visited values by negating `nums[value]`, or swap each value to its own index.
+- Prove that a duplicate must exist: n+1 items in n boxes (pigeonhole).
+- Find both the duplicated and the missing number (LC 645).
+=== cases
+[[1, 3, 4, 2, 2]] => 2
+[[3, 1, 3, 4, 2]] => 3
+[[1, 1]] => 1
+[[3, 3, 3, 3, 3]] => 3
+[[2, 5, 9, 6, 9, 3, 8, 9, 7, 1]] => 9
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(1, 10)
+    dup = rng.randint(1, n)
+    copies = rng.randint(2, n + 1)
+    others = rng.sample([v for v in range(1, n + 1) if v != dup], n + 1 - copies)
+    nums = [dup] * copies + others
+    rng.shuffle(nums)
+    return [nums]
+```
+=== approach | Brute force: compare every pair | O(n²) | O(1)
+Check each element against all later ones. It respects the space limit, but is far too slow for n = 100,000.
+```python
+def findDuplicate(nums):
+    for i in range(len(nums)):  #@a
+        for j in range(i + 1, len(nums)):  #@b
+            if nums[i] == nums[j]:  #@c
+                return nums[i]  #@d
+    return -1  #@e
+```
+```cpp
+class Solution {
+public:
+    int findDuplicate(vector<int>& nums) {
+        for (int i = 0; i < (int)nums.size(); i++) {  //@a
+            for (int j = i + 1; j < (int)nums.size(); j++) {  //@b
+                if (nums[i] == nums[j])  //@c
+                    return nums[i];  //@d
+            }
+        }
+        return -1;  //@e
+    }
+};
+```
+=== approach | Binary search on the value | O(n log n) | O(1)
+Search the range 1..n, not the array. If more than `mid` elements are at most `mid`, the duplicate is in the lower half, otherwise in the upper half. This is a good fallback if you forget the cycle idea.
+```python
+def findDuplicate(nums):
+    low, high = 1, len(nums) - 1  #@a
+    while low < high:  #@b
+        mid = (low + high) // 2  #@c
+        count = 0  #@d
+        for value in nums:  #@e
+            if value <= mid:  #@f
+                count += 1  #@g
+        if count > mid:  #@h
+            high = mid  #@i
+        else:
+            low = mid + 1  #@j
+    return low  #@k
+```
+```cpp
+class Solution {
+public:
+    int findDuplicate(vector<int>& nums) {
+        int low = 1, high = (int)nums.size() - 1;  //@a
+        while (low < high) {  //@b
+            int mid = low + (high - low) / 2;  //@c
+            int count = 0;  //@d
+            for (int value : nums) {  //@e
+                if (value <= mid)  //@f
+                    count++;  //@g
+            }
+            if (count > mid)  //@h
+                high = mid;  //@i
+            else
+                low = mid + 1;  //@j
+        }
+        return low;  //@k
+    }
+};
+```
+=== approach | Cycle detection (Floyd) | O(n) | O(1)
+Follow `index -> nums[index]` from 0. The duplicate value is the node with two incoming arrows, so it is where the loop begins. When slow and fast meet, slow has taken a whole number of loop lengths, so walking from 0 and from the meeting point in step makes them meet at the entrance.
+```python
+def findDuplicate(nums):
+    slow = nums[0]  #@a
+    fast = nums[nums[0]]  #@b
+    while slow != fast:  #@c
+        slow = nums[slow]  #@d
+        fast = nums[nums[fast]]  #@e
+    finder = 0  #@f
+    while finder != slow:  #@g
+        finder = nums[finder]  #@h
+        slow = nums[slow]  #@i
+    return finder  #@j
+```
+```cpp
+class Solution {
+public:
+    int findDuplicate(vector<int>& nums) {
+        int slow = nums[0];  //@a
+        int fast = nums[nums[0]];  //@b
+        while (slow != fast) {  //@c
+            slow = nums[slow];  //@d
+            fast = nums[nums[fast]];  //@e
+        }
+        int finder = 0;  //@f
+        while (finder != slow) {  //@g
+            finder = nums[finder];  //@h
+            slow = nums[slow];  //@i
+        }
+        return finder;  //@j
+    }
+};
+```

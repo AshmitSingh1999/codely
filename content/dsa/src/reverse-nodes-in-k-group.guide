@@ -1,0 +1,131 @@
+=== meta
+{"entry": "reverseKGroup", "sample": [[1, 2, 3, 4, 5, 6, 7], 3], "types": ["list", ""], "ret": "list"}
+=== summary
+Split a linked list into consecutive groups of k nodes and reverse each full group by relinking nodes. A shorter group at the end keeps its order.
+=== spot
+It is plain list reversal repeated on fixed-size blocks. The difficulty is bookkeeping: checking that a full block exists, and joining each reversed block to its neighbours.
+=== hints
+- After reversing one group, which node becomes its first and which its last? Which two links connect it to the rest of the list?
+- You must know a group is complete before touching it, so look k nodes ahead first. A dummy node lets the first group be treated like all the others.
+- Keep a pointer to the node before the group. Find the k-th node; if it does not exist, you are done. Reverse the group with the usual walk, but start "previous" at the node after the group so the tail is already joined. Link the node before the group to the k-th node, and make the group's old first node the new "node before".
+=== mistakes
+- Reversing first and discovering too late that the last group is short, which then has to be undone.
+- Starting the inner reversal with `prev = None`, which cuts off the rest of the list unless you reconnect it later.
+- Advancing the group pointer to the k-th node. After reversal the k-th node is the first of the group; the old first node is the last.
+=== followups
+- Reverse the short last group too: drop the look-ahead check and stop when nodes run out.
+- k = 2 is swapping pairs (LC 24).
+- Count groups from the end instead: skip `n % k` nodes first, then every group is full.
+- A recursive version is shorter but uses O(n/k) stack.
+=== cases
+[[1, 2, 3, 4, 5], 2] => [2, 1, 4, 3, 5]
+[[1, 2, 3, 4, 5], 3] => [3, 2, 1, 4, 5]
+[[1, 2, 3, 4, 5, 6], 3] => [3, 2, 1, 6, 5, 4]
+[[1, 2, 3, 4], 4] => [4, 3, 2, 1]
+[[1, 2, 3], 1] => [1, 2, 3]
+[[9], 1] => [9]
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(1, 10)
+    return [[rng.randint(0, 20) for _ in range(n)], rng.randint(1, n)]
+```
+=== approach | Brute force: reverse slices of a node array | O(n) | O(n)
+Store the nodes in an array, reverse each full block by swapping entries, then rebuild every link in array order. Easy to get right, but it uses O(n) extra memory.
+```python
+def reverseKGroup(head, k):
+    nodes = []  #@a
+    node = head  #@b
+    while node:  #@c
+        nodes.append(node)  #@d
+        node = node.next  #@e
+    for start in range(0, len(nodes) - k + 1, k):  #@f
+        i, j = start, start + k - 1  #@g
+        while i < j:  #@h
+            nodes[i], nodes[j] = nodes[j], nodes[i]  #@i
+            i += 1  #@j
+            j -= 1  #@k
+    for i in range(len(nodes) - 1):  #@l
+        nodes[i].next = nodes[i + 1]  #@m
+    nodes[-1].next = None  #@n
+    return nodes[0]  #@o
+```
+```cpp
+class Solution {
+public:
+    ListNode* reverseKGroup(ListNode* head, int k) {
+        vector<ListNode*> nodes;  //@a
+        ListNode* node = head;  //@b
+        while (node) {  //@c
+            nodes.push_back(node);  //@d
+            node = node->next;  //@e
+        }
+        int n = nodes.size();
+        for (int start = 0; start + k <= n; start += k) {  //@f
+            int i = start, j = start + k - 1;  //@g
+            while (i < j) {  //@h
+                swap(nodes[i], nodes[j]);  //@i
+                i++;  //@j
+                j--;  //@k
+            }
+        }
+        for (int i = 0; i + 1 < n; i++)  //@l
+            nodes[i]->next = nodes[i + 1];  //@m
+        nodes.back()->next = nullptr;  //@n
+        return nodes[0];  //@o
+    }
+};
+```
+=== approach | Reverse each group in place | O(n) | O(1)
+Look ahead for the k-th node, reverse up to it, and reconnect. Starting `prev` at the node after the group joins the group's new tail to the rest without extra work. Each node is visited twice: once by the look-ahead and once by the reversal.
+```python
+def reverseKGroup(head, k):
+    dummy = ListNode(0, head)  #@a
+    group_prev = dummy  #@b
+    while True:  #@c
+        kth = group_prev  #@d
+        for _ in range(k):  #@e
+            kth = kth.next  #@f
+            if kth is None:  #@g
+                return dummy.next  #@h
+        group_next = kth.next  #@i
+        prev = group_next  #@j
+        curr = group_prev.next  #@k
+        while curr is not group_next:  #@l
+            next_node = curr.next  #@m
+            curr.next = prev  #@n
+            prev = curr  #@o
+            curr = next_node  #@p
+        group_tail = group_prev.next  #@q
+        group_prev.next = kth  #@r
+        group_prev = group_tail  #@s
+```
+```cpp
+class Solution {
+public:
+    ListNode* reverseKGroup(ListNode* head, int k) {
+        ListNode dummy(0, head);  //@a
+        ListNode* groupPrev = &dummy;  //@b
+        while (true) {  //@c
+            ListNode* kth = groupPrev;  //@d
+            for (int step = 0; step < k; step++) {  //@e
+                kth = kth->next;  //@f
+                if (kth == nullptr)  //@g
+                    return dummy.next;  //@h
+            }
+            ListNode* groupNext = kth->next;  //@i
+            ListNode* prev = groupNext;  //@j
+            ListNode* curr = groupPrev->next;  //@k
+            while (curr != groupNext) {  //@l
+                ListNode* nextNode = curr->next;  //@m
+                curr->next = prev;  //@n
+                prev = curr;  //@o
+                curr = nextNode;  //@p
+            }
+            ListNode* groupTail = groupPrev->next;  //@q
+            groupPrev->next = kth;  //@r
+            groupPrev = groupTail;  //@s
+        }
+    }
+};
+```

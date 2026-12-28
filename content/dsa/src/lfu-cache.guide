@@ -1,0 +1,229 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [["LFUCache", "put", "put", "get", "put", "get", "put"], [[2], [1, 10], [2, 20], [1], [3, 30], [3], [4, 40]]]}
+=== summary
+Build a cache with a fixed capacity of at least 1. `get` returns a key's value or -1, and `put` inserts or updates. When a new key does not fit, drop the key with the fewest uses; if several tie, drop the one among them that was used longest ago. Both operations must take constant time on average.
+=== spot
+Eviction ranks keys by two things: use count first, recency second. A count only ever changes by +1, so you never need a general priority queue. Buckets indexed by count, each kept in recency order, are enough.
+=== hints
+- A successful `get`, and a `put` on an existing key, raises that key's count by exactly one. Which keys could be evicted next, and what decides between two keys with the same count?
+- Group keys by use count, and inside each group keep them from least to most recently used. Each group is then a small LRU cache. What extra number tells you which group to evict from without searching?
+- Track each key's count, the groups, and the smallest non-empty count. On use, move the key to the end of the next group; if that emptied the smallest group, the smallest count goes up by one. On inserting a new key, evict the first key of the smallest group if full, then add the key to group 1 and reset the smallest count to 1.
+=== mistakes
+- Evicting after inserting the new key. The newcomer has count 1, so it can be chosen as the victim itself. Evict first.
+- Searching for the next smallest count when a group empties. The key that left it is now at count + 1, so that is the new minimum.
+- Raising the minimum whenever a group empties. Only do it when the emptied group was the smallest one.
+- Forgetting that `put` on an existing key counts as a use, and must not evict anything.
+=== followups
+- Evict purely by recency (LC 146): one list is enough and the counts disappear.
+- Old favourites never leave, because a high count protects a key forever. Discuss ageing: halve all counts periodically, or count only uses in a recent window.
+- Replace the map of groups with a doubly linked list of count nodes, which also gives O(1) access to the highest count (LC 432, All O'one).
+=== cases
+[["LFUCache", "put", "put", "get", "put", "get", "get", "put", "get", "get", "get"], [[2], [1, 1], [2, 2], [1], [3, 3], [2], [3], [4, 4], [1], [3], [4]]] => [null, null, null, 1, null, -1, 3, null, -1, 3, 4]
+[["LFUCache", "put", "put", "get", "get"], [[1], [1, 5], [2, 6], [1], [2]]] => [null, null, null, -1, 6]
+[["LFUCache", "put", "put", "put", "put", "get", "get", "get"], [[2], [1, 1], [2, 2], [1, 9], [3, 3], [1], [2], [3]]] => [null, null, null, null, null, 9, -1, 3]
+[["LFUCache", "get"], [[3], [7]]] => [null, -1]
+=== gen
+```python
+def gen(rng):
+    ops, args = ["LFUCache"], [[rng.randint(1, 4)]]
+    for _ in range(rng.randint(1, 30)):
+        if rng.random() < 0.5:
+            ops.append("get")
+            args.append([rng.randint(0, 6)])
+        else:
+            ops.append("put")
+            args.append([rng.randint(0, 6), rng.randint(0, 50)])
+    return [ops, args]
+```
+=== driver
+```python
+def run(ops, args):
+    obj, results = None, []
+    for op, a in zip(ops, args):
+        if op == "LFUCache":
+            obj = LFUCache(*a)
+            results.append(None)
+        else:
+            results.append(getattr(obj, op)(*a))
+    return results
+```
+```cpp
+struct Out { bool isNull; int value; };
+void put(ostream& o, const Out& x) { if (x.isNull) o << "null"; else o << x.value; }
+class Driver {
+public:
+    vector<Out> run(vector<string> ops, vector<vector<int>> args) {
+        LFUCache obj(args[0][0]);
+        vector<Out> results;
+        for (size_t i = 0; i < ops.size(); i++) {
+            Out r{true, 0};
+            if (ops[i] == "put") obj.put(args[i][0], args[i][1]);
+            else if (ops[i] == "get") r = {false, obj.get(args[i][0])};
+            results.push_back(r);
+        }
+        return results;
+    }
+};
+```
+=== approach | Brute force: scan for the victim | O(1) get, O(capacity) put | O(capacity)
+Store [value, use count, time of last use] for each key. Reading is already fast; the cost is in eviction, which compares every entry by count and then by time.
+```python
+class LFUCache:
+    def __init__(self, capacity):
+        self.capacity = capacity  #@a
+        self.clock = 0  #@b
+        self.entries = {}  #@c
+
+    def get(self, key):
+        if key not in self.entries:  #@d
+            return -1  #@e
+        entry = self.entries[key]  #@f
+        self.clock += 1  #@g
+        entry[1] += 1  #@h
+        entry[2] = self.clock  #@i
+        return entry[0]  #@j
+
+    def put(self, key, value):
+        if key in self.entries:  #@k
+            self.entries[key][0] = value  #@l
+            self.get(key)  #@m
+            return  #@n
+        if len(self.entries) == self.capacity:  #@o
+            victim = next(iter(self.entries))  #@p
+            for other in self.entries:  #@q
+                if self.entries[other][1:] < self.entries[victim][1:]:  #@r
+                    victim = other  #@s
+            del self.entries[victim]  #@t
+        self.clock += 1  #@u
+        self.entries[key] = [value, 1, self.clock]  #@v
+```
+```cpp
+class LFUCache {
+    struct Entry { int value, count, lastUsed; };
+    int capacity;
+    int clock = 0;  //@b
+    unordered_map<int, Entry> entries;  //@c
+public:
+    LFUCache(int capacity) : capacity(capacity) {}  //@a
+    int get(int key) {
+        if (!entries.count(key))  //@d
+            return -1;  //@e
+        Entry& entry = entries[key];  //@f
+        clock++;  //@g
+        entry.count++;  //@h
+        entry.lastUsed = clock;  //@i
+        return entry.value;  //@j
+    }
+    void put(int key, int value) {
+        if (entries.count(key)) {  //@k
+            entries[key].value = value;  //@l
+            get(key);  //@m
+            return;  //@n
+        }
+        if ((int)entries.size() == capacity) {  //@o
+            auto victim = entries.begin();  //@p
+            for (auto other = entries.begin(); other != entries.end(); ++other) {  //@q
+                if (make_pair(other->second.count, other->second.lastUsed) <  //@r
+                    make_pair(victim->second.count, victim->second.lastUsed))  //@r
+                    victim = other;  //@s
+            }
+            entries.erase(victim);  //@t
+        }
+        clock++;  //@u
+        entries[key] = {value, 1, clock};  //@v
+    }
+};
+```
+=== approach | One recency list per use count | O(1) average per operation | O(capacity)
+`groups[c]` holds the keys used exactly `c` times, oldest use first, and `counts` says which group a key is in. `min_count` always names the group to evict from: a new key sets it to 1, and moving the last key out of that group raises it by one. Python's `OrderedDict` provides removal by key and insertion order in one object; C++ needs a `list` plus a map of iterators for the same effect. Emptied groups are deleted, otherwise one would be left behind for every count ever reached.
+```python
+class LFUCache:
+    def __init__(self, capacity):
+        self.capacity = capacity  #@a
+        self.min_count = 0  #@b
+        self.counts = {}  #@c
+        self.groups = defaultdict(OrderedDict)  #@d
+
+    def remove(self, key, count):
+        del self.groups[count][key]  #@f
+        if not self.groups[count]:  #@y
+            del self.groups[count]  #@z
+
+    def promote(self, key, value):
+        count = self.counts[key]  #@e
+        self.remove(key, count)  #@aa
+        if count == self.min_count and count not in self.groups:  #@g
+            self.min_count = count + 1  #@h
+        self.counts[key] = count + 1  #@i
+        self.groups[count + 1][key] = value  #@j
+
+    def get(self, key):
+        if key not in self.counts:  #@k
+            return -1  #@l
+        value = self.groups[self.counts[key]][key]  #@m
+        self.promote(key, value)  #@n
+        return value  #@o
+
+    def put(self, key, value):
+        if key in self.counts:  #@p
+            self.promote(key, value)  #@q
+            return  #@r
+        if len(self.counts) == self.capacity:  #@s
+            victim = next(iter(self.groups[self.min_count]))  #@t
+            self.remove(victim, self.min_count)  #@ab
+            del self.counts[victim]  #@u
+        self.min_count = 1  #@v
+        self.counts[key] = 1  #@w
+        self.groups[1][key] = value  #@x
+```
+```cpp
+class LFUCache {
+    int capacity;
+    int minCount = 0;  //@b
+    unordered_map<int, int> counts;  //@c
+    unordered_map<int, list<pair<int, int>>> groups;  //@d
+    unordered_map<int, list<pair<int, int>>::iterator> where;  //@d
+
+    void append(int count, int key, int value) {
+        groups[count].push_back({key, value});
+        where[key] = prev(groups[count].end());
+    }
+    void remove(int key, int count) {
+        groups[count].erase(where[key]);  //@f
+        if (groups[count].empty())  //@y
+            groups.erase(count);  //@z
+    }
+    void promote(int key, int value) {
+        int count = counts[key];  //@e
+        remove(key, count);  //@aa
+        if (count == minCount && !groups.count(count))  //@g
+            minCount = count + 1;  //@h
+        counts[key] = count + 1;  //@i
+        append(count + 1, key, value);  //@j
+    }
+public:
+    LFUCache(int capacity) : capacity(capacity) {}  //@a
+    int get(int key) {
+        if (!counts.count(key))  //@k
+            return -1;  //@l
+        int value = where[key]->second;  //@m
+        promote(key, value);  //@n
+        return value;  //@o
+    }
+    void put(int key, int value) {
+        if (counts.count(key)) {  //@p
+            promote(key, value);  //@q
+            return;  //@r
+        }
+        if ((int)counts.size() == capacity) {  //@s
+            int victim = groups[minCount].front().first;  //@t
+            remove(victim, minCount);  //@ab
+            counts.erase(victim);  //@u
+            where.erase(victim);  //@u
+        }
+        minCount = 1;  //@v
+        counts[key] = 1;  //@w
+        append(1, key, value);  //@x
+    }
+};
+```

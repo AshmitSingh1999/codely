@@ -1,0 +1,65 @@
+{
+  "id": "heaps-top-k-with-a-size-k-heap",
+  "idea": "Keep only the k best items seen so far, in a heap with the worst of them on top. When a new item makes the heap k + 1 long, remove the top: at least k other items beat it, so it can never be in the answer. After the last item the heap holds exactly the top k, and its root is the k-th best. That is why the heap is the opposite of what you might expect: a min-heap for the k largest, a max-heap for the k smallest. It costs O(n log k) time and O(k) space, and it works on data that arrives one item at a time.",
+  "signals": [
+    "K largest, smallest, closest or most frequent",
+    "The k-th something, where full sorting feels like too much work",
+    "Data arrives as a stream, or does not fit in memory, and k is small",
+    "Count first, then rank by the count"
+  ],
+  "not_when": [
+    "K is close to n, or the whole order is needed: just sort.",
+    "Only one k-th value from an array in memory: quickselect takes O(n) on average.",
+    "Counts are at most n and any order is fine: bucket sort by count gives O(n).",
+    "The running middle is needed: use two heaps, one for each half."
+  ],
+  "template": {
+    "python": "def k_largest(nums, k):                    # root is the k-th largest\n    heap = []                              # min-heap: worst kept item on top\n    for x in nums:\n        heapq.heappush(heap, x)\n        if len(heap) > k:\n            heapq.heappop(heap)            # k others beat it: it is out\n    return heap\n\ndef top_k_frequent(nums, k):               # same loop, ranked by a computed key\n    count = Counter(nums)\n    heap = []\n    for x, c in count.items():\n        heapq.heappush(heap, (c, x))       # the key comes first in the tuple\n        if len(heap) > k:\n            heapq.heappop(heap)\n    out = []\n    while heap:\n        out.append(heapq.heappop(heap)[1])  # comes out worst first\n    return out[::-1]\n",
+    "cpp": "priority_queue<int, vector<int>, greater<int>> kLargest(vector<int>& nums, int k) {  // root is the k-th largest\n    priority_queue<int, vector<int>, greater<int>> heap;  // min-heap: worst kept item on top\n    for (int x : nums) {\n        heap.push(x);\n        if ((int)heap.size() > k)\n            heap.pop();                    // k others beat it: it is out\n    }\n    return heap;\n}\n\nvector<int> topKFrequent(vector<int>& nums, int k) {  // same loop, ranked by a computed key\n    unordered_map<int, int> count;\n    for (int x : nums)\n        count[x]++;\n    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> heap;\n    for (auto& [x, c] : count) {\n        heap.push({c, x});                 // the key comes first in the pair\n        if ((int)heap.size() > k)\n            heap.pop();\n    }\n    vector<int> out;\n    while (!heap.empty()) {\n        out.push_back(heap.top().second);  // comes out worst first\n        heap.pop();\n    }\n    reverse(out.begin(), out.end());\n    return out;\n}\n"
+  },
+  "template_notes": "What varies: the key you rank by (value, count, squared distance, count then word), and whether you need the root, the set or the sorted list. What never varies: push, then pop if the heap is larger than k, with the item you would drop first on top. Write the ranking rule as 'which of these two do I drop first?' and give that order to the heap; ties then take care of themselves. Say the alternatives aloud: sort is O(n log n), quickselect is O(n) on average, and the heap wins for streams and small k.",
+  "pitfalls": [
+    "Using a max-heap of size k for the k largest: its root is the best item, so you would throw away the wrong one.",
+    "Ties with two directions. For frequent words the heap must drop the lower count first, and for equal counts the alphabetically later word.",
+    "C++ priority_queue is a max-heap by default, and Python's heapq is a min-heap only. Use greater<> or negate the key.",
+    "Taking square roots for distance: compare squared distances, which avoids rounding."
+  ],
+  "base": "kth-largest-element-in-an-array",
+  "relations": [
+    {
+      "from": "kth-largest-element-in-an-array",
+      "to": "kth-largest-element-in-a-stream",
+      "change": "keep the heap alive between add calls"
+    },
+    {
+      "from": "kth-largest-element-in-an-array",
+      "to": "top-k-frequent-elements",
+      "change": "count first, then rank by count"
+    },
+    {
+      "from": "kth-largest-element-in-an-array",
+      "to": "k-closest-points-to-origin",
+      "change": "k smallest: max-heap on squared distance"
+    },
+    {
+      "from": "kth-largest-element-in-an-array",
+      "to": "nearly-sorted-sort-a-k-sorted-array",
+      "change": "popped item is output, not discarded"
+    },
+    {
+      "from": "top-k-frequent-elements",
+      "to": "top-k-frequent-words",
+      "change": "equal counts: alphabetical order decides"
+    },
+    {
+      "from": "top-k-frequent-elements",
+      "to": "sort-characters-by-frequency",
+      "change": "no k: output everything by count"
+    },
+    {
+      "from": "sort-characters-by-frequency",
+      "to": "sort-array-by-increasing-frequency",
+      "change": "rarest first; ties put larger value first"
+    }
+  ]
+}

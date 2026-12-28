@@ -1,0 +1,104 @@
+=== meta
+{"entry": "longestValidParentheses", "sample": [")()(())("], "view": {"s": ["i", "start", "end"]}}
+=== summary
+Given a string of `(` and `)`, return the length of the longest contiguous piece that is balanced.
+=== spot
+Matching brackets says "stack", and wanting a length says "store indices". The distance from the current position back to the nearest position that could not be matched is the length of the balanced run ending here.
+=== hints
+- Match brackets as usual and mark the ones that never find a partner. What do the gaps between the marked positions look like?
+- A balanced run ending at position i starts right after the last position that is still unmatched. So keep a stack of unmatched positions, not characters.
+- Put -1 on the stack as a wall before the string. Push the index of each `(`. For each `)` remove the top: if the stack is now empty, this `)` becomes the new wall; otherwise the run length is the distance from here to the new top. Keep the maximum.
+=== mistakes
+- Adding 2 to a running count per matched pair. For `()(()` that reports 4, although an unmatched `(` separates the pairs.
+- Leaving out the -1 wall, which makes a run that starts at index 0 a special case or gives a wrong length.
+- Measuring from the index just popped instead of the new top. That loses neighbouring runs: `()()` gives 2 instead of 4.
+=== followups
+- O(1) space: scan left to right counting both kinds, record the length when they are equal, and reset when `)` leads. Then scan right to left with the roles swapped, to catch runs where `(` stays ahead.
+- DP version: let each position hold the length of the valid run ending there. O(n) space, and a good way to cross-check the stack answer.
+- Several bracket types: also compare types when popping; a mismatched pair becomes a wall.
+=== cases
+["(()"] => 2
+[")()())"] => 4
+[""] => 0
+["()(()"] => 2
+["()(())"] => 6
+["((("] => 0
+["(()()"] => 4
+=== gen
+```python
+def gen(rng):
+    return ["".join(rng.choice("()") for _ in range(rng.randint(0, 14)))]
+```
+=== approach | Brute force: extend from every start | O(n²) | O(1)
+From each start, move right and track the depth. Depth zero means the piece so far is balanced; a negative depth can never be repaired, so stop.
+```python
+def longestValidParentheses(s):
+    best = 0  #@a
+    for start in range(len(s)):  #@b
+        depth = 0  #@c
+        for end in range(start, len(s)):  #@d
+            depth += 1 if s[end] == "(" else -1  #@e
+            if depth < 0:  #@f
+                break  #@g
+            if depth == 0:  #@h
+                best = max(best, end - start + 1)  #@i
+    return best  #@j
+```
+```cpp
+class Solution {
+public:
+    int longestValidParentheses(string s) {
+        int best = 0;  //@a
+        for (int start = 0; start < (int)s.size(); start++) {  //@b
+            int depth = 0;  //@c
+            for (int end = start; end < (int)s.size(); end++) {  //@d
+                depth += s[end] == '(' ? 1 : -1;  //@e
+                if (depth < 0)  //@f
+                    break;  //@g
+                if (depth == 0)  //@h
+                    best = max(best, end - start + 1);  //@i
+            }
+        }
+        return best;  //@j
+    }
+};
+```
+=== approach | Stack of unmatched indices | O(n) | O(n)
+The bottom of the stack is a wall: the last position no balanced run can cross. Above it are the `(` still waiting. After a match, everything between the new top and `i` is balanced.
+```python
+def longestValidParentheses(s):
+    stack = [-1]  #@a
+    best = 0  #@b
+    for i, ch in enumerate(s):  #@c
+        if ch == "(":  #@d
+            stack.append(i)  #@e
+        else:
+            stack.pop()  #@f
+            if not stack:  #@g
+                stack.append(i)  #@h
+            else:
+                best = max(best, i - stack[-1])  #@i
+    return best  #@j
+```
+```cpp
+class Solution {
+public:
+    int longestValidParentheses(string s) {
+        vector<int> stack = {-1};  //@a
+        int best = 0;  //@b
+        for (int i = 0; i < (int)s.size(); i++) {  //@c
+            char ch = s[i];  //@c
+            if (ch == '(') {  //@d
+                stack.push_back(i);  //@e
+            } else {
+                stack.pop_back();  //@f
+                if (stack.empty())  //@g
+                    stack.push_back(i);  //@h
+                else
+                    best = max(best, i - stack.back());  //@i
+            }
+        }
+        return best;  //@j
+    }
+};
+```

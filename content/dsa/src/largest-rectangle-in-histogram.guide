@@ -1,0 +1,96 @@
+=== meta
+{"entry": "largestRectangleArea", "sample": [[2, 1, 5, 6, 2, 3]], "view": {"heights": ["i", "mid", "start", "end"]}}
+=== summary
+Bars of width 1 stand side by side. Find the area of the largest axis-aligned rectangle that fits entirely inside the bars.
+=== spot
+The best rectangle is as tall as some bar and stretches until a shorter bar stops it. "How far until something smaller, on both sides, for every element" is a monotonic stack.
+=== hints
+- Take the largest rectangle. Can its height be anything other than the height of the shortest bar it covers? What does that say about how many heights are worth trying?
+- For one bar used at full height, the rectangle ends just before the nearest shorter bar on each side. Finding those two borders for all bars at once is the real task. At what moment, scanning left to right, do you learn a bar's right border?
+- Keep a stack of bar indices with increasing heights. When the current bar is not taller than the top, pop: the current index is the popped bar's right border and the new top is its left border. Compute its area. After the last bar, pop everything with the end of the array as right border.
+=== mistakes
+- Computing the width as `i - mid`. The popped bar also extends left over the taller bars popped before it; the width is `i - left - 1`.
+- Leaving bars on the stack at the end. An increasing histogram never pops during the scan, so the answer would stay 0.
+- Using height 0 or index 0 as the left border when the stack is empty. The border is -1, so the rectangle reaches the first bar.
+=== followups
+- Largest rectangle of ones in a binary matrix: treat each row as the base of a histogram and run this per row (LC 85).
+- Largest square instead: a small DP is simpler (LC 221).
+- Return the rectangle's position as well: store `left + 1`, `i - 1` and the height whenever the best improves.
+=== cases
+[[2, 1, 5, 6, 2, 3]] => 10
+[[2, 4]] => 4
+[[1, 2, 3, 4, 5]] => 9
+[[3, 3, 3]] => 9
+[[2, 1, 2]] => 3
+[[0, 0]] => 0
+[[5]] => 5
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(0, 9) for _ in range(rng.randint(1, 10))]]
+```
+=== approach | Brute force: try every range of bars | O(n²) | O(1)
+Fix a left end, extend right, and track the shortest bar in the range. Its height times the width is the best rectangle for that range.
+```python
+def largestRectangleArea(heights):
+    best = 0  #@a
+    for start in range(len(heights)):  #@b
+        shortest = heights[start]  #@c
+        for end in range(start, len(heights)):  #@d
+            shortest = min(shortest, heights[end])  #@e
+            best = max(best, shortest * (end - start + 1))  #@f
+    return best  #@g
+```
+```cpp
+class Solution {
+public:
+    int largestRectangleArea(vector<int>& heights) {
+        int best = 0;  //@a
+        for (int start = 0; start < (int)heights.size(); start++) {  //@b
+            int shortest = heights[start];  //@c
+            for (int end = start; end < (int)heights.size(); end++) {  //@d
+                shortest = min(shortest, heights[end]);  //@e
+                best = max(best, shortest * (end - start + 1));  //@f
+            }
+        }
+        return best;  //@g
+    }
+};
+```
+=== approach | Monotonic stack of rising bars | O(n) | O(n)
+A bar waits on the stack until a bar that is not taller arrives, which fixes its right border. The bar below it on the stack is the nearest shorter one on the left. With equal heights the earlier ones get a too-narrow width, but the last of them gets the full width, so the maximum is still right.
+```python
+def largestRectangleArea(heights):
+    n = len(heights)  #@a
+    best = 0  #@b
+    stack = []  #@c
+    for i in range(n + 1):  #@d
+        while stack and (i == n or heights[stack[-1]] >= heights[i]):  #@e
+            mid = stack.pop()  #@f
+            left = stack[-1] if stack else -1  #@g
+            width = i - left - 1  #@h
+            best = max(best, heights[mid] * width)  #@i
+        stack.append(i)  #@j
+    return best  #@k
+```
+```cpp
+class Solution {
+public:
+    int largestRectangleArea(vector<int>& heights) {
+        int n = heights.size();  //@a
+        int best = 0;  //@b
+        vector<int> stack;  //@c
+        for (int i = 0; i <= n; i++) {  //@d
+            while (!stack.empty() && (i == n || heights[stack.back()] >= heights[i])) {  //@e
+                int mid = stack.back();  //@f
+                stack.pop_back();  //@f
+                int left = stack.empty() ? -1 : stack.back();  //@g
+                int width = i - left - 1;  //@h
+                best = max(best, heights[mid] * width);  //@i
+            }
+            stack.push_back(i);  //@j
+        }
+        return best;  //@k
+    }
+};
+```

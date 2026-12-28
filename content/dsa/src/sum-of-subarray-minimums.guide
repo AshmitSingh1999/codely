@@ -1,0 +1,100 @@
+=== meta
+{"entry": "sumSubarrayMins", "sample": [[3, 1, 2, 2, 4]], "view": {"arr": ["i", "mid", "start", "end"]}}
+=== summary
+Take the minimum of every contiguous subarray and add them all up. Return the total modulo 1,000,000,007.
+=== spot
+A sum over all subarrays of their min (or max) is almost always easier from the element's side: "in how many subarrays am I the minimum?" That count depends on the nearest smaller element on each side, which a monotonic stack finds.
+=== hints
+- There are about n²/2 subarrays but only n possible minimums. For one element, what limits how far a subarray can stretch left and right while that element stays its minimum?
+- If the element can choose among L start positions and R end positions, it contributes `value * L * R`. The limits are the nearest smaller elements on both sides. Decide which side treats an equal value as a barrier so ties are not counted twice.
+- Keep a stack of indices with increasing values. When a value that is smaller or equal arrives, the popped index has just found its right barrier, and the index below it on the stack is its left barrier. Add its contribution, and flush the stack at the end as if a tiny value arrived.
+=== mistakes
+- Using a strict comparison on both sides. Subarrays containing two equal minimums are then counted twice; with "smaller or equal" on both sides they are not counted at all.
+- Forgetting the indices still on the stack after the loop. Their right barrier is the end of the array.
+- Overflow in C++: `value * L * R` can exceed 32 bits, so widen before multiplying and reduce modulo as you go.
+=== followups
+- Sum of subarray maximums: flip the comparison.
+- Sum of (max - min) over all subarrays: do both and subtract (LC 2104).
+- Solve it as a running DP: let `sum_ending_at[i]` be the total of the minimums of subarrays ending at i, built from the previous smaller element's entry.
+=== cases
+[[3, 1, 2, 4]] => 17
+[[11, 81, 94, 43, 3]] => 444
+[[2, 2, 2]] => 12
+[[1, 2, 3]] => 10
+[[5]] => 5
+[[30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000]] => 354499993
+=== gen
+```python
+def gen(rng):
+    top = rng.choice([4, 30])
+    return [[rng.randint(1, top) for _ in range(rng.randint(1, 10))]]
+```
+=== approach | Brute force: grow every subarray | O(n²) | O(1)
+Fix a start, extend the end one step at a time, and maintain the running minimum. This visits every subarray once, which is too many for n = 30,000.
+```python
+def sumSubarrayMins(arr):
+    MOD = 10**9 + 7  #@a
+    total = 0  #@b
+    for start in range(len(arr)):  #@c
+        smallest = arr[start]  #@d
+        for end in range(start, len(arr)):  #@e
+            smallest = min(smallest, arr[end])  #@f
+            total = (total + smallest) % MOD  #@g
+    return total  #@h
+```
+```cpp
+class Solution {
+public:
+    int sumSubarrayMins(vector<int>& arr) {
+        const int MOD = 1000000007;  //@a
+        long long total = 0;  //@b
+        for (int start = 0; start < (int)arr.size(); start++) {  //@c
+            int smallest = arr[start];  //@d
+            for (int end = start; end < (int)arr.size(); end++) {  //@e
+                smallest = min(smallest, arr[end]);  //@f
+                total = (total + smallest) % MOD;  //@g
+            }
+        }
+        return total;  //@h
+    }
+};
+```
+=== approach | Monotonic stack: count each element's subarrays | O(n) | O(n)
+When index `mid` is popped, everything strictly between the new stack top and `i` is at least `arr[mid]`. So a subarray can start at any of `mid - left` places and end at any of `i - mid` places with `arr[mid]` as its minimum. Popping on equality gives a group of equal minimums to the rightmost one only, so nothing is counted twice.
+```python
+def sumSubarrayMins(arr):
+    MOD = 10**9 + 7  #@a
+    n = len(arr)  #@b
+    total = 0  #@c
+    stack = []  #@d
+    for i in range(n + 1):  #@e
+        while stack and (i == n or arr[stack[-1]] >= arr[i]):  #@f
+            mid = stack.pop()  #@g
+            left = stack[-1] if stack else -1  #@h
+            count = (mid - left) * (i - mid)  #@i
+            total = (total + arr[mid] * count) % MOD  #@j
+        stack.append(i)  #@k
+    return total  #@l
+```
+```cpp
+class Solution {
+public:
+    int sumSubarrayMins(vector<int>& arr) {
+        const int MOD = 1000000007;  //@a
+        int n = arr.size();  //@b
+        long long total = 0;  //@c
+        vector<int> stack;  //@d
+        for (int i = 0; i <= n; i++) {  //@e
+            while (!stack.empty() && (i == n || arr[stack.back()] >= arr[i])) {  //@f
+                int mid = stack.back();  //@g
+                stack.pop_back();  //@g
+                int left = stack.empty() ? -1 : stack.back();  //@h
+                long long count = (long long)(mid - left) * (i - mid);  //@i
+                total = (total + arr[mid] * count) % MOD;  //@j
+            }
+            stack.push_back(i);  //@k
+        }
+        return total;  //@l
+    }
+};
+```

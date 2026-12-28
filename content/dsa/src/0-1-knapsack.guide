@@ -1,0 +1,131 @@
+=== meta
+{"entry": "knapsack", "sample": [7, [5, 3, 4], [11, 6, 7]], "view": {"weights": ["item"], "values": ["item"], "dp": [["i", "room"], ["item", "rest"], "room", "rest"]}}
+=== summary
+You have a bag with a weight limit and a list of items, each with a weight and a value. Choose items to make the total value as large as possible without exceeding the limit. Each item can be used at most once and cannot be split.
+=== spot
+A yes-or-no choice per item, one shared limited resource, and a total to optimise. If the limit is a modest integer, "item number and remaining capacity" describes everything that matters about earlier choices.
+=== hints
+- Consider only the last item. What is left to solve if you leave it out, and what is left if you put it in?
+- Both cases need the best value for fewer items and some capacity. There are only n × capacity such questions, although there are 2ⁿ selections.
+- For each item, and for each capacity large enough to hold it, compare two totals without reusing the item: the best before this item existed, and the item's value plus the earlier best for the capacity left over. When one row is updated in place, visit capacities from large to small so the smaller ones still describe the previous items.
+=== mistakes
+- Going from small to large capacity in the one-row version. The cell you read may already include the current item, so the item gets used several times. That solves the unbounded knapsack.
+- Choosing greedily by value per weight. In the sample, the first item has the best ratio and gives 11, but the other two together give 13.
+- Mixing up row `i` and item `i`. With `dp[i]` meaning "the first i items", the item being added is number `i - 1`.
+- Calling O(n·capacity) polynomial. It is pseudo-polynomial: adding one bit to the capacity doubles the work.
+=== followups
+- Return the chosen items: keep the two-dimensional table and walk back from the last row. If a cell differs from the one above it, that item was taken.
+- Unlimited copies of each item: one row, with capacities from small to large. Coin Change (LC 322) has this shape.
+- The bag must be filled exactly: start every cell except capacity 0 at minus infinity.
+- Huge capacity but small values: swap the roles and store the least weight that reaches each total value.
+=== cases
+[7, [5, 3, 4], [11, 6, 7]] => 13
+[4, [4, 5, 1], [1, 2, 3]] => 3
+[3, [4, 5, 6], [1, 2, 3]] => 0
+[50, [10, 20, 30], [60, 100, 120]] => 220
+[0, [1, 2], [10, 20]] => 0
+[5, [], []] => 0
+[6, [2], [5]] => 5
+[10, [5, 4, 6, 3], [10, 40, 30, 50]] => 90
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(0, 9)
+    return [rng.randint(0, 20), [rng.randint(1, 9) for _ in range(n)], [rng.randint(0, 20) for _ in range(n)]]
+```
+=== approach | Plain recursion: leave or take | O(2ⁿ) | O(n)
+`best(i, room)` is the largest value from the first `i` items with `room` capacity left. The last of those items is either left out or, if it fits, taken. Different selections often leave the same `i` and `room`, and each time the work is repeated.
+```python
+def knapsack(capacity, weights, values):
+    def best(i, room):  #@a
+        if i == 0:  #@b
+            return 0  #@c
+        item = i - 1  #@d
+        result = best(i - 1, room)  #@e
+        if weights[item] <= room:  #@f
+            take = values[item] + best(i - 1, room - weights[item])  #@g
+            result = max(result, take)  #@h
+        return result  #@i
+
+    return best(len(weights), capacity)  #@j
+```
+```cpp
+class Solution {
+    int best(int i, int room, const vector<int>& weights, const vector<int>& values) {  //@a
+        if (i == 0)  //@b
+            return 0;  //@c
+        int item = i - 1;  //@d
+        int result = best(i - 1, room, weights, values);  //@e
+        if (weights[item] <= room) {  //@f
+            int take = values[item] + best(i - 1, room - weights[item], weights, values);  //@g
+            result = max(result, take);  //@h
+        }
+        return result;  //@i
+    }
+
+public:
+    int knapsack(int capacity, vector<int>& weights, vector<int>& values) {
+        return best(weights.size(), capacity, weights, values);  //@j
+    }
+};
+```
+=== approach | Table: items by capacity | O(n·capacity) | O(n·capacity)
+`dp[i][room]` is the largest value from the first `i` items with capacity `room`: the recursion's answers, stored. Leaving the item copies the cell directly above. Taking it adds the item's value to the cell `weights[item]` columns to the left in the row above. The dry run highlights the cell being filled and, when the item fits, that earlier cell.
+```python
+def knapsack(capacity, weights, values):
+    n = len(weights)  #@a
+    dp = [[0] * (capacity + 1) for _ in range(n + 1)]  #@b
+    for i in range(1, n + 1):  #@c
+        item = i - 1  #@d
+        for room in range(capacity + 1):  #@e
+            dp[i][room] = dp[i - 1][room]  #@f
+            rest = room - weights[item]  #@g
+            if rest >= 0:  #@h
+                dp[i][room] = max(dp[i][room], values[item] + dp[i - 1][rest])  #@i
+    return dp[n][capacity]  #@j
+```
+```cpp
+class Solution {
+public:
+    int knapsack(int capacity, vector<int>& weights, vector<int>& values) {
+        int n = weights.size();  //@a
+        vector<vector<int>> dp(n + 1, vector<int>(capacity + 1, 0));  //@b
+        for (int i = 1; i <= n; i++) {  //@c
+            int item = i - 1;  //@d
+            for (int room = 0; room <= capacity; room++) {  //@e
+                dp[i][room] = dp[i - 1][room];  //@f
+                int rest = room - weights[item];  //@g
+                if (rest >= 0)  //@h
+                    dp[i][room] = max(dp[i][room], values[item] + dp[i - 1][rest]);  //@i
+            }
+        }
+        return dp[n][capacity];  //@j
+    }
+};
+```
+=== approach | One row, right to left | O(n·capacity) | O(capacity)
+Each row reads only the row above, so one row can be updated in place. `dp[room]` is the largest value with capacity `room` using the items seen so far. Moving from right to left means `dp[rest]` has not been updated yet, so it still excludes the current item. Capacities smaller than the item's weight keep their value.
+```python
+def knapsack(capacity, weights, values):
+    dp = [0] * (capacity + 1)  #@a
+    for item in range(len(weights)):  #@b
+        for room in range(capacity, weights[item] - 1, -1):  #@c
+            rest = room - weights[item]  #@d
+            dp[room] = max(dp[room], values[item] + dp[rest])  #@e
+    return dp[capacity]  #@f
+```
+```cpp
+class Solution {
+public:
+    int knapsack(int capacity, vector<int>& weights, vector<int>& values) {
+        vector<int> dp(capacity + 1, 0);  //@a
+        for (int item = 0; item < (int)weights.size(); item++) {  //@b
+            for (int room = capacity; room >= weights[item]; room--) {  //@c
+                int rest = room - weights[item];  //@d
+                dp[room] = max(dp[room], values[item] + dp[rest]);  //@e
+            }
+        }
+        return dp[capacity];  //@f
+    }
+};
+```

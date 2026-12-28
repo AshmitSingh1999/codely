@@ -1,0 +1,75 @@
+{
+  "id": "stack-queue-monotonic-stack-next-greater",
+  "idea": "Keep a stack of items that are still waiting for something greater. When x arrives, it answers every waiting item smaller than x, and those items leave for good. What stays is in decreasing order from bottom to top, so the items x can answer are always together at the top. Popping is safe: x is later and larger, so anything that arrives after x and beats a popped item is not the popped item's first greater one. Each index is pushed once and popped at most once, so the nested loop is O(n).",
+  "signals": [
+    "Next or previous greater or smaller element, or how long until something bigger",
+    "Who can be seen, or who blocks whom, in a line",
+    "How far back the current value stays the highest (a span)",
+    "For each element, brute force scans right until the first larger value",
+    "Later items make earlier ones irrelevant"
+  ],
+  "not_when": [
+    "You need the maximum of every window of size k: use a monotonic deque, because old items also expire at the front.",
+    "You need both borders of each element, for areas or contributions: see span of each minimum.",
+    "You need the smallest greater value anywhere to the right, not the first one: use a sorted structure."
+  ],
+  "template": {
+    "python": "def next_greater(a):               # index of the first greater to the right\n    ans = [-1] * len(a)\n    st = []                        # waiting indexes, values not increasing\n    for i, x in enumerate(a):\n        while st and a[st[-1]] < x:\n            ans[st.pop()] = i      # x is the first greater for this one\n        st.append(i)\n    return ans\n\ndef previous_greater(a):           # same loop, answer read before the push\n    ans = [-1] * len(a)\n    st = []                        # values strictly decreasing\n    for i, x in enumerate(a):\n        while st and a[st[-1]] <= x:\n            st.pop()               # hidden behind x from now on\n        if st:\n            ans[i] = st[-1]\n        st.append(i)\n    return ans\n",
+    "cpp": "vector<int> nextGreater(vector<int>& a) {  // first greater to the right\n    vector<int> ans(a.size(), -1), st;     // st: waiting, not increasing\n    for (int i = 0; i < (int)a.size(); i++) {\n        while (!st.empty() && a[st.back()] < a[i]) {\n            ans[st.back()] = i;    // a[i] is the first greater for this one\n            st.pop_back();\n        }\n        st.push_back(i);\n    }\n    return ans;\n}\n\nvector<int> previousGreater(vector<int>& a) {  // answer read before the push\n    vector<int> ans(a.size(), -1), st;     // st: strictly decreasing\n    for (int i = 0; i < (int)a.size(); i++) {\n        while (!st.empty() && a[st.back()] <= a[i])\n            st.pop_back();         // hidden behind a[i] from now on\n        if (!st.empty())\n            ans[i] = st.back();\n        st.push_back(i);\n    }\n    return ans;\n}\n"
+  },
+  "template_notes": "Two moments give answers. When an item is popped, the newcomer is its next greater. When an item is pushed, the entry left beneath it is its previous greater. What varies: the direction of the scan, the comparison (flip it for smaller, choose < or <= for ties), and what you extract: a distance, a value, the number of pops, or simply who survives at the end. What never varies: the stack is monotonic, it stores indexes when distance matters, and a popped item is finished. The survivors are exactly the items with nothing greater to their right.",
+  "pitfalls": [
+    "Storing values when the question asks for a distance; store indexes.",
+    "Choosing < or <= without thinking about equal values: 'greater' and 'greater or equal' need different tests.",
+    "Circular arrays: one pass misses answers that sit before the element. Loop 2n steps with i % n; pushing is needed only in the first pass.",
+    "Leaving survivors unhandled: they have no greater element and need the default (-1 or 0)."
+  ],
+  "base": "daily-temperatures",
+  "relations": [
+    {
+      "from": "daily-temperatures",
+      "to": "next-greater-element-i",
+      "change": "store the value; look up queries by map"
+    },
+    {
+      "from": "daily-temperatures",
+      "to": "next-greater-element-ii",
+      "change": "circular array: walk it twice"
+    },
+    {
+      "from": "daily-temperatures",
+      "to": "next-greater-node-in-linked-list",
+      "change": "linked list input: copy to an array first"
+    },
+    {
+      "from": "daily-temperatures",
+      "to": "online-stock-span",
+      "change": "previous greater, streaming: add spans of popped days"
+    },
+    {
+      "from": "daily-temperatures",
+      "to": "number-of-visible-people-in-a-queue",
+      "change": "scan from right; pops plus one blocker"
+    },
+    {
+      "from": "daily-temperatures",
+      "to": "buildings-with-an-ocean-view",
+      "change": "answer is the survivors, never popped"
+    },
+    {
+      "from": "buildings-with-an-ocean-view",
+      "to": "car-fleet",
+      "change": "sort by position; heights become arrival times"
+    },
+    {
+      "from": "daily-temperatures",
+      "to": "132-pattern",
+      "change": "scan from right; largest popped is the '2'"
+    },
+    {
+      "from": "buildings-with-an-ocean-view",
+      "to": "maximum-width-ramp",
+      "change": "stack left-end candidates; pop while scanning back"
+    }
+  ]
+}

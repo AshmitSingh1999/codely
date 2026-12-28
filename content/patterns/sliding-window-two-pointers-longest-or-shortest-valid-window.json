@@ -1,0 +1,75 @@
+{
+  "id": "sliding-window-two-pointers-longest-or-shortest-valid-window",
+  "idea": "Slide a window [l, r] and update its summary (a sum or counts) as items enter and leave. This works when validity is monotonic: for a longest question, shrinking a valid window keeps it valid; for a shortest question, growing a valid window keeps it valid. So once a left edge is ruled out for some r, it never needs to come back for a later r, and l only moves right. Both edges travel at most n steps, which gives O(n).",
+  "signals": [
+    "Longest or shortest contiguous subarray or substring that satisfies a condition",
+    "At most k of something inside the stretch: zeros, distinct characters, changes",
+    "Sum at least S with positive numbers",
+    "A window must cover a required set of characters",
+    "The condition can be updated in O(1) when one item enters or leaves"
+  ],
+  "not_when": [
+    "The array has negative numbers and the condition is on the sum: growing no longer moves the sum one way. Use prefix sums with a map or a monotonic deque.",
+    "The window length is fixed: use the simpler fixed-size window.",
+    "You must count valid windows, not find the best one: each r adds r - l + 1, and exactly k is atMost(k) - atMost(k - 1)."
+  ],
+  "template": {
+    "python": "def longest_at_most_k_distinct(s, k):\n    count, l, best = {}, 0, 0\n    for r, c in enumerate(s):\n        count[c] = count.get(c, 0) + 1     # item r enters\n        while len(count) > k:              # invalid: shrink until valid\n            count[s[l]] -= 1\n            if count[s[l]] == 0:\n                del count[s[l]]\n            l += 1\n        best = max(best, r - l + 1)        # longest valid window ending at r\n    return best\n\ndef shortest_with_sum(nums, target):       # nums are positive\n    total, l, best = 0, 0, len(nums) + 1\n    for r, x in enumerate(nums):\n        total += x                         # item r enters\n        while total >= target:             # valid: record, then shrink\n            best = min(best, r - l + 1)\n            total -= nums[l]\n            l += 1\n    return best if best <= len(nums) else 0\n",
+    "cpp": "int longestAtMostKDistinct(const string& s, int k) {\n    unordered_map<char, int> count;\n    int l = 0, best = 0;\n    for (int r = 0; r < (int)s.size(); r++) {\n        count[s[r]]++;                     // item r enters\n        while ((int)count.size() > k) {    // invalid: shrink until valid\n            if (--count[s[l]] == 0)\n                count.erase(s[l]);\n            l++;\n        }\n        best = max(best, r - l + 1);       // longest valid window ending at r\n    }\n    return best;\n}\n\nint shortestWithSum(vector<int>& nums, int target) {  // nums are positive\n    int n = nums.size(), l = 0, best = n + 1;\n    long long total = 0;\n    for (int r = 0; r < n; r++) {\n        total += nums[r];                  // item r enters\n        while (total >= target) {          // valid: record, then shrink\n            best = min(best, r - l + 1);\n            total -= nums[l];\n            l++;\n        }\n    }\n    return best <= n ? best : 0;\n}\n"
+  },
+  "template_notes": "What varies: the summary you keep (sum, counts, number of zeros, number of requirements met) and the validity test. The place where you record the answer depends on the goal: for the longest, record after the shrink loop, when the window is valid again; for the shortest, record inside the shrink loop, just before you break validity. What never varies: r moves once per step, l never moves back, and every item that enters is removed exactly once by the same bookkeeping. If you are stuck, state the validity test as one inequality; many of these questions differ in that line only.",
+  "pitfalls": [
+    "Recording the answer in the wrong place: inside the loop for longest, or after it for shortest.",
+    "Leaving zero counts in the map when validity uses the map's size.",
+    "Using a window when removing an item can make things worse, as with sums that include negatives.",
+    "Longest Repeating Character Replacement: recomputing the top count on every shrink is not needed. A stale maximum is safe, because only a higher maximum can improve the answer."
+  ],
+  "base": "longest-substring-without-repeating-characters",
+  "relations": [
+    {
+      "from": "longest-substring-without-repeating-characters",
+      "to": "max-consecutive-ones-iii",
+      "change": "invalid when zeros in window exceed k"
+    },
+    {
+      "from": "max-consecutive-ones-iii",
+      "to": "max-consecutive-ones",
+      "change": "k = 0: a resetting counter is enough"
+    },
+    {
+      "from": "max-consecutive-ones-iii",
+      "to": "longest-repeating-character-replacement",
+      "change": "replacements needed = size minus top letter count"
+    },
+    {
+      "from": "longest-repeating-character-replacement",
+      "to": "frequency-of-the-most-frequent-element",
+      "change": "sort first; cost is a[r]*size - sum"
+    },
+    {
+      "from": "longest-substring-without-repeating-characters",
+      "to": "longest-substring-with-at-most-k-distinct-characters",
+      "change": "limit distinct characters, not repeats"
+    },
+    {
+      "from": "longest-substring-with-at-most-k-distinct-characters",
+      "to": "fruit-into-baskets",
+      "change": "same window with k = 2"
+    },
+    {
+      "from": "longest-substring-without-repeating-characters",
+      "to": "minimum-size-subarray-sum",
+      "change": "shortest: record while valid, then shrink"
+    },
+    {
+      "from": "minimum-size-subarray-sum",
+      "to": "minimum-window-substring",
+      "change": "valid means every required count is met"
+    },
+    {
+      "from": "minimum-size-subarray-sum",
+      "to": "maximum-coins-from-k-consecutive-bags",
+      "change": "fixed length k; partial segment at one end"
+    }
+  ]
+}

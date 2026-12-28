@@ -1,0 +1,59 @@
+{
+  "id": "arrays-hashing-prefix-sum-with-a-hash-map",
+  "idea": "The sum of a subarray is the difference of two prefix sums, so a subarray ending here has sum k exactly when some earlier prefix equals `total - k`. That turns a question about ranges into Two Sum on prefixes: keep a map of the prefixes seen so far and look up the one you need. Every subarray corresponds to one pair (earlier prefix, current prefix), so nothing is missed or counted twice, and negative numbers cause no trouble.",
+  "signals": [
+    "Count, longest, or existence of a contiguous subarray with an exact sum",
+    "The array may contain negative numbers or zeros, so a sliding window does not work",
+    "Sum divisible by k, or two prefixes with the same remainder",
+    "Equal numbers of two things, or every count even: turn it into a running balance or a parity mask"
+  ],
+  "not_when": [
+    "All numbers are positive and you want the longest or shortest stretch under a limit: a sliding window does it in O(1) space.",
+    "Many range-sum queries on fixed data with no target: a plain prefix array is enough.",
+    "The condition is an inequality with negatives (sum at most k, at least k): equality lookup fails; use an ordered set or a monotonic deque."
+  ],
+  "template": {
+    "python": "def count_subarrays(nums, k):\n    seen = {0: 1}                  # the empty prefix\n    total = ans = 0\n    for x in nums:\n        total += x\n        ans += seen.get(total - k, 0)             # starts that give sum k\n        seen[total] = seen.get(total, 0) + 1      # count this prefix\n    return ans\n\ndef longest_subarray(nums, k):\n    first = {0: -1}                # the empty prefix ends before index 0\n    total = best = 0\n    for i, x in enumerate(nums):\n        total += x\n        if total - k in first:\n            best = max(best, i - first[total - k])\n        first.setdefault(total, i)                # keep the earliest index\n    return best\n",
+    "cpp": "int countSubarrays(vector<int>& nums, int k) {\n    unordered_map<long long, int> seen{{0, 1}};   // the empty prefix\n    long long total = 0;\n    int ans = 0;\n    for (int x : nums) {\n        total += x;\n        auto it = seen.find(total - k);           // starts that give sum k\n        if (it != seen.end()) ans += it->second;\n        seen[total]++;                            // count this prefix\n    }\n    return ans;\n}\n\nint longestSubarray(vector<int>& nums, int k) {\n    unordered_map<long long, int> first{{0, -1}}; // the empty prefix\n    long long total = 0;\n    int best = 0;\n    for (int i = 0; i < (int)nums.size(); i++) {\n        total += nums[i];\n        auto it = first.find(total - k);\n        if (it != first.end()) best = max(best, i - it->second);\n        first.emplace(total, i);                  // keeps the earliest index\n    }\n    return best;\n}\n"
+  },
+  "template_notes": "Two things vary. The running state: a sum, a sum mod k, a balance of +1 and -1, or an XOR mask of parities. The stored value: a count when you count subarrays, the first index when you want the longest, a node or last index when you cut pieces out. What never varies: seed the map with the empty prefix, look up the partner state, then record the current state. For remainders and masks the partner is the same state as the current one, because equal states cancel to zero.",
+  "pitfalls": [
+    "Forgetting the empty prefix (`seen[0] = 1` or `first[0] = -1`), which loses every subarray that starts at index 0.",
+    "Recording the current prefix before the lookup: with k = 0 every empty subarray is counted.",
+    "Overwriting the first index when you want the longest subarray.",
+    "In C++, `%` of a negative number is negative: normalise with `((total % k) + k) % k`."
+  ],
+  "base": "subarray-sum-equals-k",
+  "relations": [
+    {
+      "from": "subarray-sum-equals-k",
+      "to": "subarray-sums-divisible-by-k",
+      "change": "key is prefix % k; match equal remainders"
+    },
+    {
+      "from": "subarray-sums-divisible-by-k",
+      "to": "continuous-subarray-sum",
+      "change": "existence, length 2+: store first index, not count"
+    },
+    {
+      "from": "subarray-sum-equals-k",
+      "to": "contiguous-array",
+      "change": "0 becomes -1; longest: store first index"
+    },
+    {
+      "from": "contiguous-array",
+      "to": "find-the-longest-substring-containing-vowels-in-even-counts",
+      "change": "running sum becomes a 5-bit XOR parity mask"
+    },
+    {
+      "from": "subarray-sum-equals-k",
+      "to": "remove-zero-sum-consecutive-nodes-from-linked-list",
+      "change": "sum 0: store last node per prefix, relink"
+    },
+    {
+      "from": "subarray-sum-equals-k",
+      "to": "max-sum-of-rectangle-no-larger-than-k",
+      "change": "fix row pair; ordered set finds nearest prefix"
+    }
+  ]
+}

@@ -10,7 +10,7 @@ D1, END = planner.START, planner.END
 def test_import_is_idempotent_and_keeps_progress(con):
     con.execute("UPDATE queue SET status='done' WHERE id=2")
     before = db.one(con, "SELECT COUNT(*) n FROM queue")["n"]
-    importer.run(con, db.ROOT / "data" / "tracker.xlsx")
+    importer.run(con, db.CONTENT / "tracker.xlsx")
     assert db.one(con, "SELECT COUNT(*) n FROM queue")["n"] == before
     assert db.one(con, "SELECT status FROM queue WHERE id=2")["status"] == "done"
     assert db.one(con, "SELECT COUNT(*) n FROM questions")["n"] == 753

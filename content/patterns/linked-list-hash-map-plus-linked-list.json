@@ -1,0 +1,39 @@
+{
+  "id": "linked-list-hash-map-plus-linked-list",
+  "idea": "A hash map finds an item in O(1) but knows nothing about order. A doubly linked list keeps order and can unlink a node in O(1), but only if you already hold the node. Combine them: the map stores the node itself, and the list keeps the nodes in eviction order. The invariant is that both always hold the same keys and that list position means recency (or frequency), so the victim is always at a known end.",
+  "signals": [
+    "A cache with a capacity and O(1) get and put",
+    "Evict the least recently used or the least frequently used item",
+    "Items change rank all the time, but only by one step or to one end",
+    "O(1) update by key together with O(1) access to the smallest or largest group"
+  ],
+  "not_when": [
+    "Priorities change by arbitrary amounts: a heap with lazy deletion or an ordered set, at O(log n).",
+    "Entries expire by age only and are never refreshed: a queue plus a map is enough.",
+    "You need O(1) random pick or delete with no order: a list plus a map of positions."
+  ],
+  "template": {
+    "python": "class Node:\n    def __init__(self, key=0, val=0):\n        self.key, self.val = key, val\n        self.prev = self.next = None\n\nclass LRUCache:\n    def __init__(self, capacity):\n        self.cap, self.nodes = capacity, {}        # key -> node\n        self.head, self.tail = Node(), Node()      # sentinels\n        self.head.next, self.tail.prev = self.tail, self.head\n\n    def _unlink(self, node):\n        node.prev.next, node.next.prev = node.next, node.prev\n\n    def _add_newest(self, node):                   # just before the tail\n        last = self.tail.prev\n        last.next, node.prev = node, last\n        node.next, self.tail.prev = self.tail, node\n\n    def get(self, key):\n        if key not in self.nodes:\n            return -1\n        node = self.nodes[key]\n        self._unlink(node)\n        self._add_newest(node)                     # reading refreshes it\n        return node.val\n\n    def put(self, key, value):\n        if key in self.nodes:\n            self._unlink(self.nodes[key])\n        node = self.nodes[key] = Node(key, value)\n        self._add_newest(node)\n        if len(self.nodes) > self.cap:\n            oldest = self.head.next\n            self._unlink(oldest)\n            del self.nodes[oldest.key]             # why nodes store the key\n",
+    "cpp": "class LRUCache {\n    using Entry = pair<int, int>;                  // (key, value)\n    int cap;\n    list<Entry> order;                             // oldest first\n    unordered_map<int, list<Entry>::iterator> nodes;  // key -> node\n\n    void moveToNewest(list<Entry>::iterator node) {\n        order.splice(order.end(), order, node);    // relinks, no copy\n    }\n\npublic:\n    LRUCache(int capacity) : cap(capacity) {}\n\n    int get(int key) {\n        auto it = nodes.find(key);\n        if (it == nodes.end())\n            return -1;\n        moveToNewest(it->second);                  // reading refreshes it\n        return it->second->second;\n    }\n\n    void put(int key, int value) {\n        auto it = nodes.find(key);\n        if (it != nodes.end()) {\n            it->second->second = value;\n            moveToNewest(it->second);\n            return;\n        }\n        order.push_back({key, value});\n        nodes[key] = prev(order.end());\n        if ((int)nodes.size() > cap) {\n            nodes.erase(order.front().first);      // why nodes store the key\n            order.pop_front();\n        }\n    }\n};\n"
+  },
+  "template_notes": "What varies is what a list position means and what a node holds. LRU: one list of items ordered by last use. All O(1) counts (LC 432): a list of count buckets, each holding a set of keys, and a key moves only to the neighbouring bucket. LFU: one recency-ordered list per frequency, plus the current minimum frequency. What never varies: the map points at nodes (or buckets), every operation updates both structures, and nodes carry their key so eviction can clean the map. Sentinel nodes at both ends remove every empty-list and end-of-list case.",
+  "pitfalls": [
+    "Not storing the key in the node, so on eviction you cannot find the map entry to delete.",
+    "Forgetting that get, and put on an existing key, also refresh recency.",
+    "LFU: the minimum frequency rises by one only when its list becomes empty on an access; every new key resets it to 1. Evict before inserting the new key.",
+    "Know the shortcuts, Python's `OrderedDict` and C++ `std::list` with `splice`, but be ready to write the links by hand."
+  ],
+  "base": "lru-cache",
+  "relations": [
+    {
+      "from": "lru-cache",
+      "to": "all-oone-data-structure",
+      "change": "node is a count bucket holding keys"
+    },
+    {
+      "from": "all-oone-data-structure",
+      "to": "lfu-cache",
+      "change": "buckets ordered by recency; track minimum frequency"
+    }
+  ]
+}

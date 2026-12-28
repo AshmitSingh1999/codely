@@ -1,0 +1,118 @@
+=== meta
+{"entry": "rob", "sample": [[6, 10, 7, 1, 2, 8]], "view": {"nums": ["i"], "dp": ["i"]}}
+=== summary
+Each number is the money in one house along a street. Choose houses to maximise the total, with the rule that no two chosen houses are next to each other.
+=== spot
+A take-or-skip decision on each item in a row, where taking one only blocks its neighbour. "Maximum total with no two adjacent" is the signature of one-dimensional DP that looks back two positions.
+=== hints
+- Look only at the last house. If you rob it, which houses are still allowed? If you do not, what is left to solve?
+- Both options are the same question on a shorter street. So the best for a street depends only on the best for the streets one and two houses shorter.
+- Walk along the street keeping two totals: the best up to the previous house and the best up to the one before it. At each house compare "this house plus the older total" with "the newer total", keep the larger, and shift both totals forward.
+=== mistakes
+- Comparing the sum of even positions with the sum of odd positions. The best choice may skip two houses in a row; in the sample it takes positions 0, 2 and 5.
+- Repeatedly robbing the richest remaining house. In the sample that starts with 10 and ends at 19, but the best is 21.
+- Reading `dp[i]` as "the best if house i is robbed" in one place and "the best among houses 0 to i" in another. Fix one meaning; here it is the second.
+- Setting up `dp[1]` without handling a street with one house.
+=== followups
+- Houses in a circle (LC 213): the first and last are neighbours, so solve once without the first and once without the last.
+- Houses in a binary tree (LC 337): each node returns two values, the best with it and the best without it.
+- Return the houses chosen: keep the table and walk back from the end, comparing `dp[i]` with `dp[i - 1]`.
+- Choosing a value x blocks x - 1 and x + 1 (LC 740): add up equal values, then this is the same problem over the value range.
+=== cases
+[[1, 2, 3, 1]] => 4
+[[2, 7, 9, 3, 1]] => 12
+[[5]] => 5
+[[3, 8]] => 8
+[[9, 1, 1, 9]] => 18
+[[0, 0, 0]] => 0
+[[4, 1, 2, 7, 5, 3, 1]] => 14
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(0, 20) for _ in range(rng.randint(1, 12))]]
+```
+=== approach | Plain recursion: rob or skip | O(2ⁿ) | O(n)
+`best(i)` is the most you can collect from houses `i` onward. Rob house `i` and jump to `i + 2`, or skip it and go to `i + 1`. The same suffixes are solved repeatedly.
+```python
+def rob(nums):
+    def best(i):  #@a
+        if i >= len(nums):  #@b
+            return 0  #@c
+        take = nums[i] + best(i + 2)  #@d
+        skip = best(i + 1)  #@e
+        return max(take, skip)  #@f
+
+    return best(0)  #@g
+```
+```cpp
+class Solution {
+    int best(int i, const vector<int>& nums) {  //@a
+        if (i >= (int)nums.size())  //@b
+            return 0;  //@c
+        int take = nums[i] + best(i + 2, nums);  //@d
+        int skip = best(i + 1, nums);  //@e
+        return max(take, skip);  //@f
+    }
+
+public:
+    int rob(vector<int>& nums) {
+        return best(0, nums);  //@g
+    }
+};
+```
+=== approach | Table over prefixes | O(n) | O(n)
+`dp[i]` is the most you can collect from houses 0 to `i`, whether or not house `i` itself is robbed. Taking house `i` adds it to `dp[i - 2]`; skipping it copies `dp[i - 1]`.
+```python
+def rob(nums):
+    dp = [0] * len(nums)  #@a
+    dp[0] = nums[0]  #@b
+    for i in range(1, len(nums)):  #@c
+        take = nums[i] + (dp[i - 2] if i >= 2 else 0)  #@d
+        skip = dp[i - 1]  #@e
+        dp[i] = max(take, skip)  #@f
+    return dp[-1]  #@g
+```
+```cpp
+class Solution {
+public:
+    int rob(vector<int>& nums) {
+        vector<int> dp(nums.size(), 0);  //@a
+        dp[0] = nums[0];  //@b
+        for (int i = 1; i < (int)nums.size(); i++) {  //@c
+            int take = nums[i] + (i >= 2 ? dp[i - 2] : 0);  //@d
+            int skip = dp[i - 1];  //@e
+            dp[i] = max(take, skip);  //@f
+        }
+        return dp.back();  //@g
+    }
+};
+```
+=== approach | Two running totals | O(n) | O(1)
+Only the last two table cells matter. When house `i` is considered, `prev1` is the best for the street ending at house `i - 1` and `prev2` is the best for the street ending at `i - 2`. Starting both at 0 removes the special cases.
+```python
+def rob(nums):
+    prev2 = 0  #@a
+    prev1 = 0  #@b
+    for i in range(len(nums)):  #@c
+        take = nums[i] + prev2  #@d
+        skip = prev1  #@e
+        prev2 = prev1  #@f
+        prev1 = max(take, skip)  #@g
+    return prev1  #@h
+```
+```cpp
+class Solution {
+public:
+    int rob(vector<int>& nums) {
+        int prev2 = 0;  //@a
+        int prev1 = 0;  //@b
+        for (int i = 0; i < (int)nums.size(); i++) {  //@c
+            int take = nums[i] + prev2;  //@d
+            int skip = prev1;  //@e
+            prev2 = prev1;  //@f
+            prev1 = max(take, skip);  //@g
+        }
+        return prev1;  //@h
+    }
+};
+```

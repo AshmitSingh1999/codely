@@ -1,0 +1,102 @@
+=== meta
+{"entry": "maxDepth", "types": ["tree"], "sample": [[6, 2, 9, null, 4, null, null, 3]]}
+=== summary
+Return how many nodes lie on the longest downward path from the root to a leaf. An empty tree has depth 0.
+=== spot
+The answer for a tree follows directly from the answers for its two subtrees. When a parent can be solved from its children's results alone, write a post-order recursion that returns one value.
+=== hints
+- Suppose you already knew the depth of the left subtree and the depth of the right subtree. What would the depth of the whole tree be?
+- Trust the recursion: let the same function answer the question for each child, and decide what an empty tree should return.
+- An empty tree returns 0. Otherwise ask both children for their depths, take the larger, and add one for the current node.
+=== mistakes
+- Mixing up nodes and edges. This question counts nodes, so a single node has depth 1; some variants count edges and would say 0.
+- Reusing this for minimum depth by swapping max for min. A node with one child is not a leaf, so the missing side's 0 must be ignored there (LC 111).
+- Forgetting that a chain-shaped tree makes the recursion n levels deep. Python's default recursion limit of about 1000 can be hit.
+=== followups
+- Avoid recursion: use the level-by-level version, or an explicit stack of (node, depth) pairs.
+- Check that the tree is height-balanced (LC 110): return the same depth, and stop as soon as two sides differ by more than 1.
+- Longest path between any two nodes (LC 543): same recursion, plus a best value updated at each node.
+=== cases
+[[3, 9, 20, null, null, 15, 7]] => 3
+[[]] => 0
+[[0]] => 1
+[[1, null, 2, null, 3, null, 4]] => 4
+[[1, 2, 3, 4, null, null, null, 5]] => 4
+=== gen
+```python
+def gen(rng):
+    size = rng.randint(0, 12)
+    if size == 0:
+        return [[]]
+    level_order, placed, slots = [rng.randint(-9, 9)], 1, 2
+    while slots and placed < size:
+        if rng.random() < 0.65:
+            level_order.append(rng.randint(-9, 9))
+            placed, slots = placed + 1, slots + 1
+        else:
+            level_order.append(None)
+            slots -= 1
+    return [level_order]
+```
+=== approach | Breadth-first: count the levels | O(n) | O(w), w = widest level
+There is no slower version worth learning here, so compare two linear ones. This one removes a whole level from the queue per round; the number of rounds is the depth. It has no recursion limit to worry about.
+```python
+def maxDepth(root):
+    if root is None:  #@a
+        return 0  #@b
+    depth = 0  #@c
+    queue = deque([root])  #@d
+    while queue:  #@e
+        depth += 1  #@f
+        for _ in range(len(queue)):  #@g
+            node = queue.popleft()  #@h
+            if node.left:  #@i
+                queue.append(node.left)  #@j
+            if node.right:  #@k
+                queue.append(node.right)  #@l
+    return depth  #@m
+```
+```cpp
+class Solution {
+public:
+    int maxDepth(TreeNode* root) {
+        if (!root)  //@a
+            return 0;  //@b
+        int depth = 0;  //@c
+        queue<TreeNode*> q{{root}};  //@d
+        while (!q.empty()) {  //@e
+            depth++;  //@f
+            for (int left = (int)q.size(); left > 0; left--) {  //@g
+                TreeNode* node = q.front(); q.pop();  //@h
+                if (node->left)  //@i
+                    q.push(node->left);  //@j
+                if (node->right)  //@k
+                    q.push(node->right);  //@l
+            }
+        }
+        return depth;  //@m
+    }
+};
+```
+=== approach | Depth-first: ask both children | O(n) | O(h), h = height
+Each call returns the depth of its own subtree, so a parent only takes the larger answer and adds one. Watch the call stack in the dry run: its height is the depth of the node being visited.
+```python
+def maxDepth(root):
+    if root is None:  #@a
+        return 0  #@b
+    left_depth = maxDepth(root.left)  #@c
+    right_depth = maxDepth(root.right)  #@d
+    return 1 + max(left_depth, right_depth)  #@e
+```
+```cpp
+class Solution {
+public:
+    int maxDepth(TreeNode* root) {
+        if (!root)  //@a
+            return 0;  //@b
+        int leftDepth = maxDepth(root->left);  //@c
+        int rightDepth = maxDepth(root->right);  //@d
+        return 1 + max(leftDepth, rightDepth);  //@e
+    }
+};
+```

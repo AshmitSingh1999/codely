@@ -1,0 +1,117 @@
+=== meta
+{"entry": "rightSideView", "types": ["tree"], "sample": [[1, 2, 3, 4, null, null, null, null, 5]]}
+=== summary
+Imagine looking at a binary tree from its right side. Return the values you can see from top to bottom, which is the rightmost node of every level.
+=== spot
+One answer per level is a level-order question in disguise. Rephrase "visible from the right" as "last node of each level", or as "first node reached at each depth when going right first".
+=== hints
+- How many nodes can you see at each depth, and must they all lie on the path that keeps going right?
+- You need one particular node per level. Either process the tree a level at a time, or choose a visiting order in which that node is the first one met at its depth.
+- Go depth-first, right child before left, carrying the depth. Whenever you reach a depth for the first time, record that node's value.
+=== mistakes
+- Following only right children. When the right side is shorter, deeper nodes of the left side are visible, as in the sample.
+- Visiting left before right in the depth-first version, which gives the left side view.
+- Skipping the left subtree once a right child exists. The left one may still go deeper.
+=== followups
+- Left side view: swap the visiting order, or take the first node of each level.
+- The largest value per level (LC 515): the same traversal with a different choice per level.
+- Views from the top or bottom group nodes by column instead of depth (compare LC 987, vertical order).
+=== cases
+[[1, 2, 3, null, 5, null, 4]] => [1, 3, 4]
+[[]] => []
+[[8]] => [8]
+[[1, 2]] => [1, 2]
+[[1, 2, 3, 4, null, null, null, null, 5]] => [1, 3, 4, 5]
+=== gen
+```python
+def gen(rng):
+    size = rng.randint(0, 12)
+    if size == 0:
+        return [[]]
+    level_order, placed, slots = [rng.randint(-9, 9)], 1, 2
+    while slots and placed < size:
+        if rng.random() < 0.6:
+            level_order.append(rng.randint(-9, 9))
+            placed, slots = placed + 1, slots + 1
+        else:
+            level_order.append(None)
+            slots -= 1
+    return [level_order]
+```
+=== approach | Breadth-first: keep the last of each level | O(n) | O(w), w = widest level
+There is no slower version worth teaching, so start with the direct one. Process one level per round; the last node removed in a round is the visible one.
+```python
+def rightSideView(root):
+    if root is None:  #@a
+        return []  #@b
+    visible = []  #@c
+    queue = deque([root])  #@d
+    while queue:  #@e
+        for _ in range(len(queue)):  #@f
+            node = queue.popleft()  #@g
+            if node.left:  #@h
+                queue.append(node.left)  #@i
+            if node.right:  #@j
+                queue.append(node.right)  #@k
+        visible.append(node.val)  #@l
+    return visible  #@m
+```
+```cpp
+class Solution {
+public:
+    vector<int> rightSideView(TreeNode* root) {
+        if (!root)  //@a
+            return {};  //@b
+        vector<int> visible;  //@c
+        queue<TreeNode*> q{{root}};  //@d
+        while (!q.empty()) {  //@e
+            TreeNode* node = nullptr;
+            for (int left = (int)q.size(); left > 0; left--) {  //@f
+                node = q.front(); q.pop();  //@g
+                if (node->left)  //@h
+                    q.push(node->left);  //@i
+                if (node->right)  //@j
+                    q.push(node->right);  //@k
+            }
+            visible.push_back(node->val);  //@l
+        }
+        return visible;  //@m
+    }
+};
+```
+=== approach | Depth-first, right child first | O(n) | O(h), h = height
+Going right first means the first node met at any depth is the rightmost one there. The length of `visible` equals the number of depths already seen, so no separate set is needed. Time is the same as breadth-first; memory depends on height instead of width.
+```python
+def rightSideView(root):
+    visible = []  #@a
+
+    def visit(node, depth):  #@b
+        if node is None:  #@c
+            return  #@d
+        if depth == len(visible):  #@e
+            visible.append(node.val)  #@f
+        visit(node.right, depth + 1)  #@g
+        visit(node.left, depth + 1)  #@h
+
+    visit(root, 0)  #@i
+    return visible  #@j
+```
+```cpp
+class Solution {
+    vector<int> visible;  //@a
+
+    void visit(TreeNode* node, int depth) {  //@b
+        if (!node)  //@c
+            return;  //@d
+        if (depth == (int)visible.size())  //@e
+            visible.push_back(node->val);  //@f
+        visit(node->right, depth + 1);  //@g
+        visit(node->left, depth + 1);  //@h
+    }
+public:
+    vector<int> rightSideView(TreeNode* root) {
+        visit(root, 0);  //@i
+        return visible;  //@j
+    }
+};
+```

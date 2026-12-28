@@ -1,0 +1,101 @@
+=== meta
+{"entry": "search", "sample": [[11, 13, 15, 17, 19, 2, 4, 6, 8], 2], "view": {"nums": ["lo", "hi", "mid", "i"]}}
+=== summary
+Find the index of `target` in a sorted array of distinct values that has been rotated by an unknown amount, or return -1. Aim for O(log n).
+=== spot
+Sorted data with one break in it. Wherever you split, the break can only be on one side, so the other side is properly sorted, and a sorted half can tell you for certain whether it contains the target.
+=== hints
+- Cut the rotated array at any position. How many of the two halves can contain the point where the order breaks?
+- At least one half is always in plain sorted order, and comparing its two end values proves it. In that half, a range check says whether the target can be there.
+- Run a normal binary search. Each round, decide which half around the middle is sorted, check whether the target lies between that half's ends, and keep that half if so or the other half if not.
+=== mistakes
+- Using a strict comparison when testing whether the left half is sorted. When two elements remain, the left end and the middle are the same element, and that half must count as sorted.
+- Getting the range check edges wrong: the target may equal the end value of the sorted half, but it cannot equal the middle, which was already checked.
+- Comparing the target only with the middle value, as in an ordinary binary search. That ignores the rotation.
+=== followups
+- Duplicates are allowed (LC 81): when both ends and the middle are equal you cannot tell which half is sorted, so shrink both ends by one; worst case O(n).
+- Do it in two steps instead: find the index of the minimum (LC 153), then run a plain binary search in the correct run. It is easier to get right under pressure.
+- Many queries on the same array: find the rotation once and reuse it as an index offset.
+=== cases
+[[4, 5, 6, 7, 0, 1, 2], 0] => 4
+[[4, 5, 6, 7, 0, 1, 2], 3] => -1
+[[1], 0] => -1
+[[1], 1] => 0
+[[3, 1], 1] => 1
+[[3, 1], 3] => 0
+[[1, 2, 3, 4, 5], 5] => 4
+=== gen
+```python
+def gen(rng):
+    a = sorted(rng.sample(range(-15, 16), rng.randint(1, 12)))
+    r = rng.randrange(len(a))
+    target = rng.choice(a) if rng.random() < 0.7 else rng.randint(-16, 16)
+    return [a[r:] + a[:r], target]
+```
+=== approach | Brute force: linear scan | O(n) | O(1)
+Compare every element with the target. Correct for any array, but it makes no use of the order.
+```python
+def search(nums, target):
+    for i in range(len(nums)):  #@a
+        if nums[i] == target:  #@b
+            return i  #@c
+    return -1  #@d
+```
+```cpp
+class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+        for (int i = 0; i < (int)nums.size(); i++) {  //@a
+            if (nums[i] == target)  //@b
+                return i;  //@c
+        }
+        return -1;  //@d
+    }
+};
+```
+=== approach | One binary search, trust the sorted half | O(log n) | O(1)
+Around any middle, one half is in sorted order. If the target fits between that half's ends, search there; if it does not, it can only be in the other half.
+```python
+def search(nums, target):
+    lo, hi = 0, len(nums) - 1  #@a
+    while lo <= hi:  #@b
+        mid = (lo + hi) // 2  #@c
+        if nums[mid] == target:  #@d
+            return mid  #@e
+        if nums[lo] <= nums[mid]:  #@f
+            if nums[lo] <= target < nums[mid]:  #@g
+                hi = mid - 1  #@h
+            else:
+                lo = mid + 1  #@i
+        else:
+            if nums[mid] < target <= nums[hi]:  #@j
+                lo = mid + 1  #@k
+            else:
+                hi = mid - 1  #@l
+    return -1  #@m
+```
+```cpp
+class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+        int lo = 0, hi = (int)nums.size() - 1;  //@a
+        while (lo <= hi) {  //@b
+            int mid = lo + (hi - lo) / 2;  //@c
+            if (nums[mid] == target)  //@d
+                return mid;  //@e
+            if (nums[lo] <= nums[mid]) {  //@f
+                if (nums[lo] <= target && target < nums[mid])  //@g
+                    hi = mid - 1;  //@h
+                else
+                    lo = mid + 1;  //@i
+            } else {
+                if (nums[mid] < target && target <= nums[hi])  //@j
+                    lo = mid + 1;  //@k
+                else
+                    hi = mid - 1;  //@l
+            }
+        }
+        return -1;  //@m
+    }
+};
+```

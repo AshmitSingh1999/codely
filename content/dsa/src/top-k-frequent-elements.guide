@@ -1,0 +1,148 @@
+=== meta
+{"entry": "topKFrequent", "sample": [[5, 1, 5, 3, 1, 5, 8, 3, 1, 5], 2], "compare": "sorted"}
+=== summary
+Return the k values that occur most often in the array, in any order. The input is chosen so that the set of k values is unique.
+=== spot
+"Top k by some score" is the standard signal for a heap of size k. The score here is a count, which can never exceed n, and a small bounded score allows an even simpler tool: one bucket per possible count.
+=== hints
+- The order of the array does not matter. What do you need to know about each distinct value, and how do you collect it in one pass?
+- After counting, you only need the k best counts, not all of them sorted. Also ask: how large can a count be, and could the count itself be used as a position?
+- Count every value with a map. Make a list of buckets indexed by count, from 0 to n, and drop each value into the bucket of its count. Walk the buckets from the highest count down and collect values until you have k.
+=== mistakes
+- Making n buckets instead of n + 1. If all elements are equal, the count is n and falls outside.
+- Using a max-heap limited to size k. It throws away the most frequent value; the heap must have the least frequent candidate on top.
+- Putting values on the heap without their counts, so that it orders by the number itself.
+=== followups
+- Return words, with ties broken alphabetically (LC 692): the heap comparison needs a second key in reverse order.
+- Stream of values: keep the map up to date. For an exact answer rebuild the top k on request; for huge streams use an approximate counter such as count-min sketch.
+- O(n) average without buckets: quickselect on the distinct values by count.
+- Data spread over many machines: partition by value so that all copies of one value meet on one machine, take the top k on each, then merge.
+=== cases
+[[1, 1, 1, 2, 2, 3], 2] => [1, 2]
+[[1], 1] => [1]
+[[4, 4, 4, 4], 1] => [4]
+[[-1, -1, 2, 2, 7], 2] => [-1, 2]
+[[6, 0, 0], 2] => [0, 6]
+=== gen
+```python
+def gen(rng):
+    while True:
+        nums = [rng.randint(-4, 4) for _ in range(rng.randint(1, 16))]
+        counts = sorted((nums.count(v) for v in set(nums)), reverse=True)
+        k = rng.randint(1, len(counts))
+        if k == len(counts) or counts[k - 1] > counts[k]:
+            return [nums, k]
+```
+=== approach | Brute force: count, then sort by count | O(n log n) | O(n)
+Count each value, sort the distinct values by count, and take the first k. Simple, but it puts all values in order when only the best k matter.
+```python
+def topKFrequent(nums, k):
+    counts = {}  #@a
+    for x in nums:  #@b
+        counts[x] = counts.get(x, 0) + 1  #@c
+    pairs = []  #@d
+    for x, count in counts.items():  #@e
+        pairs.append((-count, x))  #@f
+    pairs.sort()  #@g
+    result = []  #@h
+    for i in range(k):  #@i
+        result.append(pairs[i][1])  #@j
+    return result  #@k
+```
+```cpp
+class Solution {
+public:
+    vector<int> topKFrequent(vector<int>& nums, int k) {
+        unordered_map<int, int> counts;  //@a
+        for (int x : nums)  //@b
+            counts[x]++;  //@c
+        vector<pair<int, int>> pairs;  //@d
+        for (auto& [x, count] : counts)  //@e
+            pairs.push_back({-count, x});  //@f
+        sort(pairs.begin(), pairs.end());  //@g
+        vector<int> result;  //@h
+        for (int i = 0; i < k; i++)  //@i
+            result.push_back(pairs[i].second);  //@j
+        return result;  //@k
+    }
+};
+```
+=== approach | Min-heap of size k | O(n log k) | O(n)
+Keep the k most frequent values so far, with the least frequent on top so that it is the one dropped. This is the version to reuse whenever the score is not a small whole number.
+```python
+def topKFrequent(nums, k):
+    counts = {}  #@a
+    for x in nums:  #@b
+        counts[x] = counts.get(x, 0) + 1  #@c
+    heap = []  #@d
+    for x, count in counts.items():  #@e
+        heappush(heap, (count, x))  #@f
+        if len(heap) > k:  #@g
+            heappop(heap)  #@h
+    result = []  #@i
+    while heap:  #@j
+        result.append(heappop(heap)[1])  #@k
+    return result  #@l
+```
+```cpp
+class Solution {
+public:
+    vector<int> topKFrequent(vector<int>& nums, int k) {
+        unordered_map<int, int> counts;  //@a
+        for (int x : nums)  //@b
+            counts[x]++;  //@c
+        priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> heap;  //@d
+        for (auto& [x, count] : counts) {  //@e
+            heap.push({count, x});  //@f
+            if ((int)heap.size() > k)  //@g
+                heap.pop();  //@h
+        }
+        vector<int> result;  //@i
+        while (!heap.empty()) {  //@j
+            result.push_back(heap.top().second);  //@k
+            heap.pop();  //@k
+        }
+        return result;  //@l
+    }
+};
+```
+=== approach | Buckets indexed by count | O(n) | O(n)
+A count lies between 1 and n, so it can serve as an index. Put each value in the bucket of its count and read the buckets from the top. No comparison sort is needed.
+```python
+def topKFrequent(nums, k):
+    counts = {}  #@a
+    for x in nums:  #@b
+        counts[x] = counts.get(x, 0) + 1  #@c
+    buckets = [[] for _ in range(len(nums) + 1)]  #@d
+    for x, count in counts.items():  #@e
+        buckets[count].append(x)  #@f
+    result = []  #@g
+    for freq in range(len(nums), 0, -1):  #@h
+        for x in buckets[freq]:  #@i
+            result.append(x)  #@j
+            if len(result) == k:  #@k
+                return result  #@l
+    return result  #@m
+```
+```cpp
+class Solution {
+public:
+    vector<int> topKFrequent(vector<int>& nums, int k) {
+        unordered_map<int, int> counts;  //@a
+        for (int x : nums)  //@b
+            counts[x]++;  //@c
+        vector<vector<int>> buckets(nums.size() + 1);  //@d
+        for (auto& [x, count] : counts)  //@e
+            buckets[count].push_back(x);  //@f
+        vector<int> result;  //@g
+        for (int freq = (int)nums.size(); freq > 0; freq--) {  //@h
+            for (int x : buckets[freq]) {  //@i
+                result.push_back(x);  //@j
+                if ((int)result.size() == k)  //@k
+                    return result;  //@l
+            }
+        }
+        return result;  //@m
+    }
+};
+```

@@ -1,0 +1,183 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [["TimeMap", "set", "set", "set", "set", "get", "get", "get"], [[], ["load", "low", "1"], ["load", "mid", "4"], ["load", "high", "7"], ["load", "peak", "10"], ["load", "8"], ["load", "0"], ["disk", "5"]]], "view": {"entries": ["lo", "hi", "mid", "i"]}}
+=== summary
+Design a store that keeps every version of a key's value with its timestamp. A read at time t returns the newest value written at or before t, or an empty string if there is none. Writes arrive with strictly increasing timestamps.
+=== spot
+"Latest value at or before time t" is a floor lookup in ordered data. Because timestamps only increase, appending keeps each key's history sorted for free, so a hash map of lists plus binary search is enough.
+=== hints
+- Different keys never affect each other. For one key, in what order do its versions end up if you simply append them?
+- A read asks for the last version whose time does not exceed the query time. In a sorted history, "time is at most t" is true for a prefix and false afterwards.
+- Keep a map from key to its list of (time, value) pairs and append on every write. On a read, binary search that list for the first pair that is too new, then answer with the pair just before it, or an empty string if nothing comes before it.
+=== mistakes
+- Searching only for an exact timestamp. Most reads fall between two writes and need the earlier one.
+- Forgetting the read that comes before the first write: the position before the first entry does not exist, and in Python index -1 silently returns the newest value.
+- Sorting the list on every read or write, although the increasing timestamps already guarantee the order.
+=== followups
+- Writes can arrive out of order: use a balanced tree per key (`std::map`, or a sorted list in Python) for O(log n) insert and floor lookup.
+- Histories grow without limit: discuss retention, compaction, or keeping only the versions that some reader can still ask for.
+- Concurrent readers and writers: a lock per key (or per shard) is enough, because keys are independent.
+=== cases
+[["TimeMap", "set", "get", "get", "set", "get", "get"], [[], ["foo", "bar", "1"], ["foo", "1"], ["foo", "3"], ["foo", "bar2", "4"], ["foo", "4"], ["foo", "5"]]] => [null, null, "bar", "bar", null, "bar2", "bar2"]
+[["TimeMap", "get"], [[], ["ghost", "10"]]] => [null, ""]
+[["TimeMap", "set", "get", "get"], [[], ["k", "v", "5"], ["k", "4"], ["k", "5"]]] => [null, null, "", "v"]
+[["TimeMap", "set", "set", "set", "get", "get", "get"], [[], ["a", "x", "1"], ["b", "y", "2"], ["a", "z", "3"], ["a", "2"], ["b", "1"], ["b", "9"]]] => [null, null, null, null, "x", "", "y"]
+=== gen
+```python
+def gen(rng):
+    ops, args, now = ["TimeMap"], [[]], 0
+    for _ in range(rng.randint(1, 16)):
+        key = rng.choice(["a", "b", "c"])
+        if rng.random() < 0.55:
+            now += rng.randint(1, 3)
+            ops.append("set")
+            args.append([key, rng.choice(["red", "blue", "green", "gold"]), str(now)])
+        else:
+            ops.append("get")
+            args.append([key, str(rng.randint(0, now + 3))])
+    return [ops, args]
+```
+=== driver
+```python
+def run(ops, args):
+    out, store = [], None
+    for op, a in zip(ops, args):
+        if op == "TimeMap":
+            store = TimeMap()
+            out.append(None)
+        elif op == "set":
+            store.set(a[0], a[1], int(a[2]))
+            out.append(None)
+        else:
+            out.append(store.get(a[0], int(a[1])))
+    return out
+```
+```cpp
+struct Out {
+    bool isNull;
+    string text;
+};
+void put(ostream& o, const Out& v) {
+    if (v.isNull) o << "null";
+    else hz::put(o, v.text);
+}
+class Driver {
+public:
+    vector<Out> run(vector<string>& ops, vector<vector<string>>& args) {
+        vector<Out> out;
+        unique_ptr<TimeMap> store;
+        for (size_t i = 0; i < ops.size(); i++) {
+            auto& a = args[i];
+            if (ops[i] == "TimeMap") {
+                store = make_unique<TimeMap>();
+                out.push_back({true, ""});
+            } else if (ops[i] == "set") {
+                store->set(a[0], a[1], stoi(a[2]));
+                out.push_back({true, ""});
+            } else {
+                out.push_back({false, store->get(a[0], stoi(a[1]))});
+            }
+        }
+        return out;
+    }
+};
+```
+=== approach | Brute force: walk the history backwards | set O(1), get O(n) | O(n)
+Append each version to its key's list. To read, step back from the newest version until one is old enough. Fine for short histories, slow for old timestamps on a busy key.
+```python
+class TimeMap:
+    def __init__(self):
+        self.store = {}  #@a
+
+    def set(self, key, value, timestamp):
+        if key not in self.store:  #@b
+            self.store[key] = []  #@c
+        self.store[key].append((timestamp, value))  #@d
+
+    def get(self, key, timestamp):
+        if key not in self.store:  #@e
+            return ""  #@f
+        entries = self.store[key]  #@g
+        for i in range(len(entries) - 1, -1, -1):  #@h
+            if entries[i][0] <= timestamp:  #@i
+                return entries[i][1]  #@j
+        return ""  #@k
+```
+```cpp
+class TimeMap {
+    unordered_map<string, vector<pair<int, string>>> store;  //@a
+
+public:
+    void set(string key, string value, int timestamp) {
+        if (!store.count(key))  //@b
+            store[key] = {};  //@c
+        store[key].push_back({timestamp, value});  //@d
+    }
+
+    string get(string key, int timestamp) {
+        if (!store.count(key))  //@e
+            return "";  //@f
+        auto& entries = store[key];  //@g
+        for (int i = (int)entries.size() - 1; i >= 0; i--) {  //@h
+            if (entries[i].first <= timestamp)  //@i
+                return entries[i].second;  //@j
+        }
+        return "";  //@k
+    }
+};
+```
+=== approach | Append, then binary search | set O(1), get O(log n) | O(n)
+Each history is already sorted by time. Find the first entry that is too new; the answer sits just before it. Here n is the number of versions stored for the key, and key hashing is treated as O(1).
+```python
+class TimeMap:
+    def __init__(self):
+        self.store = {}  #@a
+
+    def set(self, key, value, timestamp):
+        if key not in self.store:  #@b
+            self.store[key] = []  #@c
+        self.store[key].append((timestamp, value))  #@d
+
+    def get(self, key, timestamp):
+        if key not in self.store:  #@e
+            return ""  #@f
+        entries = self.store[key]  #@g
+        lo, hi = 0, len(entries)  #@h
+        while lo < hi:  #@i
+            mid = (lo + hi) // 2  #@j
+            if entries[mid][0] <= timestamp:  #@k
+                lo = mid + 1  #@l
+            else:
+                hi = mid  #@m
+        if lo == 0:  #@n
+            return ""  #@o
+        return entries[lo - 1][1]  #@p
+```
+```cpp
+class TimeMap {
+    unordered_map<string, vector<pair<int, string>>> store;  //@a
+
+public:
+    void set(string key, string value, int timestamp) {
+        if (!store.count(key))  //@b
+            store[key] = {};  //@c
+        store[key].push_back({timestamp, value});  //@d
+    }
+
+    string get(string key, int timestamp) {
+        if (!store.count(key))  //@e
+            return "";  //@f
+        auto& entries = store[key];  //@g
+        int lo = 0, hi = entries.size();  //@h
+        while (lo < hi) {  //@i
+            int mid = lo + (hi - lo) / 2;  //@j
+            if (entries[mid].first <= timestamp)  //@k
+                lo = mid + 1;  //@l
+            else
+                hi = mid;  //@m
+        }
+        if (lo == 0)  //@n
+            return "";  //@o
+        return entries[lo - 1].second;  //@p
+    }
+};
+```

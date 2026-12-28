@@ -1,0 +1,175 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [["MyQueue", "push", "push", "push", "pop", "push", "peek", "pop", "pop", "pop", "empty"], [[], [1], [2], [3], [], [4], [], [], [], [], []]]}
+=== summary
+Build a first-in, first-out queue (push, pop, peek, empty) using only stacks, that is, only adding to, reading and removing from the top.
+=== spot
+Moving a stack into another stack reverses it, and reversing last-in-first-out order gives first-in-first-out. When the cost of a rare bulk move is spread over many cheap operations, think amortised analysis.
+=== hints
+- Push 1, 2, 3 on a stack and then pour it into a second stack. In what order do they come off now?
+- One pour serves many pops. While the second stack still has elements, is there any reason to touch the first one?
+- Use an input stack and an output stack. Push always goes to input. To pop or peek, first check output: only if it is empty, move everything from input to output, then use the top of output. The queue is empty when both stacks are.
+=== mistakes
+- Pouring while the output stack still has elements. Newer elements land on top of older ones and the order breaks.
+- Moving everything back to the input stack after each pop. Correct, but every pop then costs O(n).
+- Checking only one of the two stacks in `empty`.
+=== followups
+- Why is it O(1) amortised? Each element is pushed at most twice and popped at most twice in its lifetime. A single pop can still cost O(n).
+- The reverse exercise: a stack from queues (LC 225).
+- Need a guaranteed O(1) worst case: spread the move over several operations, or use a ring buffer.
+- A queue that reports its minimum: make both stacks min-stacks (LC 155).
+=== cases
+[["MyQueue", "push", "push", "peek", "pop", "empty"], [[], [1], [2], [], [], []]] => [null, null, null, 1, 1, false]
+[["MyQueue", "empty"], [[], []]] => [null, true]
+[["MyQueue", "push", "push", "pop", "push", "pop", "pop", "empty"], [[], [1], [2], [], [3], [], [], []]] => [null, null, null, 1, null, 2, 3, true]
+[["MyQueue", "push", "pop", "empty", "push", "peek"], [[], [5], [], [], [6], []]] => [null, null, 5, true, null, 6]
+=== gen
+```python
+def gen(rng):
+    ops, args, size = ["MyQueue"], [[]], 0
+    for _ in range(rng.randint(1, 20)):
+        op = rng.choice(["push", "push", "pop", "peek", "empty"]) if size else rng.choice(["push", "empty"])
+        ops.append(op)
+        args.append([rng.randint(1, 9)] if op == "push" else [])
+        size += (op == "push") - (op == "pop")
+    return [ops, args]
+```
+=== driver
+```python
+def run(ops, args):
+    obj, results = None, []
+    for op, a in zip(ops, args):
+        if op == "MyQueue":
+            obj = MyQueue()
+            results.append(None)
+        else:
+            results.append(getattr(obj, op)(*a))
+    return results
+```
+```cpp
+struct Out { char kind; int value; };  // 'n' null, 'i' int, 'b' bool
+void put(ostream& o, const Out& x) {
+    if (x.kind == 'n') o << "null";
+    else if (x.kind == 'b') o << (x.value ? "true" : "false");
+    else o << x.value;
+}
+class Driver {
+public:
+    vector<Out> run(vector<string> ops, vector<vector<int>> args) {
+        MyQueue obj;
+        vector<Out> results;
+        for (size_t i = 0; i < ops.size(); i++) {
+            Out r{'n', 0};
+            if (ops[i] == "push") obj.push(args[i][0]);
+            else if (ops[i] == "pop") r = {'i', obj.pop()};
+            else if (ops[i] == "peek") r = {'i', obj.peek()};
+            else if (ops[i] == "empty") r = {'b', obj.empty()};
+            results.push_back(r);
+        }
+        return results;
+    }
+};
+```
+=== approach | Brute force: reorder on every push | O(n) push, O(1) others | O(n)
+Keep the oldest element on top at all times. To push, move everything aside, put the new element at the bottom, and move everything back. Every push pays for the whole queue.
+```python
+class MyQueue:
+    def __init__(self):
+        self.main = []  #@a
+        self.helper = []  #@b
+
+    def push(self, x):
+        while self.main:  #@c
+            self.helper.append(self.main.pop())  #@d
+        self.main.append(x)  #@e
+        while self.helper:  #@f
+            self.main.append(self.helper.pop())  #@g
+
+    def pop(self):
+        return self.main.pop()  #@h
+
+    def peek(self):
+        return self.main[-1]  #@i
+
+    def empty(self):
+        return not self.main  #@j
+```
+```cpp
+class MyQueue {
+    stack<int> main;  //@a
+    stack<int> helper;  //@b
+public:
+    void push(int x) {
+        while (!main.empty()) {  //@c
+            helper.push(main.top());  //@d
+            main.pop();  //@d
+        }
+        main.push(x);  //@e
+        while (!helper.empty()) {  //@f
+            main.push(helper.top());  //@g
+            helper.pop();  //@g
+        }
+    }
+    int pop() {
+        int front = main.top();  //@h
+        main.pop();  //@h
+        return front;  //@h
+    }
+    int peek() {
+        return main.top();  //@i
+    }
+    bool empty() {
+        return main.empty();  //@j
+    }
+};
+```
+=== approach | Two stacks with a lazy pour | O(1) amortised per operation | O(n)
+New elements wait in `inbox`. `outbox` holds older elements already reversed, oldest on top. Pour only when `outbox` runs dry; each element is moved once, so n operations cost O(n) in total.
+```python
+class MyQueue:
+    def __init__(self):
+        self.inbox = []  #@a
+        self.outbox = []  #@b
+
+    def push(self, x):
+        self.inbox.append(x)  #@c
+
+    def pop(self):
+        self.peek()  #@d
+        return self.outbox.pop()  #@e
+
+    def peek(self):
+        if not self.outbox:  #@f
+            while self.inbox:  #@g
+                self.outbox.append(self.inbox.pop())  #@h
+        return self.outbox[-1]  #@i
+
+    def empty(self):
+        return not self.inbox and not self.outbox  #@j
+```
+```cpp
+class MyQueue {
+    stack<int> inbox;  //@a
+    stack<int> outbox;  //@b
+public:
+    void push(int x) {
+        inbox.push(x);  //@c
+    }
+    int pop() {
+        int front = peek();  //@d
+        outbox.pop();  //@e
+        return front;  //@e
+    }
+    int peek() {
+        if (outbox.empty()) {  //@f
+            while (!inbox.empty()) {  //@g
+                outbox.push(inbox.top());  //@h
+                inbox.pop();  //@h
+            }
+        }
+        return outbox.top();  //@i
+    }
+    bool empty() {
+        return inbox.empty() && outbox.empty();  //@j
+    }
+};
+```

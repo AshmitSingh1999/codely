@@ -1,0 +1,74 @@
+{
+  "id": "stack-queue-design-with-stacks-and-queues",
+  "idea": "A plain stack or queue already gives O(1) push and pop; the extra query is what costs. Make it cheap by storing the answer next to the data at push time, or by adding a second simple structure that moves in step with the first. This works on a stack because everything below an entry stays the same while that entry is there, so a fact such as the minimum so far never goes stale. When some work is delayed, check that each item is moved a constant number of times: then the cost is O(1) amortised.",
+  "signals": [
+    "Design a class where every operation must be O(1), or O(1) amortised",
+    "Stack or queue behaviour plus one more query: minimum, most frequent, middle, last 5 minutes",
+    "Build one structure using only another",
+    "Fixed capacity, wrap around, circular"
+  ],
+  "not_when": [
+    "Access by key, or removal from the middle by key: a hash map plus a linked list, as in LRU Cache.",
+    "Repeated minimum or maximum with arbitrary removals: a heap or an ordered set, at O(log n).",
+    "Random access or a random pick with O(1) deletion: a list plus a map of positions."
+  ],
+  "template": {
+    "python": "class MinStack:                    # store the extra answer with each entry\n    def __init__(self):\n        self.st = []               # (value, minimum of this and all below)\n\n    def push(self, x):\n        low = min(x, self.st[-1][1]) if self.st else x\n        self.st.append((x, low))\n\n    def pop(self):\n        return self.st.pop()[0]\n\n    def get_min(self):\n        return self.st[-1][1]\n\nclass QueueFromStacks:             # a second structure, filled lazily\n    def __init__(self):\n        self.inbox, self.outbox = [], []\n\n    def push(self, x):\n        self.inbox.append(x)\n\n    def pop(self):\n        if not self.outbox:        # pour only when the outbox is empty\n            while self.inbox:\n                self.outbox.append(self.inbox.pop())\n        return self.outbox.pop()\n",
+    "cpp": "class MinStack {                   // store the extra answer with each entry\n    vector<pair<int, int>> st;     // (value, minimum of this and all below)\npublic:\n    void push(int x) {\n        int low = st.empty() ? x : min(x, st.back().second);\n        st.push_back({x, low});\n    }\n    int pop() {\n        int x = st.back().first;\n        st.pop_back();\n        return x;\n    }\n    int getMin() { return st.back().second; }\n};\n\nclass QueueFromStacks {            // a second structure, filled lazily\n    vector<int> inbox, outbox;\npublic:\n    void push(int x) { inbox.push_back(x); }\n    int pop() {\n        if (outbox.empty()) {      // pour only when the outbox is empty\n            while (!inbox.empty()) {\n                outbox.push_back(inbox.back());\n                inbox.pop_back();\n            }\n        }\n        int x = outbox.back();\n        outbox.pop_back();\n        return x;\n    }\n};\n"
+  },
+  "template_notes": "Four building blocks cover this group. Annotate entries: keep the minimum so far or a pending increment beside the value. Split into several stacks: one per frequency, or an inbox and an outbox. Ring buffer: a fixed array with a head index and a size, where the slot of item i is (head + i) % capacity. Balanced halves: two deques whose sizes differ by at most one, so the middle is always at an end. What never varies: write down the invariant that links the structures and restore it at the end of every method. The two-stack queue is O(1) amortised because each item is pushed at most twice and popped at most twice.",
+  "pitfalls": [
+    "Pouring into the outbox while it still holds items, which breaks the order.",
+    "Min stack with a separate minimum stack: skipping equal minimums on push, then popping the minimum too early. Use <=.",
+    "Ring buffer: head == tail means both full and empty. Track the size, or leave one slot unused.",
+    "Stepping a ring index backwards with (i - 1) % n in C++ gives -1 at zero; use (i - 1 + n) % n."
+  ],
+  "base": "min-stack",
+  "relations": [
+    {
+      "from": "min-stack",
+      "to": "design-a-stack-with-increment-operation",
+      "change": "store pending increment per entry; pop passes down"
+    },
+    {
+      "from": "min-stack",
+      "to": "maximum-frequency-stack",
+      "change": "one stack per frequency; track the top frequency"
+    },
+    {
+      "from": "min-stack",
+      "to": "design-browser-history",
+      "change": "array with a cursor; visit drops forward entries"
+    },
+    {
+      "from": "min-stack",
+      "to": "implement-queue-using-stacks",
+      "change": "second stack reverses order; refill when empty"
+    },
+    {
+      "from": "implement-queue-using-stacks",
+      "to": "implement-stack-using-queues",
+      "change": "reverse roles: rotate queue after each push"
+    },
+    {
+      "from": "implement-queue-using-stacks",
+      "to": "design-circular-queue",
+      "change": "fixed array: head plus size, modulo capacity"
+    },
+    {
+      "from": "design-circular-queue",
+      "to": "design-circular-deque",
+      "change": "head can also step backwards, modulo capacity"
+    },
+    {
+      "from": "design-circular-deque",
+      "to": "design-front-middle-back-queue",
+      "change": "two deques, rebalanced so middle is an end"
+    },
+    {
+      "from": "design-circular-queue",
+      "to": "design-hit-counter",
+      "change": "slot is time % 300; stale slots reset"
+    }
+  ]
+}

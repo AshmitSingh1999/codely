@@ -1,0 +1,54 @@
+{
+  "id": "linked-list-reverse-links",
+  "idea": "Reversing a list means changing where each arrow points, one node at a time, without losing the rest of the list. The invariant has two parts: `prev` heads the part already reversed, and `cur` heads the part not yet touched. Each step moves one node across that border. To reverse only a segment, start `prev` at the node just after the segment: the old first node, which becomes the segment's tail, is then linked onward automatically, and only the link into the segment remains to fix.",
+  "signals": [
+    "Reverse a list, a range of it, or every group of k nodes",
+    "Swap neighbouring nodes without changing values",
+    "O(1) extra space on a linked list",
+    "You need to read a singly linked list from the back, as when comparing halves"
+  ],
+  "not_when": [
+    "You only need to output values in reverse: a stack or an array is simpler if O(n) space is allowed.",
+    "The order comes from merging or partitioning: build a new list with a dummy head.",
+    "The list is only rotated: no arrow is reversed. Close the ring and cut it."
+  ],
+  "template": {
+    "python": "def reverse(head, stop=None):      # reverse nodes from head up to, not incl., stop\n    prev, cur = stop, head\n    while cur is not stop:\n        nxt = cur.next             # save the untouched part\n        cur.next = prev            # turn one arrow around\n        prev, cur = cur, nxt\n    return prev                    # new first node; old head is now the tail\n\ndef reverse_k_groups(head, k):\n    dummy = ListNode(0, head)\n    before = dummy                 # last node of the finished part\n    while True:\n        stop = before.next\n        for _ in range(k):         # find the node after this group\n            if not stop:\n                return dummy.next  # short group: leave it as it is\n            stop = stop.next\n        tail = before.next         # first node now, last node afterwards\n        before.next = reverse(tail, stop)\n        before = tail\n",
+    "cpp": "ListNode* reverse(ListNode* head, ListNode* stop = nullptr) {  // [head, stop)\n    ListNode *prev = stop, *cur = head;\n    while (cur != stop) {\n        ListNode* nxt = cur->next; // save the untouched part\n        cur->next = prev;          // turn one arrow around\n        prev = cur;\n        cur = nxt;\n    }\n    return prev;                   // new first node; old head is now the tail\n}\n\nListNode* reverseKGroups(ListNode* head, int k) {\n    ListNode dummy(0, head);\n    ListNode* before = &dummy;     // last node of the finished part\n    while (true) {\n        ListNode* stop = before->next;\n        for (int i = 0; i < k; i++) {  // find the node after this group\n            if (!stop)\n                return dummy.next; // short group: leave it as it is\n            stop = stop->next;\n        }\n        ListNode* tail = before->next; // first node now, last node afterwards\n        before->next = reverse(tail, stop);\n        before = tail;\n    }\n}\n"
+  },
+  "template_notes": "The three-step core never changes: save next, redirect, advance. What varies is which segments get reversed and how you find their ends: everything, positions left to right, every k nodes, or groups whose length follows a rule. Around the core you need the same two connections each time: the node before the segment must point to the new first node, and the old first node must point to whatever follows. A dummy head removes the special case where the segment starts at the head.",
+  "pitfalls": [
+    "Redirecting `cur.next` before saving it, which loses the rest of the list.",
+    "Python tuple assignment order: in `cur.next, prev, cur = prev, cur, cur.next` the target cur.next must come before cur is rebound.",
+    "Returning the old head, which is now the tail.",
+    "Reversing the last short group in Reverse Nodes in k-Group. Check the length before you touch any arrow. Even-length groups are different: there the last group counts with its actual length."
+  ],
+  "base": "reverse-linked-list",
+  "relations": [
+    {
+      "from": "reverse-linked-list",
+      "to": "reverse-linked-list-ii",
+      "change": "reverse only left..right; reconnect both ends"
+    },
+    {
+      "from": "reverse-linked-list-ii",
+      "to": "swap-nodes-in-pairs",
+      "change": "segment is always 2, repeated to the end"
+    },
+    {
+      "from": "swap-nodes-in-pairs",
+      "to": "reverse-nodes-in-k-group",
+      "change": "segment of k; leave a short tail alone"
+    },
+    {
+      "from": "reverse-nodes-in-k-group",
+      "to": "reverse-nodes-in-even-length-groups",
+      "change": "groups grow 1,2,3...; reverse only even actual lengths"
+    },
+    {
+      "from": "reverse-linked-list",
+      "to": "rotate-list",
+      "change": "no reversal: close ring, cut at n-k"
+    }
+  ]
+}

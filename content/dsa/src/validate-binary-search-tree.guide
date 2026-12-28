@@ -1,0 +1,126 @@
+=== meta
+{"entry": "isValidBST", "types": ["tree"], "sample": [[8, 4, 12, 2, 6, 7]]}
+=== summary
+Decide whether a binary tree is a valid search tree: at every node, all values in the left subtree are smaller and all values in the right subtree are larger. Duplicates make it invalid.
+=== spot
+The rule covers whole subtrees, not just parent and child, so every ancestor limits a node. Limits set by ancestors are passed down as parameters. Alternatively, "search tree" should remind you that in-order traversal gives sorted values.
+=== hints
+- Find a tree where every parent and child pair looks fine but the tree is still invalid. Which rule is broken there?
+- Each ancestor restricts the values allowed below it. How many numbers do you need to describe everything the ancestors demand of one node?
+- Pass an open interval down, starting with no limits. A node must lie strictly inside it. The left child gets the node's value as its new upper limit, the right child gets it as the new lower limit. An empty subtree is valid.
+=== mistakes
+- Comparing each node only with its children. In the sample, 7 is a fine left child for 12 but sits to the right of 8.
+- Allowing equality. The interval is open on both ends, so an equal value is invalid.
+- Using INT_MIN and INT_MAX as the starting limits in C++. Those can be real node values; use `long long` or null pointers.
+=== followups
+- Exactly two nodes were swapped by mistake (LC 99): find the places where the in-order sequence drops, and swap them back.
+- O(1) extra space: Morris in-order traversal, comparing each value with the previous one.
+- Find the largest subtree that is a valid search tree (LC 333): work bottom-up and return each subtree's minimum, maximum and size.
+=== cases
+[[2, 1, 3]] => true
+[[5, 1, 4, null, null, 3, 6]] => false
+[[5, 4, 6, null, null, 3, 7]] => false
+[[2, 2]] => false
+[[1, null, 1]] => false
+[[-2147483648, null, 2147483647]] => true
+[[8, 4, 12, 2, 6, 10]] => true
+=== gen
+```python
+def gen(rng):
+    root = None
+    for value in rng.sample(range(-20, 21), rng.randint(1, 11)):
+        node = [value, None, None]
+        if root is None:
+            root = node
+            continue
+        parent = root
+        while True:
+            side = 1 if value < parent[0] else 2
+            if parent[side] is None:
+                parent[side] = node
+                break
+            parent = parent[side]
+    level_order, queue = [], [root]
+    while queue:
+        node = queue.pop(0)
+        level_order.append(node[0] if node else None)
+        if node:
+            queue += [node[1], node[2]]
+    if rng.random() < 0.5:  # usually breaks the order somewhere
+        spots = [i for i, v in enumerate(level_order) if v is not None]
+        level_order[rng.choice(spots)] = rng.randint(-20, 20)
+    return [level_order]
+```
+=== approach | In-order list must be increasing | O(n) | O(n)
+Not slower, but a different view: an in-order walk of a search tree lists its values in strictly increasing order, and any violation shows up as a step that does not increase. It stores all values, although remembering only the previous one would be enough.
+```python
+def isValidBST(root):
+    values = []  #@a
+
+    def inorder(node):  #@b
+        if node is None:  #@c
+            return  #@d
+        inorder(node.left)  #@e
+        values.append(node.val)  #@f
+        inorder(node.right)  #@g
+
+    inorder(root)  #@h
+    for i in range(1, len(values)):  #@i
+        if values[i] <= values[i - 1]:  #@j
+            return False  #@k
+    return True  #@l
+```
+```cpp
+class Solution {
+    vector<int> values;  //@a
+
+    void inorder(TreeNode* node) {  //@b
+        if (!node)  //@c
+            return;  //@d
+        inorder(node->left);  //@e
+        values.push_back(node->val);  //@f
+        inorder(node->right);  //@g
+    }
+public:
+    bool isValidBST(TreeNode* root) {
+        inorder(root);  //@h
+        for (int i = 1; i < (int)values.size(); i++) {  //@i
+            if (values[i] <= values[i - 1])  //@j
+                return false;  //@k
+        }
+        return true;  //@l
+    }
+};
+```
+=== approach | Pass down an allowed range | O(n) | O(h)
+The interval (low, high) sums up what every ancestor demands. Going left tightens the upper end and going right tightens the lower end. The walk stops at the first node outside its interval.
+```python
+def isValidBST(root):
+    def in_range(node, low, high):  #@a
+        if node is None:  #@b
+            return True  #@c
+        if not low < node.val < high:  #@d
+            return False  #@e
+        if not in_range(node.left, low, node.val):  #@f
+            return False  #@g
+        return in_range(node.right, node.val, high)  #@h
+
+    return in_range(root, -inf, inf)  #@i
+```
+```cpp
+class Solution {
+    bool inRange(TreeNode* node, long long low, long long high) {  //@a
+        if (!node)  //@b
+            return true;  //@c
+        if (node->val <= low || node->val >= high)  //@d
+            return false;  //@e
+        if (!inRange(node->left, low, node->val))  //@f
+            return false;  //@g
+        return inRange(node->right, node->val, high);  //@h
+    }
+public:
+    bool isValidBST(TreeNode* root) {
+        return inRange(root, LLONG_MIN, LLONG_MAX);  //@i
+    }
+};
+```

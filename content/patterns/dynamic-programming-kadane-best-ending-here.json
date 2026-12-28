@@ -1,0 +1,44 @@
+{
+  "id": "dynamic-programming-kadane-best-ending-here",
+  "idea": "Every subarray ends somewhere, so find the best one ending at each position and take the best of those. A subarray ending at i is either the item alone or an extension of a subarray ending at i - 1, and to extend you want the best of those. So cur = max(x, cur + x) is exact and needs only one stored value. In plain words: if the running sum is negative, it can only hurt what follows, so start again. When extending does not keep the order, as with products and negative numbers, one value is not enough, and you also keep the smallest.",
+  "signals": [
+    "Best sum or product of a contiguous subarray, with negative numbers allowed",
+    "Longest contiguous run where each item must fit with the one before it",
+    "The largest total gain between two days, seen as a subarray of daily changes",
+    "A brute force over all start and end pairs, with O(n) expected"
+  ],
+  "not_when": [
+    "The items need not be contiguous: this is take-or-skip linear DP.",
+    "The sum must equal k, or you must count subarrays: use prefix sums with a hash map.",
+    "The length is limited, for example at most k or at least k: use prefix sums with a monotonic deque or a running minimum."
+  ],
+  "template": {
+    "python": "def max_subarray(nums):\n    cur = best = nums[0]                   # cur: best sum ending exactly here\n    for x in nums[1:]:\n        cur = max(x, cur + x)              # start again at x, or extend\n        best = max(best, cur)\n    return best\n\ndef max_product(nums):                     # a negative turns the smallest into the largest\n    high = low = best = nums[0]\n    for x in nums[1:]:\n        a, b = high * x, low * x           # compute both before overwriting\n        high = max(x, a, b)\n        low = min(x, a, b)\n        best = max(best, high)\n    return best\n",
+    "cpp": "int maxSubarray(vector<int>& nums) {\n    int cur = nums[0], best = nums[0];     // cur: best sum ending exactly here\n    for (size_t i = 1; i < nums.size(); i++) {\n        int x = nums[i];\n        cur = max(x, cur + x);             // start again at x, or extend\n        best = max(best, cur);\n    }\n    return best;\n}\n\nint maxProduct(vector<int>& nums) {        // a negative turns the smallest into the largest\n    int high = nums[0], low = nums[0], best = nums[0];\n    for (size_t i = 1; i < nums.size(); i++) {\n        int x = nums[i];\n        int a = high * x, b = low * x;     // compute both before overwriting\n        high = max({x, a, b});\n        low = min({x, a, b});\n        best = max(best, high);\n    }\n    return best;\n}\n"
+  },
+  "template_notes": "What varies: the test for extending or starting again, and how many values you carry (one sum, a high and a low, or a run length). What never varies: cur describes subarrays that end exactly at this item, and best is a separate variable for the whole array. To recover the actual range, save the start index whenever you start again. If you are not sure one value is enough, ask whether a worse value ending here could become the best after the next item. If it could, keep it too.",
+  "pitfalls": [
+    "Starting cur and best at 0: the answer for an all-negative array becomes 0, although the subarray must not be empty.",
+    "Returning cur instead of best: the best subarray may have ended earlier.",
+    "Product: updating high first and then using the new high to compute low.",
+    "Circular version: total minus the minimum subarray is wrong when every number is negative, because it leaves an empty subarray. Return the normal answer in that case."
+  ],
+  "base": "maximum-subarray",
+  "relations": [
+    {
+      "from": "maximum-subarray",
+      "to": "maximum-product-subarray",
+      "change": "keep the minimum too: negatives swap them"
+    },
+    {
+      "from": "maximum-subarray",
+      "to": "maximum-sum-circular-subarray",
+      "change": "also try total minus the minimum subarray"
+    },
+    {
+      "from": "maximum-subarray",
+      "to": "longest-turbulent-subarray",
+      "change": "track length; extend only if comparison sign flips"
+    }
+  ]
+}

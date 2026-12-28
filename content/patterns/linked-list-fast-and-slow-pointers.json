@@ -1,0 +1,75 @@
+{
+  "id": "linked-list-fast-and-slow-pointers",
+  "idea": "Two pointers with a controlled speed or gap measure a list without knowing its length. At double speed, slow is at the middle when fast reaches the end. In a loop, fast gains one node per step, so it must land on slow and cannot jump over it. When they meet, slow has taken a number of steps that is a whole number of loops, so a pointer starting at the head and one starting at the meeting point, both at speed 1, arrive together at the loop's entrance.",
+  "signals": [
+    "Middle of a linked list, or its second half, in one pass",
+    "Does the list, or a chain of next values, ever loop, and where does the loop start",
+    "The k-th node from the end",
+    "Find a repeat with O(1) space, where each value leads to exactly one next value",
+    "Two lists that join at some node"
+  ],
+  "not_when": [
+    "Extra space is fine and you want the simplest code: a set of visited nodes also finds the cycle start.",
+    "You need several positions or repeated access: copy the list to an array once.",
+    "Splitting nodes by a property and keeping order: use two tails (dummy head building)."
+  ],
+  "template": {
+    "python": "def middle(head):                  # second middle when the length is even\n    slow = fast = head\n    while fast and fast.next:\n        slow = slow.next\n        fast = fast.next.next\n    return slow\n\ndef cycle_start(head):             # None when there is no cycle\n    slow = fast = head\n    while fast and fast.next:\n        slow = slow.next\n        fast = fast.next.next\n        if slow is fast:           # slow has walked whole loops\n            slow = head\n            while slow is not fast:\n                slow = slow.next\n                fast = fast.next   # both at speed 1 now\n            return slow\n    return None\n\ndef nth_from_end(head, n):         # 1 <= n <= length\n    lead = lag = head\n    for _ in range(n):\n        lead = lead.next           # open a fixed gap of n\n    while lead:\n        lead = lead.next\n        lag = lag.next\n    return lag\n",
+    "cpp": "ListNode* middle(ListNode* head) { // second middle when the length is even\n    ListNode *slow = head, *fast = head;\n    while (fast && fast->next) {\n        slow = slow->next;\n        fast = fast->next->next;\n    }\n    return slow;\n}\n\nListNode* cycleStart(ListNode* head) {  // nullptr when there is no cycle\n    ListNode *slow = head, *fast = head;\n    while (fast && fast->next) {\n        slow = slow->next;\n        fast = fast->next->next;\n        if (slow == fast) {        // slow has walked whole loops\n            slow = head;\n            while (slow != fast) {\n                slow = slow->next;\n                fast = fast->next; // both at speed 1 now\n            }\n            return slow;\n        }\n    }\n    return nullptr;\n}\n\nListNode* nthFromEnd(ListNode* head, int n) {  // 1 <= n <= length\n    ListNode *lead = head, *lag = head;\n    for (int i = 0; i < n; i++)\n        lead = lead->next;         // open a fixed gap of n\n    while (lead) {\n        lead = lead->next;\n        lag = lag->next;\n    }\n    return lag;\n}\n"
+  },
+  "template_notes": "There are three forms: double speed (middle, cycle detection), a fixed gap at equal speed (n-th from the end), and equal distance (two pointers that each walk both lists meet at the join). What varies is where you stop and what you do next: delete, reverse the second half, weave, or restart from the head. To delete a node, stop one node earlier by starting from a dummy. What never varies: check `fast` and `fast.next` before moving fast, and compare nodes by identity, not by value. Why the restart works: let F be the distance to the entrance and d slow's steps at the meeting. Then 2d - d = d is a multiple of the loop length, so F more steps from the meeting point land where F steps from the head do.",
+  "pitfalls": [
+    "Checking only `fast.next`, which crashes on an empty list or when fast steps off the end.",
+    "Even length: this form returns the second middle. To split a list into halves you usually need the node before it, so start fast at `head.next`.",
+    "Comparing slow and fast before the first move: both start at the head, so it always looks like a cycle.",
+    "Removing the n-th node from the end without a dummy: removing the head then needs a special case."
+  ],
+  "base": "middle-of-the-linked-list",
+  "relations": [
+    {
+      "from": "middle-of-the-linked-list",
+      "to": "delete-the-middle-node-of-a-linked-list",
+      "change": "stop one earlier, then unlink"
+    },
+    {
+      "from": "middle-of-the-linked-list",
+      "to": "remove-nth-node-from-end-of-list",
+      "change": "fixed gap of n at equal speed"
+    },
+    {
+      "from": "remove-nth-node-from-end-of-list",
+      "to": "intersection-of-two-linked-lists",
+      "change": "switching heads cancels the unknown length gap"
+    },
+    {
+      "from": "middle-of-the-linked-list",
+      "to": "linked-list-cycle",
+      "change": "list may loop: do the pointers meet?"
+    },
+    {
+      "from": "linked-list-cycle",
+      "to": "linked-list-cycle-ii",
+      "change": "after meeting, restart one pointer at head"
+    },
+    {
+      "from": "linked-list-cycle-ii",
+      "to": "find-the-duplicate-number",
+      "change": "array is the list: next = nums[i]"
+    },
+    {
+      "from": "middle-of-the-linked-list",
+      "to": "palindrome-linked-list",
+      "change": "reverse the second half, then compare halves"
+    },
+    {
+      "from": "palindrome-linked-list",
+      "to": "reorder-list",
+      "change": "weave the two halves instead of comparing"
+    },
+    {
+      "from": "middle-of-the-linked-list",
+      "to": "odd-even-linked-list",
+      "change": "not speeds: two tails split by position"
+    }
+  ]
+}

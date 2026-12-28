@@ -1,0 +1,75 @@
+{
+  "id": "binary-search-search-on-the-answer",
+  "idea": "Finding the best value directly is hard, but checking whether a given value works is easy, usually one greedy pass. If a speed of 7 is enough then 8 is too, so the candidate answers form a false...true line, and you can binary search that line for its border. You are not searching the input; you are searching the range of possible answers, so the array need not be sorted. The greedy check is right when making each step as full as possible never hurts the steps that follow.",
+  "signals": [
+    "Minimise the maximum, or maximise the minimum",
+    "Smallest speed, capacity or limit that finishes within a budget",
+    "A larger value can only make the task easier, or only harder",
+    "The answer is a number in a known range up to about 10^9, and n is about 10^5",
+    "Split an array into k contiguous parts, or place k items as far apart as possible"
+  ],
+  "not_when": [
+    "Feasibility is not monotonic, for example when exactly this value is required: binary search has no single border to find.",
+    "You search for a position in sorted data: use the first position that is true directly.",
+    "The input is tiny and you must also reconstruct or count partitions: dynamic programming may fit better."
+  ],
+  "template": {
+    "python": "def smallest_that_works(lo, hi, ok):   # ok(hi) must be true\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if ok(mid):\n            hi = mid                   # works: try smaller, keep mid\n        else:\n            lo = mid + 1               # fails: everything <= mid fails\n    return lo\n\ndef largest_that_works(lo, hi, ok):    # ok(lo) must be true\n    while lo < hi:\n        mid = (lo + hi + 1) // 2       # round up, or lo = mid can stall\n        if ok(mid):\n            lo = mid\n        else:\n            hi = mid - 1\n    return lo\n\ndef ship_within_days(weights, days):\n    def ok(cap):                       # greedy: fill each day fully\n        used, load = 1, 0\n        for w in weights:\n            if load + w > cap:\n                used += 1\n                load = 0\n            load += w\n        return used <= days\n    return smallest_that_works(max(weights), sum(weights), ok)\n",
+    "cpp": "template <class F>\nint smallestThatWorks(int lo, int hi, F ok) {  // ok(hi) must be true\n    while (lo < hi) {\n        int mid = lo + (hi - lo) / 2;\n        if (ok(mid))\n            hi = mid;                  // works: try smaller, keep mid\n        else\n            lo = mid + 1;              // fails: everything <= mid fails\n    }\n    return lo;\n}\n\ntemplate <class F>\nint largestThatWorks(int lo, int hi, F ok) {   // ok(lo) must be true\n    while (lo < hi) {\n        int mid = lo + (hi - lo + 1) / 2;      // round up, or lo = mid can stall\n        if (ok(mid))\n            lo = mid;\n        else\n            hi = mid - 1;\n    }\n    return lo;\n}\n\nint shipWithinDays(vector<int>& weights, int days) {\n    auto ok = [&](int cap) {           // greedy: fill each day fully\n        int used = 1, load = 0;\n        for (int w : weights) {\n            if (load + w > cap) {\n                used++;\n                load = 0;\n            }\n            load += w;\n        }\n        return used <= days;\n    };\n    int lo = *max_element(weights.begin(), weights.end());\n    int hi = accumulate(weights.begin(), weights.end(), 0);\n    return smallestThatWorks(lo, hi, ok);\n}\n"
+  },
+  "template_notes": "What varies: the range, the check, and the direction (smallest that works, or largest that works). What never varies: the check must be monotonic, and one end of the range must be known to work, otherwise test for an impossible case first. Work in this order: name the answer, write ok(x) as a sentence, confirm that a larger x can only help (or only hurt), choose the bounds, then write the loop. The checks fall into three families: a sum of ceilings (Koko, divisor, bags), a greedy count of contiguous groups (ship, split, bouquets), and greedy placement (magnetic force).",
+  "pitfalls": [
+    "Setting lo too low: when items cannot be split, lo must be the largest item, or the greedy check overfills a group.",
+    "Rounding mid down in the largest-that-works form, which loops forever when hi = lo + 1.",
+    "Ceiling division in Python with `-(-a // b)` or `(a + b - 1) // b`; float `ceil` can be wrong for large values.",
+    "Overflow in the C++ check: summed hours or loads can exceed int even when the answer fits."
+  ],
+  "base": "koko-eating-bananas",
+  "relations": [
+    {
+      "from": "koko-eating-bananas",
+      "to": "find-the-smallest-divisor-given-a-threshold",
+      "change": "same ceiling sum; only the names change"
+    },
+    {
+      "from": "koko-eating-bananas",
+      "to": "minimum-speed-to-arrive-on-time",
+      "change": "last ride not rounded; may be impossible"
+    },
+    {
+      "from": "koko-eating-bananas",
+      "to": "minimum-limit-of-balls-in-a-bag",
+      "change": "cost per bag: ceil(x / limit) minus 1"
+    },
+    {
+      "from": "koko-eating-bananas",
+      "to": "minimum-number-of-days-to-make-m-bouquets",
+      "change": "check counts runs of k bloomed flowers"
+    },
+    {
+      "from": "koko-eating-bananas",
+      "to": "capacity-to-ship-packages-within-d-days",
+      "change": "piles become ordered groups: greedy fill"
+    },
+    {
+      "from": "capacity-to-ship-packages-within-d-days",
+      "to": "split-array-largest-sum",
+      "change": "same check: days become k parts"
+    },
+    {
+      "from": "split-array-largest-sum",
+      "to": "allocate-minimum-pages",
+      "change": "same check; impossible if students exceed books"
+    },
+    {
+      "from": "capacity-to-ship-packages-within-d-days",
+      "to": "magnetic-force-between-two-balls",
+      "change": "maximise the minimum: last true, greedy placement"
+    },
+    {
+      "from": "magnetic-force-between-two-balls",
+      "to": "maximum-value-at-a-given-index-in-a-bounded-array",
+      "change": "last true; check is a pyramid-sum formula"
+    }
+  ]
+}

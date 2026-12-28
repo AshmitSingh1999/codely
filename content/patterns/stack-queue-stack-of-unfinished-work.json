@@ -1,0 +1,59 @@
+{
+  "id": "stack-queue-stack-of-unfinished-work",
+  "idea": "Some items cannot be finished when you first see them, because later input may cancel them, extend them or close them. Keep the unfinished ones on a stack. New input can affect only the most recent one directly, and once that is resolved the one beneath becomes the most recent. The invariant is that the stack always describes the fully processed state of the prefix, so each new item only has to be reconciled with the top.",
+  "signals": [
+    "Neighbours collide, cancel or merge, and that can expose a new pair",
+    "Nested structure such as `3[a2[c]]`, or function calls that start inside other calls",
+    "Undo, go back, or .. in a path",
+    "Repeating the operation until nothing changes looks like O(n^2)"
+  ],
+  "not_when": [
+    "You need the next greater or smaller element: keep the stack monotonic.",
+    "You only check that brackets match: the match pairs pattern is simpler.",
+    "Input is handled in arrival order, oldest first: use a queue."
+  ],
+  "template": {
+    "python": "def collide(items):                # resolve: the newcomer may remove the top\n    st = []                        # a stable state for the prefix so far\n    for x in items:                # x > 0 moves right, x < 0 moves left\n        alive = True\n        while alive and x < 0 and st and st[-1] > 0:\n            if st[-1] >= -x:\n                alive = False      # the newcomer is destroyed\n            if st[-1] <= -x:\n                st.pop()           # the top is destroyed\n        if alive:\n            st.append(x)\n    return st\n\ndef decode(s):                     # nest: save the outer state, start fresh\n    st, cur, num = [], \"\", 0\n    for c in s:\n        if c.isdigit():\n            num = num * 10 + int(c)\n        elif c == \"[\":\n            st.append((cur, num))  # suspend the outer work\n            cur, num = \"\", 0\n        elif c == \"]\":\n            outer, times = st.pop()\n            cur = outer + cur * times  # combine and resume\n        else:\n            cur += c\n    return cur\n",
+    "cpp": "vector<int> collide(vector<int>& items) {  // resolve: may remove the top\n    vector<int> st;                // a stable state for the prefix so far\n    for (int x : items) {          // x > 0 moves right, x < 0 moves left\n        bool alive = true;\n        while (alive && x < 0 && !st.empty() && st.back() > 0) {\n            int top = st.back();\n            if (top >= -x)\n                alive = false;     // the newcomer is destroyed\n            if (top <= -x)\n                st.pop_back();     // the top is destroyed\n        }\n        if (alive)\n            st.push_back(x);\n    }\n    return st;\n}\n\nstring decode(const string& s) {   // nest: save the outer state, start fresh\n    vector<pair<string, int>> st;\n    string cur;\n    int num = 0;\n    for (char c : s) {\n        if (isdigit((unsigned char)c)) {\n            num = num * 10 + (c - '0');\n        } else if (c == '[') {\n            st.push_back({cur, num});  // suspend the outer work\n            cur = \"\";\n            num = 0;\n        } else if (c == ']') {\n            auto [outer, times] = st.back();\n            st.pop_back();\n            string block;\n            for (int i = 0; i < times; i++) block += cur;\n            cur = outer + block;   // combine and resume\n        } else {\n            cur += c;\n        }\n    }\n    return cur;\n}\n"
+  },
+  "template_notes": "There are two shapes. Resolve: the new item meets the top and one of them disappears, possibly several times in a row (adjacent duplicates, asteroids, paths). Nest: an opening event saves the current state and starts a fresh one, and the closing event pops and combines (decode string, function timing). What varies is what one entry holds: a character, a (character, count) pair, a folder name, a (prefix, multiplier) pair, a function id. What never varies: only the top is touched, and each item is pushed and popped at most once. That gives O(n) stack operations, plus the size of any text you build.",
+  "pitfalls": [
+    "Using `if` where the newcomer can remove several entries; asteroids need a loop.",
+    "Asteroid Collision: missing the equal-size case, where both disappear, or colliding pairs that move apart (left-mover below, right-mover on top).",
+    "Decode String: reading only one digit of the repeat count, or not resetting the number and text after '['.",
+    "Exclusive Time: an end timestamp is inclusive, so the duration is end - start + 1 and the parent resumes at end + 1."
+  ],
+  "base": "remove-all-adjacent-duplicates-in-string",
+  "relations": [
+    {
+      "from": "remove-all-adjacent-duplicates-in-string",
+      "to": "remove-all-adjacent-duplicates-in-string-ii",
+      "change": "store (char, count); pop when count hits k"
+    },
+    {
+      "from": "remove-all-adjacent-duplicates-in-string",
+      "to": "asteroid-collision",
+      "change": "newcomer may destroy several tops: loop"
+    },
+    {
+      "from": "remove-all-adjacent-duplicates-in-string",
+      "to": "simplify-path",
+      "change": "split on slashes; '..' pops, names push"
+    },
+    {
+      "from": "remove-all-adjacent-duplicates-in-string",
+      "to": "baseball-game",
+      "change": "commands pop, double or add top scores"
+    },
+    {
+      "from": "remove-all-adjacent-duplicates-in-string-ii",
+      "to": "decode-string",
+      "change": "entry is (outer text, repeat); ']' combines"
+    },
+    {
+      "from": "decode-string",
+      "to": "exclusive-time-of-functions",
+      "change": "entry is a call; pause the parent's clock"
+    }
+  ]
+}

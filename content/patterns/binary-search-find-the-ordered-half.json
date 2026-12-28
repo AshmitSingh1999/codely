@@ -1,0 +1,75 @@
+{
+  "id": "binary-search-find-the-ordered-half",
+  "idea": "You do not need a fully sorted array to discard half of it. You need one comparison that proves which half still holds the answer. In a rotated array, comparing a[mid] with a[hi] tells you which side of the drop mid is on. On a slope, comparing a[mid] with a[mid + 1] tells you which way is uphill, and walking uphill must reach a peak. The invariant is always that the answer lies inside [lo, hi].",
+  "signals": [
+    "A sorted array that was rotated at an unknown point",
+    "Find any peak, valley or turning point in O(log n)",
+    "Every element appears twice except one, in sorted order",
+    "The input is almost sorted and O(log n) is required",
+    "Neighbours are known to differ, so there is always a clear direction"
+  ],
+  "not_when": [
+    "The array is fully sorted: use the first position that is true.",
+    "You need every peak, or the highest of several peaks, in unordered data: that takes a linear scan.",
+    "Heavy duplicates in a rotated array: the search still works, but the worst case becomes O(n), so say so."
+  ],
+  "template": {
+    "python": "def min_index(a):                  # rotated, distinct values\n    lo, hi = 0, len(a) - 1\n    while lo < hi:                 # the minimum is always in a[lo..hi]\n        mid = (lo + hi) // 2\n        if a[mid] > a[hi]:\n            lo = mid + 1           # the drop is right of mid\n        else:\n            hi = mid               # mid..hi is sorted: mid may be the minimum\n    return lo\n\ndef search_rotated(a, target):\n    lo, hi = 0, len(a) - 1\n    while lo <= hi:                # target, if present, is in a[lo..hi]\n        mid = (lo + hi) // 2\n        if a[mid] == target:\n            return mid\n        if a[lo] <= a[mid]:        # left half is sorted\n            if a[lo] <= target < a[mid]:\n                hi = mid - 1\n            else:\n                lo = mid + 1\n        else:                      # right half is sorted\n            if a[mid] < target <= a[hi]:\n                lo = mid + 1\n            else:\n                hi = mid - 1\n    return -1\n",
+    "cpp": "int minIndex(vector<int>& a) {     // rotated, distinct values\n    int lo = 0, hi = (int)a.size() - 1;\n    while (lo < hi) {              // the minimum is always in a[lo..hi]\n        int mid = lo + (hi - lo) / 2;\n        if (a[mid] > a[hi])\n            lo = mid + 1;          // the drop is right of mid\n        else\n            hi = mid;              // mid..hi is sorted: mid may be the minimum\n    }\n    return lo;\n}\n\nint searchRotated(vector<int>& a, int target) {\n    int lo = 0, hi = (int)a.size() - 1;\n    while (lo <= hi) {             // target, if present, is in a[lo..hi]\n        int mid = lo + (hi - lo) / 2;\n        if (a[mid] == target)\n            return mid;\n        if (a[lo] <= a[mid]) {     // left half is sorted\n            if (a[lo] <= target && target < a[mid])\n                hi = mid - 1;\n            else\n                lo = mid + 1;\n        } else {                   // right half is sorted\n            if (a[mid] < target && target <= a[hi])\n                lo = mid + 1;\n            else\n                hi = mid - 1;\n        }\n    }\n    return -1;\n}\n"
+  },
+  "template_notes": "There are two loop shapes. To find a boundary (minimum, peak, single element), use `while lo < hi` with `hi = mid`, because mid itself may be the answer. To find a given target, use `while lo <= hi`, return on a match, and drop mid otherwise. What varies is the comparison that picks the side: a[mid] with a[hi], a[mid] with a[mid + 1], or whether the pair starting at an even mid is intact. What never varies: before you discard a half, you can state why the answer is not in it. For a target in a rotated array, only the sorted half can be tested with a simple range check, so test that one.",
+  "pitfalls": [
+    "Comparing a[mid] with a[lo] to find the minimum: when the range is not rotated it sends you right, away from the minimum. Compare with a[hi].",
+    "Writing `a[lo] < a[mid]` instead of `<=` in the target search; with two elements lo equals mid and the left half is misjudged.",
+    "Using `hi = mid - 1` in the boundary form, which can throw the answer away.",
+    "With duplicates, a[mid] == a[hi] proves nothing about the side. Only dropping hi by one is safe, because an equal value remains at mid."
+  ],
+  "base": "find-minimum-in-rotated-sorted-array",
+  "relations": [
+    {
+      "from": "find-minimum-in-rotated-sorted-array",
+      "to": "find-rotation-count",
+      "change": "return the index, not the value"
+    },
+    {
+      "from": "find-minimum-in-rotated-sorted-array",
+      "to": "find-minimum-in-rotated-sorted-array-ii",
+      "change": "duplicates: if a[mid] == a[hi], drop hi"
+    },
+    {
+      "from": "find-minimum-in-rotated-sorted-array",
+      "to": "search-in-rotated-sorted-array",
+      "change": "range-check target against the sorted half"
+    },
+    {
+      "from": "search-in-rotated-sorted-array",
+      "to": "search-in-rotated-sorted-array-ii",
+      "change": "duplicates: if all three tie, shrink ends"
+    },
+    {
+      "from": "find-minimum-in-rotated-sorted-array",
+      "to": "peak-index-in-a-mountain-array",
+      "change": "compare a[mid] with a[mid+1], not a[hi]"
+    },
+    {
+      "from": "peak-index-in-a-mountain-array",
+      "to": "find-peak-element",
+      "change": "many peaks: the uphill side holds one"
+    },
+    {
+      "from": "find-peak-element",
+      "to": "find-local-minima",
+      "change": "flip the comparison: walk downhill"
+    },
+    {
+      "from": "find-peak-element",
+      "to": "find-a-peak-element-ii",
+      "change": "search columns; compare at the column maximum"
+    },
+    {
+      "from": "find-minimum-in-rotated-sorted-array",
+      "to": "single-element-in-a-sorted-array",
+      "change": "test pair at even mid, not order"
+    }
+  ]
+}

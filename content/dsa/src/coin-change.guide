@@ -1,0 +1,105 @@
+=== meta
+{"entry": "coinChange", "sample": [[1, 3, 4], 6], "view": {"dp": ["amt", "rest"]}}
+=== summary
+Given coin values with an unlimited supply of each, find the fewest coins that add up to exactly the amount. Return -1 if it cannot be made.
+=== spot
+A minimum count to reach an exact total, with pieces you may reuse. The coin values are arbitrary, so greedy is not safe. This is the unbounded knapsack: the best for an amount comes from the best for smaller amounts.
+=== hints
+- Suppose the best solution uses at least one coin of value c. What can you say about the rest of its coins?
+- The remaining coins must be the best solution for the amount minus c. You do not know which coin to remove, so try them all. The same smaller amounts come up repeatedly.
+- Solve every amount from 0 up to the target. Amount 0 needs no coins. For any other amount, look at each coin that fits, take the answer for the amount left after it, add one, and keep the smallest. Mark amounts that cannot be made with a value larger than any real answer.
+=== mistakes
+- Always taking the largest coin that fits. For coins 1, 3, 4 and amount 6 that gives 4 + 1 + 1, three coins, but 3 + 3 needs only two.
+- Using INT_MAX as "impossible" in C++ and then adding 1, which overflows. `amount + 1` is safe, because a real answer never exceeds `amount` coins.
+- Forgetting to translate the marker to -1 at the end.
+- Returning -1 or 1 for amount 0. It needs zero coins.
+=== followups
+- Return the coins: store the last coin used for each amount and walk back from the target.
+- Count the combinations instead of minimising (LC 518, Coin Change II): add instead of taking the minimum, and loop over coins on the outside.
+- Each coin can be used once: loop over coins outside and amounts from large to small, as in 0/1 knapsack.
+- Breadth-first search over amounts gives the same bound. The first level that reaches the target is the answer, so it can stop early.
+=== cases
+[[1, 2, 5], 11] => 3
+[[2], 3] => -1
+[[1], 0] => 0
+[[1, 3, 4], 6] => 2
+[[9, 6, 1], 12] => 2
+[[3, 7], 12] => 4
+[[5, 10], 3] => -1
+[[4, 7], 10] => -1
+=== gen
+```python
+def gen(rng):
+    return [rng.sample(range(1, 10), rng.randint(1, 4)), rng.randint(0, 14)]
+```
+=== approach | Plain recursion: try every first coin | O(kᴬ) | O(A)
+`fewest(amt)` tries each coin first and solves what remains. With k coins and amount A, the tree can be A levels deep when there is a 1-coin. The same amounts appear in many branches: with only seven different amounts in the sample, the dry run still makes far more calls than that.
+```python
+def coinChange(coins, amount):
+    impossible = amount + 1  #@a
+
+    def fewest(amt):  #@b
+        if amt == 0:  #@c
+            return 0  #@d
+        best = impossible  #@e
+        for coin in coins:  #@f
+            if coin <= amt:  #@g
+                best = min(best, fewest(amt - coin) + 1)  #@h
+        return best  #@i
+
+    answer = fewest(amount)  #@j
+    return answer if answer < impossible else -1  #@k
+```
+```cpp
+class Solution {
+    int fewest(int amt, const vector<int>& coins, int impossible) {  //@b
+        if (amt == 0)  //@c
+            return 0;  //@d
+        int best = impossible;  //@e
+        for (int coin : coins) {  //@f
+            if (coin <= amt)  //@g
+                best = min(best, fewest(amt - coin, coins, impossible) + 1);  //@h
+        }
+        return best;  //@i
+    }
+
+public:
+    int coinChange(vector<int>& coins, int amount) {
+        int impossible = amount + 1;  //@a
+        int answer = fewest(amount, coins, impossible);  //@j
+        return answer < impossible ? answer : -1;  //@k
+    }
+};
+```
+=== approach | Table over amounts | O(k·A) | O(A)
+`dp[amt]` is the fewest coins that make exactly `amt`; the marker `impossible` means it cannot be made (yet). Every smaller amount is final before `amt` is reached, so each coin needs one look at `dp[rest]`. The table is already one row, so there is nothing further to compress. In the dry run, `amt` is the cell being filled and `rest` the cell it reads.
+```python
+def coinChange(coins, amount):
+    impossible = amount + 1  #@a
+    dp = [impossible] * (amount + 1)  #@b
+    dp[0] = 0  #@c
+    for amt in range(1, amount + 1):  #@d
+        for coin in coins:  #@e
+            rest = amt - coin  #@f
+            if rest >= 0:  #@g
+                dp[amt] = min(dp[amt], dp[rest] + 1)  #@h
+    return dp[amount] if dp[amount] < impossible else -1  #@i
+```
+```cpp
+class Solution {
+public:
+    int coinChange(vector<int>& coins, int amount) {
+        int impossible = amount + 1;  //@a
+        vector<int> dp(amount + 1, impossible);  //@b
+        dp[0] = 0;  //@c
+        for (int amt = 1; amt <= amount; amt++) {  //@d
+            for (int coin : coins) {  //@e
+                int rest = amt - coin;  //@f
+                if (rest >= 0)  //@g
+                    dp[amt] = min(dp[amt], dp[rest] + 1);  //@h
+            }
+        }
+        return dp[amount] < impossible ? dp[amount] : -1;  //@i
+    }
+};
+```

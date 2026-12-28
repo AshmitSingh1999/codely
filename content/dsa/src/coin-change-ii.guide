@@ -1,0 +1,134 @@
+=== meta
+{"entry": "change", "sample": [6, [1, 2, 4]], "view": {"coins": ["item"], "dp": [["i", "amt"], ["i", "rest"], "amt", "rest"]}}
+=== summary
+Count the different combinations of coins that add up to exactly the amount. Each coin value can be used any number of times, and the order of the coins does not matter: 1 + 2 and 2 + 1 are one combination.
+=== spot
+Counting ways to reach an exact total with reusable pieces, where order is ignored. That is unbounded knapsack with addition. "Combinations, not sequences" tells you the loop over coins must be the outer one.
+=== hints
+- 1 + 2 and 2 + 1 must count once. What fixed order could you impose on the coins so that each combination is built in only one way?
+- Decide about one coin value at a time. Either you are finished with that value and never use it again, or you use one more of it and stay on it.
+- Begin with one way to make 0. Bring in the coin values one by one. For each value, go through the amounts from small to large, and add to each the number of ways to make the amount smaller by that coin. Going upwards lets the same coin be used again.
+=== mistakes
+- Looping over amounts outside and coins inside. That counts ordered sequences, so 1 + 2 and 2 + 1 are both counted. It is the right answer to a different question, Combination Sum IV (LC 377).
+- Going from large to small amounts, copied from 0/1 knapsack. That allows each coin only once.
+- Setting the count for amount 0 to 0. Choosing no coins is one way, and every other count grows from it.
+- Assuming that a final answer that fits in an int means every cell does. Counts for smaller amounts can be larger than the final one; use an unsigned or wider type in C++.
+=== followups
+- Count ordered sequences instead (LC 377): swap the two loops.
+- Fewest coins instead of the number of ways (LC 322): take a minimum instead of a sum. Loop order then no longer matters.
+- Each coin has a limited supply: for each value, subtract the count that falls out of a sliding window, or split the supply into powers of two for minimisation problems.
+- List the combinations (LC 39): backtracking with the same "stay on this coin or move on" choice.
+=== cases
+[5, [1, 2, 5]] => 4
+[3, [2]] => 0
+[10, [10]] => 1
+[0, [7]] => 1
+[6, [1, 2, 4]] => 6
+[4, [1, 2, 3]] => 4
+[7, [3, 5]] => 0
+=== gen
+```python
+def gen(rng):
+    return [rng.randint(0, 15), rng.sample(range(1, 9), rng.randint(1, 4))]
+```
+=== approach | Plain recursion: stop using a coin, or use one more | O(2ⁿ⁺ᴬ) | O(n + A)
+`ways(i, amt)` counts combinations that make `amt` from the first `i` coin values. Drop the last value for good, or use one of it and keep it available. Each call lowers either `i` or `amt`, so with n coins and amount A the depth is at most n + A.
+```python
+def change(amount, coins):
+    def ways(i, amt):  #@a
+        if amt == 0:  #@b
+            return 1  #@c
+        if i == 0:  #@d
+            return 0  #@e
+        item = i - 1  #@f
+        total = ways(i - 1, amt)  #@g
+        if coins[item] <= amt:  #@h
+            total += ways(i, amt - coins[item])  #@i
+        return total  #@j
+
+    return ways(len(coins), amount)  #@k
+```
+```cpp
+class Solution {
+    int ways(int i, int amt, const vector<int>& coins) {  //@a
+        if (amt == 0)  //@b
+            return 1;  //@c
+        if (i == 0)  //@d
+            return 0;  //@e
+        int item = i - 1;  //@f
+        int total = ways(i - 1, amt, coins);  //@g
+        if (coins[item] <= amt)  //@h
+            total += ways(i, amt - coins[item], coins);  //@i
+        return total;  //@j
+    }
+
+public:
+    int change(int amount, vector<int>& coins) {
+        return ways(coins.size(), amount, coins);  //@k
+    }
+};
+```
+=== approach | Table: coins by amount | O(n·A) | O(n·A)
+`dp[i][amt]` is the number of combinations that make `amt` from the first `i` coin values. Dropping the coin reads the cell above. Using one more reads `dp[i][rest]` in the same row, because the coin stays available. That is the one difference from 0/1 knapsack, which reads the row above in both cases. The dry run highlights the cell being filled and `dp[i][rest]`.
+```python
+def change(amount, coins):
+    n = len(coins)  #@a
+    dp = [[0] * (amount + 1) for _ in range(n + 1)]  #@b
+    dp[0][0] = 1  #@c
+    for i in range(1, n + 1):  #@d
+        item = i - 1  #@e
+        for amt in range(amount + 1):  #@f
+            dp[i][amt] = dp[i - 1][amt]  #@g
+            rest = amt - coins[item]  #@h
+            if rest >= 0:  #@i
+                dp[i][amt] += dp[i][rest]  #@j
+    return dp[n][amount]  #@k
+```
+```cpp
+class Solution {
+public:
+    int change(int amount, vector<int>& coins) {
+        int n = coins.size();  //@a
+        vector<vector<unsigned>> dp(n + 1, vector<unsigned>(amount + 1, 0));  //@b
+        dp[0][0] = 1;  //@c
+        for (int i = 1; i <= n; i++) {  //@d
+            int item = i - 1;  //@e
+            for (int amt = 0; amt <= amount; amt++) {  //@f
+                dp[i][amt] = dp[i - 1][amt];  //@g
+                int rest = amt - coins[item];  //@h
+                if (rest >= 0)  //@i
+                    dp[i][amt] += dp[i][rest];  //@j
+            }
+        }
+        return dp[n][amount];  //@k
+    }
+};
+```
+=== approach | One row, left to right | O(n·A) | O(A)
+`dp[amt]` is the number of combinations using the coin values seen so far. Moving left to right means `dp[rest]` already includes the current coin, which is what allows reuse. Coins are added one value at a time, so every combination is built in a single order. The C++ version uses `unsigned` because cells for smaller amounts may exceed the final answer.
+```python
+def change(amount, coins):
+    dp = [0] * (amount + 1)  #@a
+    dp[0] = 1  #@b
+    for item in range(len(coins)):  #@c
+        for amt in range(coins[item], amount + 1):  #@d
+            rest = amt - coins[item]  #@e
+            dp[amt] += dp[rest]  #@f
+    return dp[amount]  #@g
+```
+```cpp
+class Solution {
+public:
+    int change(int amount, vector<int>& coins) {
+        vector<unsigned> dp(amount + 1, 0);  //@a
+        dp[0] = 1;  //@b
+        for (int item = 0; item < (int)coins.size(); item++) {  //@c
+            for (int amt = coins[item]; amt <= amount; amt++) {  //@d
+                int rest = amt - coins[item];  //@e
+                dp[amt] += dp[rest];  //@f
+            }
+        }
+        return dp[amount];  //@g
+    }
+};
+```

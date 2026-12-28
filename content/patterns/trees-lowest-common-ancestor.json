@@ -1,0 +1,37 @@
+{
+  "id": "trees-lowest-common-ancestor",
+  "idea": "Ask each subtree one question: which of p and q did you see? It returns null for neither, the target itself if it holds one, and the common ancestor if it holds both. The first node that gets a non-null answer from both sides is where the two paths meet, and no lower node can contain both, so it is the lowest. If p is above q, the search stops at p and returns it. That is still right, because q is guaranteed to exist and nothing else reported it, so it must be under p. In a BST you do not need to search: walk down until p and q no longer lie on the same side.",
+  "signals": [
+    "Two nodes and the deepest node that has both below it",
+    "Distance or route between two nodes: it goes up to the meeting point, then down",
+    "Common manager, common folder, or shared parent of two items"
+  ],
+  "not_when": [
+    "Nodes have parent pointers: this is the intersection of two linked lists. Walk up with two pointers or a set.",
+    "There are many queries on one fixed tree: prepare binary lifting once, then answer each query in O(log n)."
+  ],
+  "template": {
+    "python": "def lca(node, p, q):                       # any binary tree: O(n)\n    if not node or node is p or node is q:\n        return node                        # found one, or nothing here\n    left = lca(node.left, p, q)\n    right = lca(node.right, p, q)\n    if left and right:\n        return node                        # one on each side: they meet here\n    return left or right                   # pass up whatever was found\n\ndef lca_bst(node, p, q):                   # BST: O(h), no search needed\n    while node:\n        if p.val < node.val and q.val < node.val:\n            node = node.left               # both are smaller\n        elif p.val > node.val and q.val > node.val:\n            node = node.right              # both are larger\n        else:\n            return node                    # they split here, or node is p or q\n    return None\n",
+    "cpp": "TreeNode* lca(TreeNode* node, TreeNode* p, TreeNode* q) {  // any binary tree: O(n)\n    if (!node || node == p || node == q)\n        return node;                       // found one, or nothing here\n    TreeNode* left = lca(node->left, p, q);\n    TreeNode* right = lca(node->right, p, q);\n    if (left && right)\n        return node;                       // one on each side: they meet here\n    return left ? left : right;            // pass up whatever was found\n}\n\nTreeNode* lcaBst(TreeNode* node, TreeNode* p, TreeNode* q) {  // BST: O(h), no search needed\n    while (node) {\n        if (p->val < node->val && q->val < node->val)\n            node = node->left;             // both are smaller\n        else if (p->val > node->val && q->val > node->val)\n            node = node->right;            // both are larger\n        else\n            return node;                   // they split here, or node is p or q\n    }\n    return nullptr;\n}\n"
+  },
+  "template_notes": "What varies: how you learn which side the targets are on (search both sides, or compare values), and what you do with the meeting point (return it, or build a route through it). What never varies: the answer is the first place where the two paths from the root separate. That gives a second method that is easy to extend: record the root-to-node path for each target and drop the common prefix. The last shared node is the ancestor, and what remains is the route between them.",
+  "pitfalls": [
+    "Assuming both targets exist when the question does not say so. The early return at p never checks for q; to be sure, search the whole tree and count the targets found.",
+    "Comparing values when the tree can hold duplicates. Compare the nodes themselves.",
+    "In the BST version, moving left or right when the node equals p or q. Only move when both are strictly on one side.",
+    "For directions, copying a path string at every node costs O(n^2) in a chain. Append and pop on one shared path."
+  ],
+  "base": "lowest-common-ancestor-of-a-binary-tree",
+  "relations": [
+    {
+      "from": "lowest-common-ancestor-of-a-binary-tree",
+      "to": "lowest-common-ancestor-of-a-binary-search-tree",
+      "change": "compare values: walk one way, no search"
+    },
+    {
+      "from": "lowest-common-ancestor-of-a-binary-tree",
+      "to": "step-by-step-directions-from-a-binary-tree-node-to-another",
+      "change": "keep both paths: ups to LCA, then down"
+    }
+  ]
+}

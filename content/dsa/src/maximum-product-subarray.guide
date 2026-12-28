@@ -1,0 +1,122 @@
+=== meta
+{"entry": "maxProduct", "sample": [[2, -5, 3, -1, 0, 6]], "view": {"nums": ["start", "end", "i"], "high": ["i"], "low": ["i"]}}
+=== summary
+Find the largest product of a contiguous, non-empty run of integers. The array can contain negative numbers and zeros.
+=== spot
+It looks like maximum subarray with multiplication, but a negative factor turns the smallest product into the largest. When one value per position is not enough to compute the next, keep more state: here, both extremes.
+=== hints
+- Which products ending at the previous index could become the largest after multiplying by a negative number?
+- Keep two values for runs ending at each position: the largest product and the smallest. One of them, times the current number, gives the new largest, unless starting fresh is better.
+- For each number form three candidates: the number alone, the old largest times it, and the old smallest times it. The new largest and smallest are the maximum and minimum of the three. Track the best largest value seen.
+=== mistakes
+- Tracking only the largest product. For `[-2, 3, -4]` the -6 is discarded, and the answer 24 is missed.
+- Updating the largest first and then using the new value to compute the smallest. Compute both products from the old values before assigning.
+- Handling zeros by dividing them out of a running product. Including the number alone as a candidate already restarts the run after a zero.
+- Starting the answer at 0 or 1. For `[-3]` the answer is -3.
+=== followups
+- Solve it with a forward and a backward pass of running products that restart after each zero: the best run always touches one end of a zero-free block.
+- Length of the longest run with a positive product (LC 1567): the same two states, storing lengths instead of products.
+- Products may overflow: compare logarithms of absolute values and track the sign separately, or use big integers.
+=== cases
+[[2, 3, -2, 4]] => 6
+[[-2, 0, -1]] => 0
+[[-3]] => -3
+[[-2, 3, -4]] => 24
+[[0, 2]] => 2
+[[-1, -2, -3]] => 6
+[[2, -5, -2, -4, 3]] => 24
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(-5, 5) for _ in range(rng.randint(1, 10))]]
+```
+=== approach | Brute force: every start and end | O(n²) | O(1)
+Fix a start, extend the end, and keep a running product. Correct for every sign pattern, which makes it a good reference.
+```python
+def maxProduct(nums):
+    best = nums[0]  #@a
+    for start in range(len(nums)):  #@b
+        product = 1  #@c
+        for end in range(start, len(nums)):  #@d
+            product *= nums[end]  #@e
+            best = max(best, product)  #@f
+    return best  #@g
+```
+```cpp
+class Solution {
+public:
+    int maxProduct(vector<int>& nums) {
+        int best = nums[0];  //@a
+        for (int start = 0; start < (int)nums.size(); start++) {  //@b
+            int product = 1;  //@c
+            for (int end = start; end < (int)nums.size(); end++) {  //@d
+                product *= nums[end];  //@e
+                best = max(best, product);  //@f
+            }
+        }
+        return best;  //@g
+    }
+};
+```
+=== approach | Two tables: largest and smallest | O(n) | O(n)
+`high[i]` is the largest product of a run ending exactly at `i`, and `low[i]` is the smallest. Both come from the same three candidates. In the dry run, watch `low` hold -30 one step before `high` reaches 30.
+```python
+def maxProduct(nums):
+    high = [0] * len(nums)  #@a
+    low = [0] * len(nums)  #@b
+    high[0] = low[0] = best = nums[0]  #@c
+    for i in range(1, len(nums)):  #@d
+        from_high = high[i - 1] * nums[i]  #@e
+        from_low = low[i - 1] * nums[i]  #@f
+        high[i] = max(nums[i], from_high, from_low)  #@g
+        low[i] = min(nums[i], from_high, from_low)  #@h
+        best = max(best, high[i])  #@i
+    return best  #@j
+```
+```cpp
+class Solution {
+public:
+    int maxProduct(vector<int>& nums) {
+        vector<int> high(nums.size(), 0);  //@a
+        vector<int> low(nums.size(), 0);  //@b
+        int best = high[0] = low[0] = nums[0];  //@c
+        for (int i = 1; i < (int)nums.size(); i++) {  //@d
+            int fromHigh = high[i - 1] * nums[i];  //@e
+            int fromLow = low[i - 1] * nums[i];  //@f
+            high[i] = max({nums[i], fromHigh, fromLow});  //@g
+            low[i] = min({nums[i], fromHigh, fromLow});  //@h
+            best = max(best, high[i]);  //@i
+        }
+        return best;  //@j
+    }
+};
+```
+=== approach | Two running values | O(n) | O(1)
+Each position reads only the previous one, so two variables are enough. `largest` and `smallest` are the extreme products of runs ending at `i`. Both products are computed before either variable changes.
+```python
+def maxProduct(nums):
+    largest = smallest = best = nums[0]  #@a
+    for i in range(1, len(nums)):  #@b
+        from_largest = largest * nums[i]  #@c
+        from_smallest = smallest * nums[i]  #@d
+        largest = max(nums[i], from_largest, from_smallest)  #@e
+        smallest = min(nums[i], from_largest, from_smallest)  #@f
+        best = max(best, largest)  #@g
+    return best  #@h
+```
+```cpp
+class Solution {
+public:
+    int maxProduct(vector<int>& nums) {
+        int largest = nums[0], smallest = nums[0], best = nums[0];  //@a
+        for (int i = 1; i < (int)nums.size(); i++) {  //@b
+            int fromLargest = largest * nums[i];  //@c
+            int fromSmallest = smallest * nums[i];  //@d
+            largest = max({nums[i], fromLargest, fromSmallest});  //@e
+            smallest = min({nums[i], fromLargest, fromSmallest});  //@f
+            best = max(best, largest);  //@g
+        }
+        return best;  //@h
+    }
+};
+```

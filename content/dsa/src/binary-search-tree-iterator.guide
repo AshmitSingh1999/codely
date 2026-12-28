@@ -1,0 +1,180 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "types": ["", "tree"], "sample": [["BSTIterator", "next", "next", "hasNext", "next", "next", "next", "hasNext"], [5, 2, 9, null, 3, 7]]}
+=== summary
+Build an iterator over a binary search tree. `next` returns the values one at a time from smallest to largest, and `hasNext` says whether any are left. `next` is only called when a value remains. The input here is the list of calls, followed by the tree given to the constructor.
+=== spot
+You are asked to pause an in-order traversal between calls. Recursion keeps its position on the call stack, which you cannot hold on to, so keep that stack yourself.
+=== hints
+- Which traversal of a search tree gives sorted order, and where is the smallest value found?
+- Producing all values up front works but uses O(n) memory. Which nodes does a half-finished in-order walk still have to come back to?
+- Keep a stack holding a node and its chain of left descendants. The top is always the next value. On `next`, pop it, then push its right child and that child's chain of left descendants. There is a next value while the stack is not empty.
+=== mistakes
+- Pushing only the right child after a pop, without its left descendants. The next value returned is then too large.
+- Claiming that every `next` is O(1). One call can push up to h nodes; it is O(1) on average, because each node is pushed and popped once overall.
+- Advancing the iterator inside `hasNext`. Calling it twice in a row must not skip a value.
+=== followups
+- Iterate from largest to smallest as well: a mirrored stack that follows right children. Using both finds a pair with a given sum (LC 653) in O(h) space.
+- Add `prev` (LC 1586): remember the values already returned and a position in that list.
+- What if the tree changes during iteration? Discuss failing fast with a version counter, or iterating over a snapshot.
+- O(1) memory: with parent pointers, or with Morris threading, which modifies the tree temporarily.
+=== cases
+[["BSTIterator", "next", "next", "hasNext", "next", "hasNext", "next", "hasNext", "next", "hasNext"], [7, 3, 15, null, null, 9, 20]] => [null, 3, 7, true, 9, true, 15, true, 20, false]
+[["BSTIterator", "hasNext", "hasNext", "next", "hasNext"], [1]] => [null, true, true, 1, false]
+[["BSTIterator", "next", "next", "next", "hasNext"], [3, 2, null, 1]] => [null, 1, 2, 3, false]
+[["BSTIterator", "next", "next", "next"], [1, null, 3, 2]] => [null, 1, 2, 3]
+[["BSTIterator", "hasNext"], []] => [null, false]
+=== gen
+```python
+def gen(rng):
+    root, size = None, rng.randint(1, 10)
+    for value in rng.sample(range(0, 40), size):
+        node = [value, None, None]
+        if root is None:
+            root = node
+            continue
+        parent = root
+        while True:
+            side = 1 if value < parent[0] else 2
+            if parent[side] is None:
+                parent[side] = node
+                break
+            parent = parent[side]
+    level_order, queue = [], [root]
+    while queue:
+        node = queue.pop(0)
+        level_order.append(node[0] if node else None)
+        if node:
+            queue += [node[1], node[2]]
+    ops, left = ["BSTIterator"], size
+    for _ in range(rng.randint(1, 18)):
+        if left and rng.random() < 0.7:
+            ops.append("next")
+            left -= 1
+        else:
+            ops.append("hasNext")
+    return [ops, level_order]
+```
+=== driver
+```python
+def run(ops, root):
+    obj, results = None, []
+    for op in ops:
+        if op == "BSTIterator":
+            obj = BSTIterator(root)
+            results.append(None)
+        else:
+            results.append(getattr(obj, op)())
+    return results
+```
+```cpp
+struct Out { string text; };
+void put(ostream& o, const Out& x) { o << x.text; }
+class Driver {
+public:
+    vector<Out> run(vector<string> ops, TreeNode* root) {
+        BSTIterator obj(root);
+        vector<Out> results;
+        for (auto& op : ops) {
+            if (op == "next") results.push_back({to_string(obj.next())});
+            else if (op == "hasNext") results.push_back({obj.hasNext() ? "true" : "false"});
+            else results.push_back({"null"});
+        }
+        return results;
+    }
+};
+```
+=== approach | Flatten the tree first | O(n) constructor, O(1) per call | O(n)
+Run the whole in-order walk in the constructor and step through the saved list. Calls are as fast as possible, but you pay for all n values even if the caller only wants the first few.
+```python
+class BSTIterator:
+    def __init__(self, root):
+        self.values = []  #@a
+        self.position = 0  #@b
+        self.inorder(root)  #@c
+
+    def inorder(self, node):
+        if node is None:  #@d
+            return  #@e
+        self.inorder(node.left)  #@f
+        self.values.append(node.val)  #@g
+        self.inorder(node.right)  #@h
+
+    def next(self):
+        value = self.values[self.position]  #@i
+        self.position += 1  #@j
+        return value  #@k
+
+    def hasNext(self):
+        return self.position < len(self.values)  #@l
+```
+```cpp
+class BSTIterator {
+    vector<int> values;  //@a
+    int position = 0;  //@b
+
+    void inorder(TreeNode* node) {
+        if (!node)  //@d
+            return;  //@e
+        inorder(node->left);  //@f
+        values.push_back(node->val);  //@g
+        inorder(node->right);  //@h
+    }
+public:
+    BSTIterator(TreeNode* root) {
+        inorder(root);  //@c
+    }
+    int next() {
+        int value = values[position];  //@i
+        position++;  //@j
+        return value;  //@k
+    }
+    bool hasNext() {
+        return position < (int)values.size();  //@l
+    }
+};
+```
+=== approach | A stack of left chains | O(1) amortized per call, O(h) constructor | O(h)
+The stack holds exactly the nodes whose left side is finished or in progress but whose own value has not been returned. The smallest is on top. Popping a node exposes its right subtree, whose smallest value is at the end of its left chain, so that chain is pushed next.
+```python
+class BSTIterator:
+    def __init__(self, root):
+        self.stack = []  #@a
+        self.push_left_chain(root)  #@b
+
+    def push_left_chain(self, node):
+        while node:  #@c
+            self.stack.append(node)  #@d
+            node = node.left  #@e
+
+    def next(self):
+        node = self.stack.pop()  #@f
+        self.push_left_chain(node.right)  #@g
+        return node.val  #@h
+
+    def hasNext(self):
+        return len(self.stack) > 0  #@i
+```
+```cpp
+class BSTIterator {
+    vector<TreeNode*> stack;  //@a
+
+    void pushLeftChain(TreeNode* node) {
+        while (node) {  //@c
+            stack.push_back(node);  //@d
+            node = node->left;  //@e
+        }
+    }
+public:
+    BSTIterator(TreeNode* root) {
+        pushLeftChain(root);  //@b
+    }
+    int next() {
+        TreeNode* node = stack.back(); stack.pop_back();  //@f
+        pushLeftChain(node->right);  //@g
+        return node->val;  //@h
+    }
+    bool hasNext() {
+        return !stack.empty();  //@i
+    }
+};
+```

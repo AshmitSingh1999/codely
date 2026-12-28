@@ -1,0 +1,157 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [[50, 30, 70, 10, 45, 60, 80, null, 20, 40, 48, null, null, null, null, null, null, 35, 42], 42, 35], "types": ["tree", "", ""]}
+=== summary
+Given two nodes of a binary search tree, find the deepest node whose subtree contains both. One of the two may be the answer itself. Values are distinct and both nodes exist.
+=== spot
+It is a search tree, so comparing values tells you which side a node is on without looking there. A question about two values in a search tree usually becomes a single walk down from the root.
+=== hints
+- At some node, compare both target values with the node's value. What do you know when both are smaller? When both are larger?
+- The two search paths start together at the root. The answer is the last node they share, which is the first node where the two comparisons disagree.
+- Walk down from the root. Go left while both targets are smaller and right while both are larger. Stop as soon as neither holds: the targets lie on different sides, or the current node is one of them.
+=== mistakes
+- Using the general binary tree solution. It is correct but visits O(n) nodes and ignores the ordering the question gives you.
+- Assuming p is smaller than q. The test "p < node < q" fails when they come in the other order; asking "both smaller" or "both larger" does not depend on it.
+- Forgetting the case where the current node equals p or q. Strict comparisons make the walk stop there, which is right.
+=== followups
+- A plain binary tree without ordering (LC 236): a postorder recursion over all nodes.
+- Distance between two nodes in the search tree: find this ancestor, then add the depths of both nodes below it.
+- Height is only O(log n) when the tree is balanced. For a chain, the walk is O(n).
+=== cases
+[[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], 2, 8] => 6
+[[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], 2, 4] => 2
+[[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], 5, 3] => 4
+[[2, 1], 2, 1] => 2
+[[1, null, 2, null, 3, null, 4], 4, 3] => 3
+[[0, -5, 5, -9, -1], -1, -9] => -5
+=== gen
+```python
+def gen(rng):
+    vals = rng.sample(range(-20, 21), rng.randint(2, 12))
+    kids = {vals[0]: [None, None]}
+    for v in vals[1:]:
+        at = vals[0]
+        while True:
+            side = 0 if v < at else 1
+            if kids[at][side] is None:
+                kids[at][side] = v
+                kids[v] = [None, None]
+                break
+            at = kids[at][side]
+    tree, i = [vals[0]], 0
+    while i < len(tree):
+        if tree[i] is not None:
+            tree += kids[tree[i]]
+        i += 1
+    while tree[-1] is None:
+        tree.pop()
+    p, q = rng.sample(vals, 2)
+    return [tree, p, q]
+```
+=== driver
+```python
+def find_node(node, val):
+    while node.val != val:
+        node = node.left if val < node.val else node.right
+    return node
+
+
+def run(root, p, q):
+    return lowestCommonAncestor(root, find_node(root, p), find_node(root, q)).val
+```
+```cpp
+class Driver {
+    TreeNode* find(TreeNode* node, int val) {
+        while (node->val != val) node = val < node->val ? node->left : node->right;
+        return node;
+    }
+public:
+    int run(TreeNode* root, int p, int q) {
+        return Solution().lowestCommonAncestor(root, find(root, p), find(root, q))->val;
+    }
+};
+```
+=== approach | Store both search paths and compare | O(h) | O(h)
+Record the nodes visited while searching for each target, then walk the two paths together. The last node they have in common is the answer. It is already fast, but it stores paths that are not needed.
+```python
+def path_to(root, target):
+    path = []  #@a
+    node = root  #@b
+    while node is not target:  #@c
+        path.append(node)  #@d
+        if target.val < node.val:  #@e
+            node = node.left  #@f
+        else:
+            node = node.right  #@g
+    path.append(node)  #@h
+    return path  #@i
+
+
+def lowestCommonAncestor(root, p, q):
+    path_p = path_to(root, p)  #@j
+    path_q = path_to(root, q)  #@k
+    ancestor = root  #@l
+    for a, b in zip(path_p, path_q):  #@m
+        if a is not b:  #@n
+            break  #@o
+        ancestor = a  #@p
+    return ancestor  #@q
+```
+```cpp
+class Solution {
+    vector<TreeNode*> pathTo(TreeNode* root, TreeNode* target) {
+        vector<TreeNode*> path;  //@a
+        TreeNode* node = root;  //@b
+        while (node != target) {  //@c
+            path.push_back(node);  //@d
+            if (target->val < node->val)  //@e
+                node = node->left;  //@f
+            else
+                node = node->right;  //@g
+        }
+        path.push_back(node);  //@h
+        return path;  //@i
+    }
+public:
+    TreeNode* lowestCommonAncestor(TreeNode* root, TreeNode* p, TreeNode* q) {
+        vector<TreeNode*> pathP = pathTo(root, p);  //@j
+        vector<TreeNode*> pathQ = pathTo(root, q);  //@k
+        TreeNode* ancestor = root;  //@l
+        for (size_t i = 0; i < min(pathP.size(), pathQ.size()); i++) {  //@m
+            if (pathP[i] != pathQ[i])  //@n
+                break;  //@o
+            ancestor = pathP[i];  //@p
+        }
+        return ancestor;  //@q
+    }
+};
+```
+=== approach | Walk down to the split | O(h) | O(1)
+Follow the shared part of both search paths directly. While both values are on the same side, so is the answer. The first node where they are not is the deepest one that has both below it (or is one of them).
+```python
+def lowestCommonAncestor(root, p, q):
+    node = root  #@a
+    while node:  #@b
+        if p.val < node.val and q.val < node.val:  #@c
+            node = node.left  #@d
+        elif p.val > node.val and q.val > node.val:  #@e
+            node = node.right  #@f
+        else:
+            return node  #@g
+```
+```cpp
+class Solution {
+public:
+    TreeNode* lowestCommonAncestor(TreeNode* root, TreeNode* p, TreeNode* q) {
+        TreeNode* node = root;  //@a
+        while (node) {  //@b
+            if (p->val < node->val && q->val < node->val)  //@c
+                node = node->left;  //@d
+            else if (p->val > node->val && q->val > node->val)  //@e
+                node = node->right;  //@f
+            else
+                return node;  //@g
+        }
+        return nullptr;
+    }
+};
+```

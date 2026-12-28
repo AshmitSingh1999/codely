@@ -1,0 +1,64 @@
+{
+  "id": "heaps-k-way-merge",
+  "idea": "If every list is sorted, the smallest item not yet used must be at the front of one of the lists, because everything behind a front is at least as large. So you only compare k candidates, not all N items. Keep the k fronts in a heap, pop the smallest, and push the next item from the same list. The heap again holds one front per list, so the argument repeats and items come out in sorted order. This costs O(log k) per item, and you can stop after the k-th pop. The lists do not need to exist: any rule that produces sorted rows, such as a[i] + b[j] for a fixed i, works the same way.",
+  "signals": [
+    "Several sorted lists, files or streams to combine into one",
+    "The k-th smallest in a matrix with sorted rows, or among pair sums",
+    "A range or choice that must include one item from each list",
+    "Generate numbers in increasing order from a few multiplication rules"
+  ],
+  "not_when": [
+    "There are only two lists: two pointers are enough.",
+    "The lists are not sorted: keep a size-k heap over all items, or sort.",
+    "K-th smallest in a large sorted matrix with a large k: binary search on the value and count with a staircase walk uses O(1) space."
+  ],
+  "template": {
+    "python": "def merge(lists):                          # O(N log k) for N items in k lists\n    heap = []\n    for i, row in enumerate(lists):\n        if row:\n            heap.append((row[0], i, 0))    # one front per list\n    heapq.heapify(heap)\n    out = []\n    while heap:\n        value, i, j = heapq.heappop(heap)  # smallest front is smallest overall\n        out.append(value)\n        if j + 1 < len(lists[i]):\n            heapq.heappush(heap, (lists[i][j + 1], i, j + 1))   # refill from that list\n    return out\n\ndef k_smallest_pairs(a, b, k):             # row i is a[i] + b[0], a[i] + b[1], ...\n    if not a or not b:\n        return []\n    heap = []\n    for i in range(min(k, len(a))):        # later rows cannot be needed\n        heap.append((a[i] + b[0], i, 0))\n    heapq.heapify(heap)\n    out = []\n    while heap and len(out) < k:\n        _, i, j = heapq.heappop(heap)\n        out.append([a[i], b[j]])\n        if j + 1 < len(b):\n            heapq.heappush(heap, (a[i] + b[j + 1], i, j + 1))\n    return out\n",
+    "cpp": "using Item = tuple<long long, int, int>;   // value, which list, position in it\nusing MinHeap = priority_queue<Item, vector<Item>, greater<Item>>;\n\nvector<int> mergeAll(vector<vector<int>>& lists) {  // O(N log k) for N items in k lists\n    MinHeap heap;\n    for (int i = 0; i < (int)lists.size(); i++)\n        if (!lists[i].empty())\n            heap.push({lists[i][0], i, 0});  // one front per list\n    vector<int> out;\n    while (!heap.empty()) {\n        auto [value, i, j] = heap.top(); heap.pop();  // smallest front is smallest overall\n        out.push_back((int)value);\n        if (j + 1 < (int)lists[i].size())\n            heap.push({lists[i][j + 1], i, j + 1});   // refill from that list\n    }\n    return out;\n}\n\nvector<vector<int>> kSmallestPairs(vector<int>& a, vector<int>& b, int k) {  // row i is a[i] + b[0], ...\n    if (a.empty() || b.empty())\n        return {};\n    MinHeap heap;\n    for (int i = 0; i < min(k, (int)a.size()); i++)  // later rows cannot be needed\n        heap.push({(long long)a[i] + b[0], i, 0});\n    vector<vector<int>> out;\n    while (!heap.empty() && (int)out.size() < k) {\n        auto [sum, i, j] = heap.top(); heap.pop();\n        out.push_back({a[i], b[j]});\n        if (j + 1 < (int)b.size())\n            heap.push({(long long)a[i] + b[j + 1], i, j + 1});\n    }\n    return out;\n}\n"
+  },
+  "template_notes": "What varies: what a list is (array, linked list, matrix row, a formula), when you stop (all items, k items, or when one list runs out), and what you track next to the heap, such as the current maximum. What never varies: one front per list in the heap, and the refill comes from the list you just popped. The step to practise is naming the hidden lists. For pair sums there is one list per i; for ugly numbers there is one list per prime, which is the output itself multiplied by that prime.",
+  "pitfalls": [
+    "Pushing every item at once: the result is right, but the cost becomes O(N log N) and the sorted input is wasted.",
+    "Pushing both the right and the down neighbour in a pair or matrix grid without a visited set: cells enter twice. One list per row avoids this.",
+    "Ugly numbers: 6 comes from both 2 * 3 and 3 * 2. Advance every list that matches the popped value, or skip repeats.",
+    "Linked list nodes in a Python tuple: when values tie, Python compares nodes and raises an error. Put the list index before the node."
+  ],
+  "base": "merge-k-sorted-arrays",
+  "relations": [
+    {
+      "from": "merge-k-sorted-arrays",
+      "to": "merge-k-sorted-lists",
+      "change": "refill from node.next instead of an index"
+    },
+    {
+      "from": "merge-k-sorted-arrays",
+      "to": "kth-smallest-element-in-a-sorted-matrix",
+      "change": "rows are the lists; stop at k-th pop"
+    },
+    {
+      "from": "kth-smallest-element-in-a-sorted-matrix",
+      "to": "find-k-pairs-with-smallest-sums",
+      "change": "rows are implicit: a[i] + b[j]"
+    },
+    {
+      "from": "find-k-pairs-with-smallest-sums",
+      "to": "find-the-kth-smallest-sum-of-a-matrix-with-sorted-rows",
+      "change": "repeat row by row, keeping k smallest sums"
+    },
+    {
+      "from": "merge-k-sorted-arrays",
+      "to": "smallest-range-covering-elements-from-k-lists",
+      "change": "track the largest front; stop when one ends"
+    },
+    {
+      "from": "merge-k-sorted-arrays",
+      "to": "ugly-number-ii",
+      "change": "lists are the output times 2, 3, 5"
+    },
+    {
+      "from": "ugly-number-ii",
+      "to": "super-ugly-number",
+      "change": "one list per given prime, not three"
+    }
+  ]
+}

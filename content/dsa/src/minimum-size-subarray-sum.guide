@@ -1,0 +1,98 @@
+=== meta
+{"entry": "minSubArrayLen", "sample": [9, [2, 3, 1, 5, 4]], "view": {"nums": ["i", "j", "left", "right"]}}
+=== summary
+All values are positive. Find the length of the shortest contiguous stretch whose sum is at least the target, or 0 if none reaches it.
+=== spot
+"Shortest contiguous stretch with sum at least X" and every value positive. Growing the stretch always raises the sum and shrinking always lowers it, which is exactly what a sliding window needs.
+=== hints
+- Every value is positive. What happens to the sum when you extend the stretch, and when you drop its first element?
+- Once a stretch reaches the target, extending it cannot give a shorter answer. Try giving up elements from the left instead.
+- Move the right edge forward and add each value. While the sum is large enough, record the length, subtract the leftmost value and move the left edge. Return the shortest length recorded, or 0 if there was none.
+=== mistakes
+- Shrinking only once per step. One large value can make several elements on the left unnecessary, so shrink in a loop.
+- Recording the length after the shrink loop, when the window is already below the target.
+- Returning the initial placeholder when no stretch qualifies. The answer in that case is 0.
+=== followups
+- Solve it in O(n log n): prefix sums are increasing, so binary search the earliest end for each start.
+- Values may be negative: the window breaks. Use prefix sums with a monotonic deque (LC 862).
+- Shortest window that contains given characters instead of a sum: same shape, with a different validity test (LC 76).
+=== cases
+[7, [2, 3, 1, 2, 4, 3]] => 2
+[4, [1, 4, 4]] => 1
+[11, [1, 1, 1, 1, 1, 1, 1, 1]] => 0
+[6, [1, 2, 3]] => 3
+[5, [5]] => 1
+[9, [2, 3, 1, 5, 4]] => 2
+=== gen
+```python
+def gen(rng):
+    nums = [rng.randint(1, 9) for _ in range(rng.randint(1, 12))]
+    return [rng.randint(1, sum(nums) + 4), nums]
+```
+=== approach | Brute force: extend from every start | O(n²) | O(1)
+For each start, add values until the target is reached. The first end that works is the shortest for that start, so stop there.
+```python
+def minSubArrayLen(target, nums):
+    best = len(nums) + 1  #@a
+    for i in range(len(nums)):  #@b
+        total = 0  #@c
+        for j in range(i, len(nums)):  #@d
+            total += nums[j]  #@e
+            if total >= target:  #@f
+                best = min(best, j - i + 1)  #@g
+                break  #@h
+    return best if best <= len(nums) else 0  #@i
+```
+```cpp
+class Solution {
+public:
+    int minSubArrayLen(int target, vector<int>& nums) {
+        int best = (int)nums.size() + 1;  //@a
+        for (int i = 0; i < (int)nums.size(); i++) {  //@b
+            int total = 0;  //@c
+            for (int j = i; j < (int)nums.size(); j++) {  //@d
+                total += nums[j];  //@e
+                if (total >= target) {  //@f
+                    best = min(best, j - i + 1);  //@g
+                    break;  //@h
+                }
+            }
+        }
+        return best <= (int)nums.size() ? best : 0;  //@i
+    }
+};
+```
+=== approach | Sliding window | O(n) | O(1)
+Grow on the right until the sum is enough, then shrink from the left for as long as it stays enough. Each element enters once and leaves at most once, so the nested loop is still linear.
+```python
+def minSubArrayLen(target, nums):
+    best = len(nums) + 1  #@a
+    left = 0  #@b
+    total = 0  #@c
+    for right in range(len(nums)):  #@d
+        total += nums[right]  #@e
+        while total >= target:  #@f
+            best = min(best, right - left + 1)  #@g
+            total -= nums[left]  #@h
+            left += 1  #@i
+    return best if best <= len(nums) else 0  #@j
+```
+```cpp
+class Solution {
+public:
+    int minSubArrayLen(int target, vector<int>& nums) {
+        int best = (int)nums.size() + 1;  //@a
+        int left = 0;  //@b
+        int total = 0;  //@c
+        for (int right = 0; right < (int)nums.size(); right++) {  //@d
+            total += nums[right];  //@e
+            while (total >= target) {  //@f
+                best = min(best, right - left + 1);  //@g
+                total -= nums[left];  //@h
+                left++;  //@i
+            }
+        }
+        return best <= (int)nums.size() ? best : 0;  //@j
+    }
+};
+```

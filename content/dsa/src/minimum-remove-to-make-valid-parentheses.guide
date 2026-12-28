@@ -1,0 +1,169 @@
+=== meta
+{"entry": "minRemoveToMakeValid", "sample": ["a)b(c)d("], "view": {"s": ["i", "j"], "keep": ["i"]}}
+=== summary
+Delete as few parentheses as possible so that the remaining string is balanced. Letters stay, and any result with the fewest deletions is accepted.
+=== spot
+You must know which exact parentheses have no partner, not just how many. Matching each `)` with the nearest waiting `(` is a stack job, and storing indices rather than characters tells you what to delete.
+=== hints
+- Which parentheses are hopeless? A `)` with no free `(` before it, and a `(` that never gets a `)` after it. Everything else can stay.
+- A stack of waiting `(` positions finds both kinds: a `)` that meets an empty stack is hopeless, and so is whatever is still on the stack at the end.
+- Scan once. Push the index of each `(`; for each `)` pop one index, or mark this `)` for deletion if there is nothing to pop. Then mark every index left on the stack, and rebuild the string without the marked positions.
+=== mistakes
+- Pushing characters instead of indices. At the end you know that some `(` is unmatched but not which one.
+- Handling only the extra `)` and forgetting the `(` left on the stack.
+- Deleting from the string while scanning it. Indices shift, and each deletion costs O(n); mark first and rebuild once.
+=== followups
+- Do it without a stack: one pass drops the extra `)` using a counter, then a second pass from the right drops the extra `(`.
+- Return only the number of changes needed (LC 921): two counters are enough.
+- Return every distinct valid result with the fewest deletions (LC 301): BFS or backtracking, exponential in the worst case.
+=== cases
+["lee(t(c)o)de)"] => "lee(t(c)o)de"
+["a)b(c)d"] => "ab(c)d"
+["))(("] => ""
+["abc"] => "abc"
+["(a(b(c)d)"] => "a(b(c)d)"
+["("] => ""
+["()()"] => "()()"
+=== gen
+```python
+def gen(rng):
+    return ["".join(rng.choice("(())ab") for _ in range(rng.randint(1, 12)))]
+```
+=== check
+```python
+def check(args, got, want):
+    s = args[0]
+    if not isinstance(got, str):
+        return False
+    # got must be s with some characters deleted
+    rest = iter(s)
+    if not all(ch in rest for ch in got):
+        return False
+    # no letter may be deleted
+    if [c for c in got if c not in "()"] != [c for c in s if c not in "()"]:
+        return False
+    # got must be balanced
+    depth = 0
+    for ch in got:
+        depth += (ch == "(") - (ch == ")")
+        if depth < 0:
+            return False
+    if depth:
+        return False
+    # and must use the fewest deletions: extra ")" plus leftover "("
+    opened = extra = 0
+    for ch in s:
+        if ch == "(":
+            opened += 1
+        elif ch == ")":
+            if opened:
+                opened -= 1
+            else:
+                extra += 1
+    return len(got) == len(s) - opened - extra == len(want)
+```
+=== approach | Brute force: search a partner for each parenthesis | O(n²) | O(n)
+From each parenthesis walk towards its possible partner (right for `(`, left for `)`), tracking the balance. When the balance returns to zero, the partner is found and the character stays.
+```python
+def minRemoveToMakeValid(s):
+    result = []  #@a
+    for i, ch in enumerate(s):  #@b
+        keep_it = True  #@c
+        if ch == "(" or ch == ")":  #@d
+            keep_it = False  #@e
+            step = 1 if ch == "(" else -1  #@f
+            balance, j = 0, i  #@g
+            while 0 <= j < len(s):  #@h
+                if s[j] == "(":  #@i
+                    balance += 1  #@j
+                elif s[j] == ")":  #@k
+                    balance -= 1  #@l
+                if balance == 0:  #@m
+                    keep_it = True  #@n
+                    break  #@o
+                j += step  #@p
+        if keep_it:  #@q
+            result.append(ch)  #@r
+    return "".join(result)  #@s
+```
+```cpp
+class Solution {
+public:
+    string minRemoveToMakeValid(string s) {
+        string result;  //@a
+        for (int i = 0; i < (int)s.size(); i++) {  //@b
+            char ch = s[i];  //@b
+            bool keepIt = true;  //@c
+            if (ch == '(' || ch == ')') {  //@d
+                keepIt = false;  //@e
+                int step = ch == '(' ? 1 : -1;  //@f
+                int balance = 0, j = i;  //@g
+                while (0 <= j && j < (int)s.size()) {  //@h
+                    if (s[j] == '(')  //@i
+                        balance++;  //@j
+                    else if (s[j] == ')')  //@k
+                        balance--;  //@l
+                    if (balance == 0) {  //@m
+                        keepIt = true;  //@n
+                        break;  //@o
+                    }
+                    j += step;  //@p
+                }
+            }
+            if (keepIt)  //@q
+                result += ch;  //@r
+        }
+        return result;  //@s
+    }
+};
+```
+=== approach | Stack of indices | O(n) | O(n)
+The stack holds the positions of `(` still waiting for a partner. A `)` with nothing to pop is marked at once, and positions left on the stack are marked at the end.
+```python
+def minRemoveToMakeValid(s):
+    keep = [True] * len(s)  #@a
+    stack = []  #@b
+    for i, ch in enumerate(s):  #@c
+        if ch == "(":  #@d
+            stack.append(i)  #@e
+        elif ch == ")":  #@f
+            if stack:  #@g
+                stack.pop()  #@h
+            else:
+                keep[i] = False  #@i
+    for i in stack:  #@j
+        keep[i] = False  #@k
+    result = []  #@l
+    for i, ch in enumerate(s):  #@m
+        if keep[i]:  #@n
+            result.append(ch)  #@o
+    return "".join(result)  #@p
+```
+```cpp
+class Solution {
+public:
+    string minRemoveToMakeValid(string s) {
+        vector<bool> keep(s.size(), true);  //@a
+        vector<int> stack;  //@b
+        for (int i = 0; i < (int)s.size(); i++) {  //@c
+            char ch = s[i];  //@c
+            if (ch == '(') {  //@d
+                stack.push_back(i);  //@e
+            } else if (ch == ')') {  //@f
+                if (!stack.empty())  //@g
+                    stack.pop_back();  //@h
+                else
+                    keep[i] = false;  //@i
+            }
+        }
+        for (int i : stack)  //@j
+            keep[i] = false;  //@k
+        string result;  //@l
+        for (int i = 0; i < (int)s.size(); i++) {  //@m
+            if (keep[i])  //@n
+                result += s[i];  //@o
+        }
+        return result;  //@p
+    }
+};
+```

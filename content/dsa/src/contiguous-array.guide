@@ -1,0 +1,93 @@
+=== meta
+{"entry": "findMaxLength", "sample": [[1, 1, 1, 0, 0, 1]], "view": {"nums": ["i", "j"]}}
+=== summary
+In an array of 0s and 1s, find the length of the longest contiguous stretch that has as many 0s as 1s.
+=== spot
+"Equal number of two things in a contiguous stretch" becomes "sum is zero" once one of them counts as +1 and the other as -1. Longest stretch with a fixed sum means prefix sums plus a map of first positions.
+=== hints
+- Track one number instead of two counts: how far ahead the 1s are. What is it for a balanced stretch?
+- If the lead is the same at two positions, the elements between them must balance. For the longest stretch, which earlier position with the same lead do you want?
+- Sweep while keeping the lead, adding 1 for a one and subtracting 1 for a zero. Remember the first index where each lead appeared, with lead 0 placed just before the array. When a lead repeats, the distance to its first index is a candidate answer.
+=== mistakes
+- Overwriting a lead's stored index when it repeats. That finds the shortest stretch back to it, not the longest.
+- Leaving out the starting entry (lead 0 at index -1), which misses stretches that begin at index 0.
+- Trying a sliding window: an unbalanced window can be fixed by growing or by shrinking, so there is no rule for which side to move.
+=== followups
+- Equal counts of 0, 1 and 2: use the pair of differences as the key.
+- Count balanced stretches instead of measuring the longest: store how often each lead occurred.
+- Same trick on another disguise: longest stretch of days with more tiring than non-tiring days (LC 1124).
+=== cases
+[[0, 1]] => 2
+[[0, 1, 0]] => 2
+[[0, 0, 0]] => 0
+[[1]] => 0
+[[0, 0, 1, 0, 0, 0, 1, 1]] => 6
+[[1, 1, 1, 0, 0, 1]] => 4
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(0, 1) for _ in range(rng.randint(1, 14))]]
+```
+=== approach | Brute force: extend from every start | O(n²) | O(1)
+For each start, extend the end and keep a running lead of 1s over 0s. Whenever the lead is zero, the stretch is balanced.
+```python
+def findMaxLength(nums):
+    best = 0  #@a
+    for i in range(len(nums)):  #@b
+        lead = 0  #@c
+        for j in range(i, len(nums)):  #@d
+            lead += 1 if nums[j] == 1 else -1  #@e
+            if lead == 0:  #@f
+                best = max(best, j - i + 1)  #@g
+    return best  #@h
+```
+```cpp
+class Solution {
+public:
+    int findMaxLength(vector<int>& nums) {
+        int best = 0;  //@a
+        for (int i = 0; i < (int)nums.size(); i++) {  //@b
+            int lead = 0;  //@c
+            for (int j = i; j < (int)nums.size(); j++) {  //@d
+                lead += nums[j] == 1 ? 1 : -1;  //@e
+                if (lead == 0)  //@f
+                    best = max(best, j - i + 1);  //@g
+            }
+        }
+        return best;  //@h
+    }
+};
+```
+=== approach | First index of each lead | O(n) average | O(n)
+Two positions with the same lead enclose a balanced stretch. Storing only the first position of each lead makes every candidate as long as possible.
+```python
+def findMaxLength(nums):
+    first = {0: -1}  #@a
+    lead = 0  #@b
+    best = 0  #@c
+    for i in range(len(nums)):  #@d
+        lead += 1 if nums[i] == 1 else -1  #@e
+        if lead in first:  #@f
+            best = max(best, i - first[lead])  #@g
+        else:
+            first[lead] = i  #@h
+    return best  #@i
+```
+```cpp
+class Solution {
+public:
+    int findMaxLength(vector<int>& nums) {
+        unordered_map<int, int> first{{0, -1}};  //@a
+        int lead = 0;  //@b
+        int best = 0;  //@c
+        for (int i = 0; i < (int)nums.size(); i++) {  //@d
+            lead += nums[i] == 1 ? 1 : -1;  //@e
+            if (first.count(lead))  //@f
+                best = max(best, i - first[lead]);  //@g
+            else
+                first[lead] = i;  //@h
+        }
+        return best;  //@i
+    }
+};
+```

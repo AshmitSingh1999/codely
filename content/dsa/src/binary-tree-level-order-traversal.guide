@@ -1,0 +1,124 @@
+=== meta
+{"entry": "levelOrder", "types": ["tree"], "sample": [[6, 2, 8, null, 4, 7, 9]]}
+=== summary
+Return the values of a binary tree grouped by depth: one list per level, from the root down, each read left to right.
+=== spot
+The output is grouped by distance from the root. "Level by level" or "nearest first" points to breadth-first search, and the grouping means you must know where each level ends.
+=== hints
+- If you have all nodes of one level in left-to-right order, how do you get the next level in the right order?
+- A queue hands nodes back in the order they were added, so children line up behind their own level. What does the queue contain at the exact moment a level begins?
+- Start with the root in a queue. Each round, note the queue's size, remove exactly that many nodes, collect their values, and add their children. Each round gives one output list.
+=== mistakes
+- Looping while re-reading the queue's size after children were added. Levels then run together; fix the size before the inner loop.
+- Not handling an empty tree, which should give an empty list and not a list holding an empty level.
+- Using a Python list with `pop(0)` as the queue. Each removal shifts everything and the total can reach O(n²); use `deque`.
+=== followups
+- Reverse every second level (LC 103), or keep only the last node of each level (LC 199).
+- Return levels from the bottom up (LC 107): reverse the finished list.
+- Link each node to its right neighbour using O(1) extra space (LC 116, 117): walk the links of the level above instead of a queue.
+=== cases
+[[3, 9, 20, null, null, 15, 7]] => [[3], [9, 20], [15, 7]]
+[[]] => []
+[[1]] => [[1]]
+[[1, 2, null, 3, null, 4]] => [[1], [2], [3], [4]]
+[[1, 2, 3, null, 4, 5]] => [[1], [2, 3], [4, 5]]
+=== gen
+```python
+def gen(rng):
+    size = rng.randint(0, 12)
+    if size == 0:
+        return [[]]
+    level_order, placed, slots = [rng.randint(-9, 9)], 1, 2
+    while slots and placed < size:
+        if rng.random() < 0.65:
+            level_order.append(rng.randint(-9, 9))
+            placed, slots = placed + 1, slots + 1
+        else:
+            level_order.append(None)
+            slots -= 1
+    return [level_order]
+```
+=== approach | Depth-first with a depth argument | O(n) | O(h) besides the output
+Not slower, just different: carry the depth down and append each value to the list for that depth. Visiting left before right keeps every level in order. It is short, but the levels fill up in parallel, so you cannot stop early after a given level.
+```python
+def levelOrder(root):
+    levels = []  #@a
+
+    def visit(node, depth):  #@b
+        if node is None:  #@c
+            return  #@d
+        if depth == len(levels):  #@e
+            levels.append([])  #@f
+        levels[depth].append(node.val)  #@g
+        visit(node.left, depth + 1)  #@h
+        visit(node.right, depth + 1)  #@i
+
+    visit(root, 0)  #@j
+    return levels  #@k
+```
+```cpp
+class Solution {
+    vector<vector<int>> levels;  //@a
+
+    void visit(TreeNode* node, int depth) {  //@b
+        if (!node)  //@c
+            return;  //@d
+        if (depth == (int)levels.size())  //@e
+            levels.push_back({});  //@f
+        levels[depth].push_back(node->val);  //@g
+        visit(node->left, depth + 1);  //@h
+        visit(node->right, depth + 1);  //@i
+    }
+public:
+    vector<vector<int>> levelOrder(TreeNode* root) {
+        visit(root, 0);  //@j
+        return levels;  //@k
+    }
+};
+```
+=== approach | Breadth-first, one level per round | O(n) | O(w), w = widest level
+When a round begins, the queue holds exactly one level. Fixing its size first separates that level from the children being added behind it.
+```python
+def levelOrder(root):
+    if root is None:  #@a
+        return []  #@b
+    levels = []  #@c
+    queue = deque([root])  #@d
+    while queue:  #@e
+        level_size = len(queue)  #@f
+        level = []  #@g
+        for _ in range(level_size):  #@h
+            node = queue.popleft()  #@i
+            level.append(node.val)  #@j
+            if node.left:  #@k
+                queue.append(node.left)  #@l
+            if node.right:  #@m
+                queue.append(node.right)  #@n
+        levels.append(level)  #@o
+    return levels  #@p
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> levelOrder(TreeNode* root) {
+        if (!root)  //@a
+            return {};  //@b
+        vector<vector<int>> levels;  //@c
+        queue<TreeNode*> q{{root}};  //@d
+        while (!q.empty()) {  //@e
+            int levelSize = (int)q.size();  //@f
+            vector<int> level;  //@g
+            for (int i = 0; i < levelSize; i++) {  //@h
+                TreeNode* node = q.front(); q.pop();  //@i
+                level.push_back(node->val);  //@j
+                if (node->left)  //@k
+                    q.push(node->left);  //@l
+                if (node->right)  //@m
+                    q.push(node->right);  //@n
+            }
+            levels.push_back(level);  //@o
+        }
+        return levels;  //@p
+    }
+};
+```

@@ -12,7 +12,7 @@ def seeded(tmp_path_factory):
     p = tmp_path_factory.mktemp("db") / "seed.db"
     con = db.connect(p)
     with con:
-        importer.run(con, db.ROOT / "data" / "tracker.xlsx")
+        importer.run(con, db.CONTENT / "tracker.xlsx")
         planner.seed_design(con)
     con.close()
     return p
