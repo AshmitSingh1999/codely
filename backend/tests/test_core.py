@@ -28,8 +28,31 @@ def test_month_stays_inside_the_hour_budget(con):
     assert [d["number"] for d in f["calendar"] if d["light"]] == [7, 14, 21, 28]
     placed = [(i["kind"], i["ref"]) for d in f["calendar"] for i in d["items"] if i["kind"] not in ("review", "mock")]
     assert len(placed) == len(set(placed))
-    total = db.one(con, "SELECT COUNT(*) n FROM queue WHERE status='todo'")["n"]
+    total = db.one(con, "SELECT COUNT(*) n FROM queue WHERE status='todo' AND priority!=4")["n"]
     assert len(placed) + len(f["unfit"]) == total
+
+
+def test_everything_is_scheduled_after_the_month(con):
+    f = planner.forecast(con, D1)
+    placed = [(i["kind"], i["ref"]) for d in f["calendar"] + f["later"] for i in d["items"] if i["kind"] not in ("review", "mock")]
+    todo = {(q["kind"], q["ref"]) for q in db.rows(con, "SELECT * FROM queue WHERE status='todo'")}
+    assert len(placed) == len(set(placed)) and set(placed) == todo
+    assert db.one(con, "SELECT COUNT(*) n FROM queue WHERE kind='question'")["n"] == 350
+    assert f["later"][0]["date"] == (END + timedelta(days=1)).isoformat()
+    assert all(d["minutes"] <= 7 * 60 for d in f["later"])
+
+
+def test_after_the_target_date_the_plan_continues(con):
+    after = END + timedelta(days=5)
+    assert planner.forecast(con, after)["calendar"] == [] and planner.drop_proposal(con, after) == []
+    assert planner.check_in(con, after, 7)["items"]
+
+
+def test_items_you_added_are_never_offered_for_dropping_first(con):
+    con.execute("UPDATE queue SET priority=9, seq=0 WHERE ref='two-sum'")
+    importer.build_dsa_queue(con)
+    assert db.one(con, "SELECT priority p FROM queue WHERE ref='two-sum'")["p"] == 9
+    assert "two-sum" not in [q["ref"] for q in planner.drop_proposal(con, D1)]
 
 
 def test_phase_split(con):
@@ -72,3 +95,21 @@ def test_due_reviews_come_first(con):
     (3, "hint", 20, 3), (8, "failed", 20, 1), (8, "cold", 20, 14), (1, "cold", 20, 2)])
 def test_intervals(prev, outcome, mins, want):
     assert reviews.next_interval(prev, outcome, mins, "Medium", D1, END) == want
+
+
+def test_solved_questions_outside_the_old_queue_are_not_new_again(con):
+    con.execute("DELETE FROM queue WHERE ref='house-robber-ii'")
+    reviews.record(con, "house-robber-ii", "Medium", "cold", 20, D1, END)
+    importer.build_dsa_queue(con)
+    assert db.one(con, "SELECT status s FROM queue WHERE ref='house-robber-ii'")["s"] == "done"
+
+
+@pytest.mark.parametrize("hours", [1, 1.5, 2, 3, 5])
+def test_nothing_is_lost_on_short_days(con, hours):
+    db.set_setting(con, "hours", hours)
+    f = planner.forecast(con, D1)
+    assert f["unplanned"] == 0
+    placed = [(i["kind"], i["ref"]) for d in f["calendar"] + f["later"] for i in d["items"] if i["kind"] not in ("review", "mock")]
+    assert len(placed) == len(set(placed)) == db.one(con, "SELECT COUNT(*) n FROM queue WHERE status='todo'")["n"]
+    # Only a single session longer than the whole day may exceed it.
+    assert all(d["minutes"] <= hours * 60 or sum(i["kind"] != "review" for i in d["items"]) == 1 for d in f["calendar"] + f["later"])

@@ -1,0 +1,169 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [["Trie", "insert", "insert", "search", "startsWith", "search", "startsWith"], [[], ["an"], ["at"], ["a"], ["a"], ["at"], ["b"]]]}
+=== summary
+Build a word store with three operations: `insert` a word, `search` for an exact word, and `startsWith`, which says whether any stored word begins with the given prefix.
+=== spot
+Exact lookup alone would be a hash set. The prefix question is what breaks a set, because a prefix of a stored word is not itself a key. When many words share beginnings and you query by beginning, store them letter by letter in a trie.
+=== hints
+- A hash set answers `search` well. What would it have to do to answer `startsWith`? Notice that "car", "cart" and "care" all repeat the same first letters.
+- Store shared beginnings once: make a tree in which each edge is a letter and each word is a path from the root. A prefix exists exactly when its path exists. What extra information separates "a word ends here" from "a word passes through here"?
+- To insert, walk from the root one letter at a time, creating missing children, and mark the last node as a word end. Both lookups walk the same way and fail at the first missing child; `search` also requires the end mark, while `startsWith` does not.
+=== mistakes
+- Leaving out the end-of-word mark, so `search("a")` is true as soon as "an" has been inserted.
+- Putting the end mark on a node only when it is a leaf. "car" must still count as a word after "cart" is inserted.
+- Returning false for `startsWith(word)` when the whole word itself was inserted. A word is a prefix of itself.
+=== followups
+- Add `delete`: remove the end mark, then cut nodes back up the path while they have no children and no mark.
+- Count words with a given prefix: keep a counter on each node, raised on insert, so the query is one walk.
+- Allow a wildcard letter in `search` (LC 211), which turns the single walk into a branching search.
+- Large alphabets: replace the 26-slot array by a hash map per node. Say what each costs in memory and speed.
+=== cases
+[["Trie", "insert", "search", "search", "startsWith", "insert", "search"], [[], ["apple"], ["apple"], ["app"], ["app"], ["app"], ["app"]]] => [null, null, true, false, true, null, true]
+[["Trie", "search", "startsWith"], [[], ["a"], ["a"]]] => [null, false, false]
+[["Trie", "insert", "insert", "search", "search", "startsWith"], [[], ["car"], ["cart"], ["car"], ["ca"], ["carts"]]] => [null, null, null, true, false, false]
+[["Trie", "insert", "insert", "startsWith", "search"], [[], ["b"], ["b"], ["b"], ["b"]]] => [null, null, null, true, true]
+=== gen
+```python
+def gen(rng):
+    ops, args = ["Trie"], [[]]
+    for _ in range(rng.randint(1, 20)):
+        ops.append(rng.choice(["insert", "insert", "search", "startsWith"]))
+        args.append(["".join(rng.choice("abc") for _ in range(rng.randint(1, 4)))])
+    return [ops, args]
+```
+=== driver
+```python
+def run(ops, args):
+    obj, results = None, []
+    for op, a in zip(ops, args):
+        if op == "Trie":
+            obj = Trie()
+            results.append(None)
+        else:
+            results.append(getattr(obj, op)(*a))
+    return results
+```
+```cpp
+struct Out { bool isNull; bool value; };
+void put(ostream& o, const Out& x) { if (x.isNull) o << "null"; else o << (x.value ? "true" : "false"); }
+class Driver {
+public:
+    vector<Out> run(vector<string> ops, vector<vector<string>> args) {
+        Trie obj;
+        vector<Out> results;
+        for (size_t i = 0; i < ops.size(); i++) {
+            Out r{true, false};
+            if (ops[i] == "insert") obj.insert(args[i][0]);
+            else if (ops[i] == "search") r = {false, obj.search(args[i][0])};
+            else if (ops[i] == "startsWith") r = {false, obj.startsWith(args[i][0])};
+            results.push_back(r);
+        }
+        return results;
+    }
+};
+```
+=== approach | Baseline: a hash set of words | insert and search O(L), startsWith O(N · L) | O(total letters)
+Exact lookup is instant, but a prefix query has to look through all N words, because hashing "app" says nothing about where "apple" is stored. L is the length of the argument.
+```python
+class Trie:
+    def __init__(self):
+        self.words = set()  #@a
+
+    def insert(self, word):
+        self.words.add(word)  #@b
+
+    def search(self, word):
+        return word in self.words  #@c
+
+    def startsWith(self, prefix):
+        for word in self.words:  #@d
+            if word[:len(prefix)] == prefix:  #@e
+                return True  #@f
+        return False  #@g
+```
+```cpp
+class Trie {
+    unordered_set<string> words;  //@a
+public:
+    void insert(string word) {
+        words.insert(word);  //@b
+    }
+    bool search(string word) {
+        return words.count(word) > 0;  //@c
+    }
+    bool startsWith(string prefix) {
+        for (auto& word : words) {  //@d
+            if (word.compare(0, prefix.size(), prefix) == 0)  //@e
+                return true;  //@f
+        }
+        return false;  //@g
+    }
+};
+```
+=== approach | Trie | O(L) per operation | O(total letters)
+Every operation is one walk down from the root, and its cost depends only on the length of the argument, never on how many words are stored. Both lookups share the helper `walk`. The Python version uses nested dictionaries, where the key "#" marks the end of a word; the C++ version uses a node with 26 child pointers and a flag. The C++ nodes are not freed here, which is normal in an interview but worth mentioning.
+```python
+class Trie:
+    def __init__(self):
+        self.root = {}  #@a
+
+    def insert(self, word):
+        node = self.root  #@b
+        for ch in word:  #@c
+            if ch not in node:  #@d
+                node[ch] = {}  #@e
+            node = node[ch]  #@f
+        node["#"] = True  #@g
+
+    def walk(self, text):
+        node = self.root  #@h
+        for ch in text:  #@i
+            if ch not in node:  #@j
+                return None  #@k
+            node = node[ch]  #@l
+        return node  #@m
+
+    def search(self, word):
+        node = self.walk(word)  #@n
+        return node is not None and "#" in node  #@o
+
+    def startsWith(self, prefix):
+        return self.walk(prefix) is not None  #@p
+```
+```cpp
+struct Node {
+    Node* next[26] = {};
+    bool isWord = false;
+};
+
+class Trie {
+    Node* root = new Node();  //@a
+
+    Node* walk(const string& text) {
+        Node* node = root;  //@h
+        for (char ch : text) {  //@i
+            if (!node->next[ch - 'a'])  //@j
+                return nullptr;  //@k
+            node = node->next[ch - 'a'];  //@l
+        }
+        return node;  //@m
+    }
+public:
+    void insert(string word) {
+        Node* node = root;  //@b
+        for (char ch : word) {  //@c
+            if (!node->next[ch - 'a'])  //@d
+                node->next[ch - 'a'] = new Node();  //@e
+            node = node->next[ch - 'a'];  //@f
+        }
+        node->isWord = true;  //@g
+    }
+    bool search(string word) {
+        Node* node = walk(word);  //@n
+        return node && node->isWord;  //@o
+    }
+    bool startsWith(string prefix) {
+        return walk(prefix) != nullptr;  //@p
+    }
+};
+```

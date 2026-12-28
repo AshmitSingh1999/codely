@@ -1,0 +1,52 @@
+{
+  "number-of-1-bits": {
+    "relates": "It is the plain form: one number, one question for each bit, answered by reading n & 1 or clearing with n & (n - 1).",
+    "tests": "Whether you know why n & (n - 1) removes exactly the lowest set bit, so the loop runs once for each 1.",
+    "trap": "Shifting a negative signed int right in C++: the sign bit is copied in, so a loop that waits for zero never ends."
+  },
+  "power-of-two": {
+    "relates": "It applies the clearing step of Number of 1 Bits once: if n & (n - 1) leaves nothing, there was only one set bit.",
+    "tests": "Whether you translate 'power of two' into a statement about bits instead of dividing in a loop.",
+    "trap": "Accepting 0: 0 & -1 is 0, so the test passes unless n > 0 is checked as well."
+  },
+  "power-of-four": {
+    "relates": "It adds one condition to Power of Two: the single set bit must be at position 0, 2, 4 and so on, tested with 0x55555555.",
+    "tests": "Whether you can separate powers of four from other powers of two with a mask, or with n % 3 == 1, and explain why.",
+    "trap": "Using n % 3 == 1 alone: 7 passes, although it is not a power of two; both conditions are needed."
+  },
+  "counting-bits": {
+    "relates": "It asks Number of 1 Bits for every value from 0 to n, so it reuses the stored answer for i >> 1 and adds the last bit.",
+    "tests": "Whether you spot that dropping one bit gives a smaller number already solved, which makes the whole table O(n).",
+    "trap": "Missing brackets: in Python, bits[i >> 1] + i & 1 means (bits[i >> 1] + i) & 1, so every result is only 0 or 1."
+  },
+  "reverse-bits": {
+    "relates": "It reads the last bit as in Number of 1 Bits, but instead of counting it, pushes it onto a result that shifts left.",
+    "tests": "Whether you treat the number as exactly 32 positions, where leading zeros matter because they become trailing zeros.",
+    "trap": "Stopping when n becomes 0: for n = 1 this returns 1, but the correct result is 2^31, so always loop 32 times."
+  },
+  "sum-of-two-integers": {
+    "relates": "It shares only the bit operators with Number of 1 Bits: XOR adds without carrying, AND shifted left gives the carries, and the two are combined again.",
+    "tests": "Whether you can rebuild addition from its two parts, and explain why the carry must finally become zero in 32 bits.",
+    "trap": "No 32-bit mask in Python: for -1 + 1 the carry moves left for ever, because Python integers have no highest bit."
+  },
+  "total-hamming-distance": {
+    "relates": "It counts ones as in Number of 1 Bits, but down one bit position across all numbers, and multiplies ones by zeros to count differing pairs.",
+    "tests": "Whether you swap the order of summing, from pairs and then bits to bits and then pairs, to remove the O(n^2) loop.",
+    "trap": "Stopping at each number's own top bit: 4 and 14 differ at bit 3, where 4 has a leading zero that must be counted."
+  },
+  "single-number-ii": {
+    "relates": "It keeps the count of ones at each position from Total Hamming Distance, but takes it modulo 3, which leaves only the single number's bit.",
+    "tests": "Whether you understand why XOR works for pairs, as counting modulo 2, and can move the same idea to modulo 3.",
+    "trap": "Ignoring the sign bit in Python: if the single number is -1, the rebuilt value is 4294967295 until you subtract 2^32."
+  },
+  "minimize-xor": {
+    "relates": "It uses Number of 1 Bits on num2 to get a budget, then spends that budget on num1's set bits from the top, and leftovers on low zeros.",
+    "tests": "Whether you can order the greedy choices: cancel the most expensive bits first, then add the cheapest new ones.",
+    "trap": "Placing leftover ones too high: for num1 = 1 and num2 = 12, the second one goes to bit 1 and gives 3."
+  },
+  "maximum-xor-product": {
+    "relates": "Like Minimize XOR it chooses bits from the top, but it sets equal bits to 1 in both and gives differing bits to the smaller number.",
+    "tests": "Whether you see that differing bits leave the sum fixed, so the product is largest when the two numbers are as close as possible.",
+    "trap": "Changing bits at or above n: x < 2^n, so those bits stay, but they already decide which number is the smaller one."
+  }
+}

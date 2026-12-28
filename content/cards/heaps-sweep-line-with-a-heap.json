@@ -1,0 +1,7 @@
+{
+  "the-skyline-problem": {
+    "relates": "It is the direct form: sweep the building edges, keep (height, right end) in a max-heap, and record a point whenever the top height changes.",
+    "tests": "Whether you can justify lazy deletion: an ended building below the top cannot affect the outline, so removing it can wait.",
+    "trap": "Touching buildings of equal height: [1,5,3] and [5,8,3] must give no point at x = 5, so add starts before reading the height."
+  }
+}

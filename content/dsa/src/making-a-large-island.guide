@@ -1,0 +1,184 @@
+=== meta
+{"entry": "largestIsland", "sample": [[[1, 0], [0, 1]]], "view": {"grid": [["r", "c"], ["i", "j"], ["nr", "nc"]], "seen": [["i", "j"], ["nr", "nc"]]}}
+=== summary
+A square grid holds land (1) and water (0). You may turn at most one water cell into land. Return the size of the biggest island you can end up with, where cells join up, down, left and right.
+=== spot
+Testing every single change and measuring components again each time repeats the same floods. When a question asks "what if I join groups here", measure the groups once, give each a label, and combine stored sizes.
+=== hints
+- Suppose you change one water cell. Which islands can it join? There are at most four candidates, and two of the neighbours may belong to the same island.
+- The islands themselves never change between tests. Measure each one once and let every land cell say which island it belongs to.
+- First flood each island, writing a different label into its cells and storing its size. Then, for every water cell, collect the different labels around it and add their sizes, plus one for the cell itself. The answer is the best of these totals and the largest original island.
+=== mistakes
+- Adding the same island twice when it touches the water cell on two sides. Collect different labels, not neighbours.
+- Returning 0 when the grid has no water. Then no change is possible and the answer is the whole grid.
+- Starting labels at 1. That is also the value of land that has not been labelled, so the flood never finishes. Start at 2.
+=== followups
+- You may change up to k cells: the shortcut no longer works, because changed cells can form chains; general versions need search.
+- Land arrives over time and you need the largest island after each addition: union-find with sizes.
+- Smallest number of changes to join two islands (LC 934): flood one island, then BFS outwards until you meet the other.
+=== cases
+[[[1, 0], [0, 1]]] => 3
+[[[1, 0, 0], [1, 0, 1], [0, 0, 0]]] => 4
+[[[0]]] => 1
+[[[1]]] => 1
+[[[1, 1], [1, 1]]] => 4
+[[[0, 0], [0, 0]]] => 1
+[[[1, 1], [1, 0]]] => 4
+[[[1, 0, 1], [0, 0, 0], [1, 0, 1]]] => 3
+[[[1, 1, 1], [1, 0, 1], [1, 1, 1]]] => 9
+[[[0, 1, 0], [1, 0, 1], [0, 1, 0]]] => 5
+=== gen
+```python
+def gen(rng):
+    n, p = rng.randint(1, 5), rng.choice([0.2, 0.5, 0.8])
+    return [[[1 if rng.random() < p else 0 for _ in range(n)] for _ in range(n)]]
+```
+=== approach | Try every water cell and flood again | O(n⁴) | O(n²)
+Change one water cell, measure the island that now contains it, and change it back. If there is no water, the whole grid is one island. This is n² floods of up to n² cells each. An original island that touches no water can only be the full grid, so testing water cells alone is enough.
+```python
+def largestIsland(grid):
+    n = len(grid)  #@a
+    best = 0  #@b
+    for r in range(n):  #@c
+        for c in range(n):  #@d
+            if grid[r][c] == 1:  #@e
+                continue  #@f
+            grid[r][c] = 1  #@g
+            seen = [[False] * n for _ in range(n)]  #@h
+            seen[r][c] = True  #@i
+            stack = [(r, c)]  #@j
+            size = 0  #@k
+            while stack:  #@l
+                i, j = stack.pop()  #@m
+                size += 1  #@n
+                for nr, nc in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):  #@o
+                    if 0 <= nr < n and 0 <= nc < n and grid[nr][nc] == 1 and not seen[nr][nc]:  #@p
+                        seen[nr][nc] = True  #@q
+                        stack.append((nr, nc))  #@r
+            best = max(best, size)  #@s
+            grid[r][c] = 0  #@t
+    return best or n * n  #@u
+```
+```cpp
+class Solution {
+    static constexpr int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+public:
+    int largestIsland(vector<vector<int>>& grid) {
+        int n = grid.size();  //@a
+        int best = 0;  //@b
+        for (int r = 0; r < n; r++) {  //@c
+            for (int c = 0; c < n; c++) {  //@d
+                if (grid[r][c] == 1)  //@e
+                    continue;  //@f
+                grid[r][c] = 1;  //@g
+                vector<vector<bool>> seen(n, vector<bool>(n, false));  //@h
+                seen[r][c] = true;  //@i
+                vector<pair<int, int>> stack;  //@j
+                stack.push_back({r, c});  //@j
+                int size = 0;  //@k
+                while (!stack.empty()) {  //@l
+                    auto [i, j] = stack.back();  //@m
+                    stack.pop_back();  //@m
+                    size++;  //@n
+                    for (auto [di, dj] : DIRS) {  //@o
+                        int nr = i + di, nc = j + dj;  //@o
+                        if (nr >= 0 && nr < n && nc >= 0 && nc < n && grid[nr][nc] == 1 && !seen[nr][nc]) {  //@p
+                            seen[nr][nc] = true;  //@q
+                            stack.push_back({nr, nc});  //@r
+                        }
+                    }
+                }
+                best = max(best, size);  //@s
+                grid[r][c] = 0;  //@t
+            }
+        }
+        return best ? best : n * n;  //@u
+    }
+};
+```
+=== approach | Label the islands, then join their sizes | O(n²) | O(n²)
+The first pass replaces the 1s of each island by its own label (2, 3, ...) and records `size[label]`. The second pass visits each water cell and adds the sizes of the different labels next to it. `joined` prevents an island from being added twice. Water has label 0 with size 0, so it needs no special case. Every cell is flooded once and tested once.
+```python
+def largestIsland(grid):
+    n = len(grid)  #@a
+    size = {0: 0}  #@b
+    label = 2  #@c
+    best = 0  #@d
+    for r in range(n):  #@e
+        for c in range(n):  #@f
+            if grid[r][c] == 1:  #@g
+                grid[r][c] = label  #@h
+                cells = [(r, c)]  #@i
+                for i, j in cells:  #@j
+                    for nr, nc in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):  #@k
+                        if 0 <= nr < n and 0 <= nc < n and grid[nr][nc] == 1:  #@l
+                            grid[nr][nc] = label  #@m
+                            cells.append((nr, nc))  #@n
+                size[label] = len(cells)  #@o
+                best = max(best, size[label])  #@p
+                label += 1  #@q
+    for r in range(n):  #@r
+        for c in range(n):  #@s
+            if grid[r][c] == 0:  #@t
+                joined, total = set(), 1  #@u
+                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):  #@v
+                    if 0 <= nr < n and 0 <= nc < n and grid[nr][nc] not in joined:  #@w
+                        joined.add(grid[nr][nc])  #@x
+                        total += size[grid[nr][nc]]  #@y
+                best = max(best, total)  #@z
+    return best  #@end
+```
+```cpp
+class Solution {
+    static constexpr int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+public:
+    int largestIsland(vector<vector<int>>& grid) {
+        int n = grid.size();  //@a
+        unordered_map<int, int> size;  //@b
+        size[0] = 0;  //@b
+        int label = 2;  //@c
+        int best = 0;  //@d
+        for (int r = 0; r < n; r++) {  //@e
+            for (int c = 0; c < n; c++) {  //@f
+                if (grid[r][c] == 1) {  //@g
+                    grid[r][c] = label;  //@h
+                    vector<pair<int, int>> cells;  //@i
+                    cells.push_back({r, c});  //@i
+                    for (size_t k = 0; k < cells.size(); k++) {  //@j
+                        auto [i, j] = cells[k];  //@j
+                        for (auto [di, dj] : DIRS) {  //@k
+                            int nr = i + di, nc = j + dj;  //@k
+                            if (nr >= 0 && nr < n && nc >= 0 && nc < n && grid[nr][nc] == 1) {  //@l
+                                grid[nr][nc] = label;  //@m
+                                cells.push_back({nr, nc});  //@n
+                            }
+                        }
+                    }
+                    size[label] = cells.size();  //@o
+                    best = max(best, size[label]);  //@p
+                    label++;  //@q
+                }
+            }
+        }
+        for (int r = 0; r < n; r++) {  //@r
+            for (int c = 0; c < n; c++) {  //@s
+                if (grid[r][c] == 0) {  //@t
+                    unordered_set<int> joined;  //@u
+                    int total = 1;  //@u
+                    for (auto [dr, dc] : DIRS) {  //@v
+                        int nr = r + dr, nc = c + dc;  //@v
+                        if (nr >= 0 && nr < n && nc >= 0 && nc < n && !joined.count(grid[nr][nc])) {  //@w
+                            joined.insert(grid[nr][nc]);  //@x
+                            total += size[grid[nr][nc]];  //@y
+                        }
+                    }
+                    best = max(best, total);  //@z
+                }
+            }
+        }
+        return best;  //@end
+    }
+};
+```

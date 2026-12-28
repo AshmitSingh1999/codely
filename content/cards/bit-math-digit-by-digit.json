@@ -1,0 +1,42 @@
+{
+  "palindrome-number": {
+    "relates": "It is the plain form: remove digits with % 10 and // 10, push them onto a second number, and compare the two.",
+    "tests": "Whether you see that reversing only half of the digits is enough, and that this also avoids overflow.",
+    "trap": "Numbers that end in 0: with the half-reverse method, 10 leaves 0 and 1, and 1 // 10 equals 0, so it wrongly passes."
+  },
+  "reverse-integer": {
+    "relates": "It uses the pop-and-push loop of Palindrome Number on all digits, then adds a sign and a check that the result fits in 32 bits.",
+    "tests": "Whether you check the limit before multiplying by 10, instead of detecting the overflow after it has happened.",
+    "trap": "Checking too late in C++: reversing 1534236469 overflows an int during the multiplication, which is undefined behaviour, instead of returning 0."
+  },
+  "plus-one": {
+    "relates": "It works from the last digit like Palindrome Number, but the digits are already in an array, so only a carry of 1 has to travel left.",
+    "tests": "Whether you see that the loop can stop at the first digit below 9, because nothing further left will change.",
+    "trap": "All nines: [9, 9] turns into [0, 0], and a new leading 1 must be added to give [1, 0, 0]."
+  },
+  "add-binary": {
+    "relates": "It keeps the travelling carry of Plus One, but adds digits from two strings in base 2 and runs until both strings and the carry are finished.",
+    "tests": "Whether you write one loop that handles different lengths and the last carry, without a separate case for each.",
+    "trap": "Dropping the final carry: '11' + '1' must give '100', so the loop has to continue while the carry is 1."
+  },
+  "multiply-strings": {
+    "relates": "It keeps the total % base and carry step of Add Binary, but each digit pair adds its product at array index i+j+1.",
+    "tests": "Whether you can find the place value of a digit pair, so that all partial products share one array of size m + n.",
+    "trap": "Leading zeros: '0' times '52' fills the array with zeros, and must return '0', not '000' or an empty string."
+  },
+  "excel-sheet-column-title": {
+    "relates": "It removes digits by % and // like Palindrome Number, but in base 26 with digits 1 to 26, so n is reduced by 1 before each step.",
+    "tests": "Whether you notice that this number system has no zero, and can fix it with one subtraction instead of special cases.",
+    "trap": "Not subtracting first: 26 % 26 is 0, which has no letter, so 26 fails to become 'Z' and 52 to become 'AZ'."
+  },
+  "integer-to-roman": {
+    "relates": "It turns a number into symbols like Excel Sheet Column Title, but divides by a table of values from 1000 down instead of by one base.",
+    "tests": "Whether you move the special cases into the table, by adding 900, 400, 90, 40, 9 and 4, so the loop stays simple.",
+    "trap": "Leaving out the subtractive pairs: with only the seven basic symbols, 4 becomes 'IIII' and 9 becomes 'VIIII'."
+  },
+  "roman-to-integer": {
+    "relates": "It is the reverse of Integer to Roman: read symbols and add their values, but subtract a value when a larger one follows it.",
+    "tests": "Whether you find the single rule of comparing with the next symbol, instead of listing all six special pairs.",
+    "trap": "Adding every symbol: 'MCMXCIV' then gives 2216 instead of 1994, because C, X and I each stand before a larger symbol."
+  }
+}

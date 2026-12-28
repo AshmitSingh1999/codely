@@ -1,0 +1,138 @@
+=== meta
+{"entry": "numDistinct", "sample": ["aabab", "aab"], "view": {"s": ["a"], "t": ["b"], "dp": [["i", "j"], ["a", "j"], ["a", "b"], "j", "b"]}}
+=== summary
+Count the ways to delete letters from `s` so that exactly `t` is left. Two ways differ if they keep different positions of `s`, even though the resulting text is the same.
+=== spot
+Two strings, order kept, and "how many ways" instead of "how long". Each letter of `s` is a use-it-or-skip-it choice, which is 0/1 knapsack where the thing being filled is a prefix of `t`.
+=== hints
+- Take the last letter of `s`. You can always leave it out. When are you also allowed to use it, and which letter of `t` would it stand for?
+- The selections that use the letter and those that skip it do not overlap, so add their counts. Both leave a shorter `s` with either the same prefix of `t` or one letter less.
+- Keep one count per prefix length of `t`, starting with one way to form the empty prefix. Go through the letters of `s`. Wherever the letter equals the last letter of a prefix, add the count of the prefix that is one shorter. Update long prefixes before short ones so the same letter of `s` is not used twice.
+=== mistakes
+- Giving up the skip choice on a match. Equal letters do not force you to pair them; a later copy might be used instead. This is the difference from the longest common subsequence.
+- Updating the one-row version from left to right. If `t` has the same letter twice in a row, a single letter of `s` would fill both places.
+- Swapping the base cases. An empty `t` can be formed in one way from anything, while a non-empty `t` cannot be formed from an empty `s`.
+- Using signed `int` cells in C++. The answer fits, but counts for shorter prefixes of `t` can be far larger, and even `long long` is not guaranteed to hold them. `unsigned` arithmetic wraps, which leaves a final answer below 2³¹ exact.
+=== followups
+- Only ask whether `t` is a subsequence of `s` (LC 392): two pointers in O(m) time.
+- Count the different texts that can be formed from `s`, not positions (LC 940): remember the last occurrence of each letter to remove duplicates.
+- `s` arrives as a stream: the one-row version already processes it letter by letter without storing it.
+=== cases
+["rabbbit", "rabbit"] => 3
+["babgbag", "bag"] => 5
+["aabab", "aab"] => 4
+["abc", "abcd"] => 0
+["abc", "abc"] => 1
+["aaaa", "aa"] => 6
+["abc", "x"] => 0
+=== gen
+```python
+def gen(rng):
+    s = "".join(rng.choice("ab") for _ in range(rng.randint(1, 10)))
+    return [s, "".join(rng.choice("ab") for _ in range(rng.randint(1, 4)))]
+```
+=== approach | Plain recursion: skip or use the last letter | O(2ᵐ) | O(m)
+`ways(i, j)` counts the ways to form the first `j` letters of `t` from the first `i` letters of `s`. The last letter of `s` can always be skipped. If it equals the last letter of the prefix of `t`, it can also be used, and those ways are added. `a = i - 1` and `b = j - 1` are the positions of the two last letters.
+```python
+def numDistinct(s, t):
+    def ways(i, j):  #@a
+        if j == 0:  #@b
+            return 1  #@c
+        if i == 0:  #@d
+            return 0  #@e
+        a, b = i - 1, j - 1  #@f
+        count = ways(a, j)  #@g
+        if s[a] == t[b]:  #@h
+            count += ways(a, b)  #@i
+        return count  #@j
+
+    return ways(len(s), len(t))  #@k
+```
+```cpp
+class Solution {
+    int ways(int i, int j, const string& s, const string& t) {  //@a
+        if (j == 0)  //@b
+            return 1;  //@c
+        if (i == 0)  //@d
+            return 0;  //@e
+        int a = i - 1, b = j - 1;  //@f
+        int count = ways(a, j, s, t);  //@g
+        if (s[a] == t[b])  //@h
+            count += ways(a, b, s, t);  //@i
+        return count;  //@j
+    }
+
+public:
+    int numDistinct(string s, string t) {
+        return ways(s.size(), t.size(), s, t);  //@k
+    }
+};
+```
+=== approach | Table: prefix of s by prefix of t | O(m·n) | O(m·n)
+`dp[i][j]` is the number of ways to form the first `j` letters of `t` from the first `i` letters of `s`. Skipping copies the cell above, `(a, j)`. Using the letter adds the diagonal cell, `(a, b)`. Both come from the row above, because each letter of `s` is used at most once. The dry run highlights these cells. Column 0 is always 1: the empty text can be formed by deleting everything.
+```python
+def numDistinct(s, t):
+    m, n = len(s), len(t)  #@a
+    dp = [[0] * (n + 1) for _ in range(m + 1)]  #@b
+    dp[0][0] = 1  #@c
+    for i in range(1, m + 1):  #@d
+        dp[i][0] = 1  #@e
+        for j in range(1, n + 1):  #@f
+            a, b = i - 1, j - 1  #@g
+            dp[i][j] = dp[a][j]  #@h
+            if s[a] == t[b]:  #@i
+                dp[i][j] += dp[a][b]  #@j
+    return dp[m][n]  #@k
+```
+```cpp
+class Solution {
+public:
+    int numDistinct(string s, string t) {
+        int m = s.size(), n = t.size();  //@a
+        vector<vector<unsigned>> dp(m + 1, vector<unsigned>(n + 1, 0));  //@b
+        dp[0][0] = 1;  //@c
+        for (int i = 1; i <= m; i++) {  //@d
+            dp[i][0] = 1;  //@e
+            for (int j = 1; j <= n; j++) {  //@f
+                int a = i - 1, b = j - 1;  //@g
+                dp[i][j] = dp[a][j];  //@h
+                if (s[a] == t[b])  //@i
+                    dp[i][j] += dp[a][b];  //@j
+            }
+        }
+        return dp[m][n];  //@k
+    }
+};
+```
+=== approach | One row, right to left | O(m·n) | O(n)
+`dp[j]` is the number of ways to form the first `j` letters of `t` from the letters of `s` seen so far. Skipping needs no work, since the value simply stays. Using the letter adds `dp[b]`, which must still describe the letters before this one, so `j` runs from large to small. In the sample `t` starts with two equal letters: going the other way, the first `a` of `s` would immediately count as both.
+```python
+def numDistinct(s, t):
+    n = len(t)  #@a
+    dp = [0] * (n + 1)  #@b
+    dp[0] = 1  #@c
+    for a in range(len(s)):  #@d
+        for j in range(n, 0, -1):  #@e
+            b = j - 1  #@f
+            if s[a] == t[b]:  #@g
+                dp[j] += dp[b]  #@h
+    return dp[n]  #@i
+```
+```cpp
+class Solution {
+public:
+    int numDistinct(string s, string t) {
+        int n = t.size();  //@a
+        vector<unsigned> dp(n + 1, 0);  //@b
+        dp[0] = 1;  //@c
+        for (int a = 0; a < (int)s.size(); a++) {  //@d
+            for (int j = n; j > 0; j--) {  //@e
+                int b = j - 1;  //@f
+                if (s[a] == t[b])  //@g
+                    dp[j] += dp[b];  //@h
+            }
+        }
+        return dp[n];  //@i
+    }
+};
+```

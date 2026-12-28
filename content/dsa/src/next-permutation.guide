@@ -1,0 +1,108 @@
+=== meta
+{"entry": "nextPermutation", "sample": [[1, 3, 5, 4, 2]], "inplace": 0, "view": {"nums": ["i", "j", "best", "left", "right"]}}
+=== summary
+Rearrange an array in place into the arrangement that comes right after it in dictionary order. If it is already the last one, wrap around to the first, which is ascending order. Use only constant extra memory.
+=== spot
+You want the smallest possible increase. To increase an ordering as little as possible, keep the longest possible prefix unchanged and change something as far right as you can, much like adding one to a number.
+=== hints
+- Write out the arrangements of 1, 2, 3 in order and watch which positions change from one line to the next. Which part of the array tends to stay the same?
+- A tail in descending order is already as large as it can get, so nothing inside it can help. The number just before the longest descending tail is the one that must grow. By how much should it grow, and how should the numbers after it then be ordered?
+- Scan from the right for the first number smaller than its right neighbour. If it exists, scan from the right again for the first number larger than it, and swap the two. In either case, reverse the tail after that position, which turns it from descending into ascending order.
+=== mistakes
+- Swapping with the largest number in the tail. You need the smallest one that is still larger than the pivot; in a descending tail that is the first larger one from the right.
+- Using strict comparisons with duplicates. Equal neighbours are not an increase, so both scans must also step over equal values.
+- Leaving out the reversal after the swap. The result is larger, but not the next one.
+- Returning early when there is no pivot. The array must still be reversed to wrap around.
+=== followups
+- Previous permutation: reverse both comparisons and keep the rest.
+- Next larger number with the same digits (LC 556): the same steps on the digits, plus an overflow check, and no wrap-around.
+- The k-th permutation of 1..n (LC 60): do not step k times; pick each digit directly by dividing by factorials.
+- C++ has `std::next_permutation`, which does exactly this and returns false when it wraps around.
+=== cases
+[[1, 2, 3]] => [1, 3, 2]
+[[3, 2, 1]] => [1, 2, 3]
+[[1, 1, 5]] => [1, 5, 1]
+[[1, 5, 1]] => [5, 1, 1]
+[[2, 3, 1, 3, 3]] => [2, 3, 3, 1, 3]
+[[2, 2, 0, 4, 3, 1]] => [2, 2, 1, 0, 3, 4]
+[[7]] => [7]
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(0, 5) for _ in range(rng.randint(1, 7))]]
+```
+=== approach | Direct: find the change, then sort the tail | O(n²) | O(n) for the sorted copy in Python, O(log n) in C++
+Listing all n! arrangements would work in theory but is hopeless beyond a dozen numbers. Instead go from right to left and ask of each position whether some later number is larger. The first position with a yes takes the smallest such number, and everything after it is sorted. This is correct, but it does not use the fact that the tail is already in order.
+```python
+def nextPermutation(nums):
+    for i in range(len(nums) - 1, -1, -1):  #@a
+        best = -1  #@b
+        for j in range(i + 1, len(nums)):  #@c
+            if nums[j] > nums[i] and (best == -1 or nums[j] < nums[best]):  #@d
+                best = j  #@e
+        if best != -1:  #@f
+            nums[i], nums[best] = nums[best], nums[i]  #@g
+            nums[i + 1:] = sorted(nums[i + 1:])  #@h
+            return  #@i
+    nums.sort()  #@j
+```
+```cpp
+class Solution {
+public:
+    void nextPermutation(vector<int>& nums) {
+        for (int i = (int)nums.size() - 1; i >= 0; i--) {  //@a
+            int best = -1;  //@b
+            for (int j = i + 1; j < (int)nums.size(); j++) {  //@c
+                if (nums[j] > nums[i] && (best == -1 || nums[j] < nums[best]))  //@d
+                    best = j;  //@e
+            }
+            if (best != -1) {  //@f
+                swap(nums[i], nums[best]);  //@g
+                sort(nums.begin() + i + 1, nums.end());  //@h
+                return;  //@i
+            }
+        }
+        sort(nums.begin(), nums.end());  //@j
+    }
+};
+```
+=== approach | Pivot, swap, reverse | O(n) | O(1)
+Everything right of the pivot is in descending order, and this helps twice. The first larger number from the right is also the smallest larger one, and after the swap the tail is still descending, so reversing it sorts it. When there is no pivot, i ends at -1 and the same reversal handles the whole array.
+```python
+def nextPermutation(nums):
+    i = len(nums) - 2  #@a
+    while i >= 0 and nums[i] >= nums[i + 1]:  #@b
+        i -= 1  #@c
+    if i >= 0:  #@d
+        j = len(nums) - 1  #@e
+        while nums[j] <= nums[i]:  #@f
+            j -= 1  #@g
+        nums[i], nums[j] = nums[j], nums[i]  #@h
+    left, right = i + 1, len(nums) - 1  #@i
+    while left < right:  #@j
+        nums[left], nums[right] = nums[right], nums[left]  #@k
+        left += 1  #@l
+        right -= 1  #@m
+```
+```cpp
+class Solution {
+public:
+    void nextPermutation(vector<int>& nums) {
+        int i = (int)nums.size() - 2;  //@a
+        while (i >= 0 && nums[i] >= nums[i + 1])  //@b
+            i--;  //@c
+        if (i >= 0) {  //@d
+            int j = (int)nums.size() - 1;  //@e
+            while (nums[j] <= nums[i])  //@f
+                j--;  //@g
+            swap(nums[i], nums[j]);  //@h
+        }
+        int left = i + 1, right = (int)nums.size() - 1;  //@i
+        while (left < right) {  //@j
+            swap(nums[left], nums[right]);  //@k
+            left++;  //@l
+            right--;  //@m
+        }
+    }
+};
+```

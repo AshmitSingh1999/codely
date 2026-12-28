@@ -1,0 +1,59 @@
+{
+  "id": "dynamic-programming-interval-dp-choose-the-last-action",
+  "idea": "When you cut or remove something in the middle, the two sides can start to affect each other, which breaks the subproblems. Choosing which action splits the range cleanly repairs this. For cutting a stick it is the first cut: afterwards the two parts are separate. For bursting balloons it is the last balloon: until it bursts it stands between the two sides, so they never touch. In both cases dp[i][j] = best over k of dp[i][k] + dp[k][j] + cost(i, k, j), with i and j as fixed borders. Every order of actions has exactly one such k for the range, so trying them all misses nothing.",
+  "signals": [
+    "The order of actions changes the total cost: cutting, merging, bursting, multiplying",
+    "After one action the problem falls into a left range and a right range",
+    "n is small, at most about 100 to 500, so O(n^3) is acceptable",
+    "Neighbours change after a removal, and the cost depends on the neighbours"
+  ],
+  "not_when": [
+    "The pieces are independent and only the last one matters: use partition DP on prefixes, which has one index.",
+    "You may merge any two items, not only neighbours: use a heap, as in Huffman coding.",
+    "Players take turns removing items from the ends: use game DP. The range only shrinks at its ends and there is no inner k."
+  ],
+  "template": {
+    "python": "def interval_dp(p, cost, best):            # p: the border points; best: min or max\n    n = len(p)\n    dp = [[0] * n for _ in range(n)]       # dp[i][j]: all work strictly between i and j\n    for gap in range(2, n):                # short ranges first; gap 1 has nothing inside\n        for i in range(n - gap):\n            j = i + gap\n            result = None\n            for k in range(i + 1, j):      # the action that separates the two sides\n                total = dp[i][k] + dp[k][j] + cost(p[i], p[k], p[j])\n                result = total if result is None else best(result, total)\n            dp[i][j] = result\n    return dp[0][n - 1]\n\ndef cut_stick(n, cuts):                    # k: the first cut; it costs the current length\n    return interval_dp([0] + sorted(cuts) + [n], lambda a, b, c: c - a, min)\n\ndef burst_balloons(nums):                  # k: the last balloon; its neighbours are the borders\n    return interval_dp([1] + nums + [1], lambda a, b, c: a * b * c, max)\n\ndef matrix_chain(dims):                    # k: the last multiplication\n    return interval_dp(dims, lambda a, b, c: a * b * c, min)\n",
+    "cpp": "int intervalDp(const vector<int>& p, function<int(int, int, int)> cost, function<int(int, int)> best) {\n    int n = p.size();                      // p: the border points; best: min or max\n    vector<vector<int>> dp(n, vector<int>(n, 0));  // dp[i][j]: all work strictly between i and j\n    for (int gap = 2; gap < n; gap++) {    // short ranges first; gap 1 has nothing inside\n        for (int i = 0; i + gap < n; i++) {\n            int j = i + gap;\n            int result = 0;\n            for (int k = i + 1; k < j; k++) {  // the action that separates the two sides\n                int total = dp[i][k] + dp[k][j] + cost(p[i], p[k], p[j]);\n                result = k == i + 1 ? total : best(result, total);\n            }\n            dp[i][j] = result;\n        }\n    }\n    return dp[0][n - 1];\n}\n\nint smaller(int a, int b) { return min(a, b); }\nint larger(int a, int b) { return max(a, b); }\n\nint cutStick(int n, vector<int> cuts) {    // k: the first cut; it costs the current length\n    sort(cuts.begin(), cuts.end());\n    cuts.insert(cuts.begin(), 0);\n    cuts.push_back(n);\n    return intervalDp(cuts, [](int a, int b, int c) { return c - a; }, smaller);\n}\n\nint burstBalloons(vector<int> nums) {      // k: the last balloon; its neighbours are the borders\n    nums.insert(nums.begin(), 1);\n    nums.push_back(1);\n    return intervalDp(nums, [](int a, int b, int c) { return a * b * c; }, larger);\n}\n\nint matrixChain(const vector<int>& dims) { // k: the last multiplication\n    return intervalDp(dims, [](int a, int b, int c) { return a * b * c; }, smaller);\n}\n"
+  },
+  "template_notes": "Small example: a stick of length 7 with cuts at 1 and 3. The border points are 0, 1, 3, 7. The range 0 to 3 has one cut inside and costs 3; the range 1 to 7 costs 6. For the whole stick, cutting first at 1 costs 7 + 6 = 13, and cutting first at 3 costs 7 + 3 = 10. The answer is 10. Now balloons [3, 5], with borders added: 1, 3, 5, 1. If 3 bursts last, then 5 bursts first between 3 and 1 for 15, and 3 then earns 1 * 3 * 1 = 3, a total of 18. If 5 bursts last, 3 earns 1 * 3 * 5 = 15 and 5 earns 5, a total of 20. What varies: the cost, min or max, and whether k is the first or the last action. Ask yourself which action leaves two sides that no longer affect each other. What never varies: borders i and j, a middle k, and short ranges before long ones. Harder members add to the state. Strange Printer saves a print when two equal letters can share one stroke. Remove Boxes also needs the number of equal boxes waiting outside the range. Merging K piles at a time moves k in steps of K - 1.",
+  "pitfalls": [
+    "Choosing the first balloon to burst. The two sides then become neighbours, so they are not independent.",
+    "Looping i and j as if filling an ordinary table. dp[k][j] is a later row, so loop by length, or loop i down.",
+    "Forgetting the border values: 0 and n for the stick, 1 and 1 for the balloons.",
+    "Forgetting to sort the cuts. The range between two borders must hold exactly the cuts between them."
+  ],
+  "base": "minimum-cost-to-cut-a-stick",
+  "relations": [
+    {
+      "from": "minimum-cost-to-cut-a-stick",
+      "to": "burst-balloons",
+      "change": "k is the last action; maximise the product"
+    },
+    {
+      "from": "minimum-cost-to-cut-a-stick",
+      "to": "matrix-chain-multiplication",
+      "change": "cost is a product of three borders"
+    },
+    {
+      "from": "matrix-chain-multiplication",
+      "to": "minimum-score-triangulation-of-polygon",
+      "change": "same recurrence; borders are polygon corners"
+    },
+    {
+      "from": "minimum-cost-to-cut-a-stick",
+      "to": "minimum-cost-to-merge-stones",
+      "change": "join K piles: k steps by K-1"
+    },
+    {
+      "from": "minimum-cost-to-cut-a-stick",
+      "to": "strange-printer",
+      "change": "split range; equal letters save one print"
+    },
+    {
+      "from": "strange-printer",
+      "to": "remove-boxes",
+      "change": "extra state: equal boxes attached; squared score"
+    }
+  ]
+}

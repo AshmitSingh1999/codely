@@ -1,0 +1,128 @@
+=== meta
+{"entry": "isSymmetric", "types": ["tree"], "sample": [[5, 7, 7, 1, 4, 4, 1]]}
+=== summary
+Decide whether a binary tree is its own mirror image around a vertical line through the root, in both shape and values.
+=== spot
+You compare two subtrees with each other instead of examining one node at a time. When the question is "do these two trees match in some way?", write a recursion that takes two nodes.
+=== hints
+- Fold the tree along its centre line. Which node does the left child of the root land on? And that child's left child?
+- Outer nodes meet outer nodes, inner nodes meet inner nodes. So define what it means for two subtrees to mirror each other, rather than for one tree to be symmetric.
+- Two subtrees mirror each other when both are empty, or when both exist with equal values, the first one's left mirrors the second one's right, and the first one's right mirrors the second one's left. Start with the root's two children.
+=== mistakes
+- Checking that the left and right subtrees are each symmetric. They need to mirror each other, not themselves.
+- Pairing left with left and right with right. That tests whether the two are identical (LC 100).
+- Checking only that the inorder value list is a palindrome. Different shapes can give the same list: [1, 2, 2, 2, null, 2] passes that test but is not symmetric.
+- Reading a value before checking whether only one of the two nodes is missing.
+=== followups
+- Do it iteratively: keep a queue of node pairs and enqueue the outer pair and the inner pair.
+- Check whether two trees are the same (LC 100): the same recursion with straight pairing.
+- Generalise to trees with any number of children: compare the first child list with the second one reversed.
+=== cases
+[[1, 2, 2, 3, 4, 4, 3]] => true
+[[1, 2, 2, null, 3, null, 3]] => false
+[[1, 2, 2, null, 3, 3]] => true
+[[1, 2, 2, 2, null, 2]] => false
+[[1]] => true
+[[1, 2, 3]] => false
+[[1, 2]] => false
+=== gen
+```python
+def gen(rng):
+    def grow(depth):
+        if depth == 0 or rng.random() < 0.3:
+            return None
+        return [rng.randint(1, 2), grow(depth - 1), grow(depth - 1)]
+
+    def mirror(t):
+        return t and [t[0], mirror(t[2]), mirror(t[1])]
+
+    left = grow(3)
+    right = grow(3) if rng.random() < 0.3 else mirror(left)
+    if right and rng.random() < 0.35:
+        spot = rng.randint(0, 2)
+        right[spot] = 3 - right[0] if spot == 0 else grow(1)
+    level_order, queue = [], [[rng.randint(1, 3), left, right]]
+    while queue:
+        node = queue.pop(0)
+        level_order.append(node and node[0])
+        if node:
+            queue += [node[1], node[2]]
+    while level_order[-1] is None:
+        level_order.pop()
+    return [level_order]
+```
+=== approach | Write down both sides, then compare | O(n) | O(n)
+List the left subtree going left first and the right subtree going right first, with a marker for every missing child. The tree is symmetric when the two lists match. This is also linear, but it always reads the whole tree and stores all of it, even if the first pair already differs.
+```python
+def isSymmetric(root):
+    def record(node, left_first, path):  #@a
+        if node is None:  #@b
+            path.append("-")  #@c
+            return  #@d
+        path.append(str(node.val))  #@e
+        near, far = node.left, node.right  #@f
+        if not left_first:  #@g
+            near, far = far, near  #@h
+        record(near, left_first, path)  #@i
+        record(far, left_first, path)  #@j
+
+    left_path, right_path = [], []  #@k
+    record(root.left, True, left_path)  #@l
+    record(root.right, False, right_path)  #@m
+    return left_path == right_path  #@n
+```
+```cpp
+class Solution {
+    void record(TreeNode* node, bool leftFirst, vector<string>& path) {  //@a
+        if (!node) {  //@b
+            path.push_back("-");  //@c
+            return;  //@d
+        }
+        path.push_back(to_string(node->val));  //@e
+        TreeNode *near = node->left, *far = node->right;  //@f
+        if (!leftFirst)  //@g
+            swap(near, far);  //@h
+        record(near, leftFirst, path);  //@i
+        record(far, leftFirst, path);  //@j
+    }
+public:
+    bool isSymmetric(TreeNode* root) {
+        vector<string> leftPath, rightPath;  //@k
+        record(root->left, true, leftPath);  //@l
+        record(root->right, false, rightPath);  //@m
+        return leftPath == rightPath;  //@n
+    }
+};
+```
+=== approach | Recurse on mirrored pairs | O(n) | O(h)
+Compare each node directly with the one it folds onto, and stop at the first mismatch. Only the current path is on the call stack; `h` is the height of the tree.
+```python
+def isSymmetric(root):
+    def mirrors(a, b):  #@a
+        if a is None or b is None:  #@b
+            return a is b  #@c
+        if a.val != b.val:  #@d
+            return False  #@e
+        if not mirrors(a.left, b.right):  #@f
+            return False  #@g
+        return mirrors(a.right, b.left)  #@h
+
+    return mirrors(root.left, root.right)  #@i
+```
+```cpp
+class Solution {
+    bool mirrors(TreeNode* a, TreeNode* b) {  //@a
+        if (!a || !b)  //@b
+            return a == b;  //@c
+        if (a->val != b->val)  //@d
+            return false;  //@e
+        if (!mirrors(a->left, b->right))  //@f
+            return false;  //@g
+        return mirrors(a->right, b->left);  //@h
+    }
+public:
+    bool isSymmetric(TreeNode* root) {
+        return mirrors(root->left, root->right);  //@i
+    }
+};
+```

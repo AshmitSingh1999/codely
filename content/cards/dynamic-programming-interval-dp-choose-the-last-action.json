@@ -1,0 +1,37 @@
+{
+  "minimum-cost-to-cut-a-stick": {
+    "relates": "It is the plainest form: add the two stick ends as borders, and the cost of a range is simply its length.",
+    "tests": "Whether you index the dp by cuts and not by stick length, so a stick of length 1000000 is no problem.",
+    "trap": "Using the cuts unsorted: with [5, 1, 4], neighbours in the array are not the real ends of a piece."
+  },
+  "burst-balloons": {
+    "relates": "It keeps the borders and middle k of Minimum Cost to Cut a Stick, but k is the last balloon and coins are maximised.",
+    "tests": "Whether you reverse the order of thinking, because the first balloon to burst makes its two sides depend on each other.",
+    "trap": "Multiplying nums[k] by its original neighbours: when k bursts last, it stands next to the range borders i and j."
+  },
+  "matrix-chain-multiplication": {
+    "relates": "It has the range shape of Minimum Cost to Cut a Stick, but the price depends on k: dims[i] * dims[k] * dims[j].",
+    "tests": "Whether you identify the last multiplication as the split, so both sides are finished matrices with known sizes.",
+    "trap": "Mixing up matrices and dimensions: four dimensions describe three matrices, so dp over dimension points needs no extra borders."
+  },
+  "minimum-score-triangulation-of-polygon": {
+    "relates": "It is Matrix Chain Multiplication with corner values as dimensions: side (i, j) belongs to one triangle, whose third corner is k.",
+    "tests": "Whether you find the order in the geometry: fix one side and ask which triangle uses it.",
+    "trap": "Treating the polygon as circular: the closing side already joins corners 0 and n - 1, so one linear range is enough."
+  },
+  "minimum-cost-to-merge-stones": {
+    "relates": "It turns the cutting of Minimum Cost to Cut a Stick into merging, and joining K piles makes k move in steps of K - 1.",
+    "tests": "Whether you see that a range becomes one pile only when (length - 1) % (K - 1) is 0, and add its sum then.",
+    "trap": "Always returning a number: 4 piles with K = 3 can never become one, so the answer is -1."
+  },
+  "strange-printer": {
+    "relates": "It splits a range like Minimum Cost to Cut a Stick, but saves one print when two equal letters share a stroke.",
+    "tests": "Whether you see that one stroke can cover equal letters far apart, with the middle printed over it later.",
+    "trap": "Counting runs of equal letters: 'aba' has three runs but needs only two prints."
+  },
+  "remove-boxes": {
+    "relates": "Like Strange Printer it links equal items across a gap, but squared scores need a third index: equal boxes attached to the range.",
+    "tests": "Whether you notice that dp[i][j] is not enough, because the best choice depends on boxes waiting outside the range.",
+    "trap": "Removing runs from left to right: [1, 2, 1] then gives 3, but taking the 2 first gives 1 + 4 = 5."
+  }
+}

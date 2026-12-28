@@ -1,0 +1,32 @@
+{
+ "0-1-knapsack": {
+  "relates": "Plainest form: each item has a weight and a value, one capacity limits you, and every cell chooses between skip and take.",
+  "tests": "Whether you can define the state as items considered plus capacity left, and explain why one row must be filled from the right.",
+  "trap": "Looping capacity upwards in the one-row version: one item of weight 1 and value 10 with capacity 3 then gives 30 instead of 10."
+ },
+ "partition-equal-subset-sum": {
+  "relates": "Drops the values from 0/1 Knapsack: cells hold true or false, and the capacity to hit exactly is half the total.",
+  "tests": "Whether you reduce two groups to one: if some subset reaches total / 2, the remaining numbers do too.",
+  "trap": "Skipping the odd-total check: [1, 2] has total 3, half rounds down to 1, and the search wrongly returns true."
+ },
+ "last-stone-weight-ii": {
+  "relates": "Fills the same table of reachable sums as Partition Equal Subset Sum, then takes the largest sum s up to total / 2 and returns total - 2s.",
+  "tests": "Whether you see through the story: every smash order amounts to giving stones plus and minus signs, so you want two nearly equal groups.",
+  "trap": "Smashing the two heaviest each time, as in Last Stone Weight: [31, 26, 33, 21, 40] ends at 9, but 5 is possible."
+ },
+ "target-sum": {
+  "relates": "Keeps the exact-sum table of Partition Equal Subset Sum, but adds up counts instead of true or false, for the sum (total + target) / 2.",
+  "tests": "Whether you can do the algebra that turns plus and minus signs into choosing one subset with a fixed sum.",
+  "trap": "Stopping the inner loop at sum 1: for nums = [0] and target 0 there are 2 answers, +0 and -0, but you count 1."
+ },
+ "ones-and-zeroes": {
+  "relates": "Is 0/1 Knapsack with two capacities, m zeros and n ones; every string is worth 1 and uses some of both.",
+  "tests": "Whether you can add a second resource to the state without adding a dimension for the items.",
+  "trap": "Looping the ones limit upwards: a string like \"1\" has no zeros, so it reads its own updated row and is taken repeatedly."
+ },
+ "profitable-schemes": {
+  "relates": "Keeps the two-limit table of Ones and Zeroes, but counts ways, and its second dimension is a minimum profit, capped at minProfit.",
+  "tests": "Whether you know how to handle \"at least\": merge all profits of minProfit or more into one cell so the table stays small.",
+  "trap": "Skipping crimes whose profit exceeds the remaining need: with minProfit = 3 and a profit of 8, read from max(0, p - 8), not a negative index."
+ }
+}

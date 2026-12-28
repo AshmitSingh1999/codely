@@ -1,0 +1,52 @@
+{
+  "merge-two-sorted-lists": {
+    "relates": "It is the plainest form: a dummy, a tail, and one comparison that decides which existing node is linked next.",
+    "tests": "Whether you can keep pointer moves in the right order and finish cleanly when only one list is left.",
+    "trap": "Forgetting to link the leftover part: merging [1] with [2,3] then returns only [1]."
+  },
+  "add-two-numbers": {
+    "relates": "It keeps the dummy and tail from Merge Two Sorted Lists but appends a new node holding (a + b + carry) % 10.",
+    "tests": "Whether you handle unequal lengths and the carry in one loop instead of writing three separate loops.",
+    "trap": "Stopping when both lists end while the carry is still 1: [5] + [5] then returns [0] instead of [0,1]."
+  },
+  "add-two-numbers-ii": {
+    "relates": "It uses the digit-and-carry loop of Add Two Numbers, but stacks supply the low digits first and each result node goes in front.",
+    "tests": "Whether you can process a forward list from its end without reversing the input, by choosing a stack.",
+    "trap": "Appending results at the tail as in the first version: 7243 + 564 comes out as 7,0,8,7 instead of 7,8,0,7."
+  },
+  "partition-list": {
+    "relates": "It runs Merge Two Sorted Lists backwards: one input feeds two dummy-headed lists, which are joined at the end.",
+    "tests": "Whether you see that two tails give a stable split without swapping any values.",
+    "trap": "Leaving the larger list's tail linked: in [1,4,3,2,5,2] with x = 3, node 5 still points to the last 2, making a cycle."
+  },
+  "split-linked-list-in-parts": {
+    "relates": "It cuts one list into pieces like Partition List, but computed sizes choose the cut points, so no dummy is needed.",
+    "tests": "Whether you turn n and k into exact sizes, n // k plus one for the first n % k parts, before touching links.",
+    "trap": "Assuming every part has a node: [1,2,3] with k = 5 must return two empty parts at the end."
+  },
+  "remove-linked-list-elements": {
+    "relates": "It keeps the dummy from Merge Two Sorted Lists, but with one input the only decision is whether to keep or bypass the next node.",
+    "tests": "Whether you use a dummy to avoid special code for matching nodes at the head.",
+    "trap": "Moving prev after a deletion: on [7,7,7,7] with val 7, two of the four nodes survive."
+  },
+  "remove-duplicates-from-sorted-list": {
+    "relates": "It is Remove Linked List Elements where a node is bad if it equals the last kept node; the head always stays, so no dummy.",
+    "tests": "Whether you notice that sorted input puts all duplicates next to each other, so no set is needed.",
+    "trap": "Advancing after every deletion: [1,1,1] becomes [1,1], because the third node is never compared with the first."
+  },
+  "remove-duplicates-from-sorted-list-ii": {
+    "relates": "It scans runs like Remove Duplicates from Sorted List, but removes the entire run, so the head can disappear and a dummy is needed again.",
+    "tests": "Whether you can keep prev before a run until you know if the run has one node or several.",
+    "trap": "Keeping one copy or returning the old head: [1,1] must give an empty list."
+  },
+  "delete-node-in-a-linked-list": {
+    "relates": "It is a trick question next to Remove Linked List Elements: with no predecessor available, copy the next value here and bypass the next node.",
+    "tests": "Whether you separate deleting a value from deleting a node object, and can say why the tail case is impossible here.",
+    "trap": "Writing node = node.next, which only changes the local variable and leaves the list as it was."
+  },
+  "merge-in-between-linked-lists": {
+    "relates": "It bypasses nodes as in Remove Linked List Elements, but removes a range by position and links a whole second list into the gap.",
+    "tests": "Whether you save both borders of the gap, the node before a and the node after b, before changing links.",
+    "trap": "Resuming at node b instead of b + 1: with a = 3 and b = 4, the node at index 4 wrongly stays."
+  }
+}

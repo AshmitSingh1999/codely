@@ -1,0 +1,74 @@
+{
+  "id": "graphs-bfs-for-fewest-steps",
+  "idea": "BFS explores every state one move away, then every state two moves away, and so on. A state can therefore not be first reached late: if a shorter route existed, an earlier round would have found it. That is only true because every move costs the same. The skill is seeing the graph when none is drawn: a state can be a cell, a word, a lock code or an array index, and an edge is one legal move.",
+  "signals": [
+    "'Fewest moves', 'minimum number of steps' or 'shortest transformation', with every move costing 1",
+    "A start state, a goal state, and a rule that produces the next states",
+    "A maze, board, lock, word list or jumping game",
+    "The number of distinct states is small enough to visit all of them"
+  ],
+  "not_when": [
+    "Moves have different costs: Dijkstra, or a deque with 0-1 BFS when the costs are only 0 and 1.",
+    "You must list or count all routes, or the route has a memory of what it used: backtracking or DP.",
+    "The question is only whether the goal is reachable: DFS or Union-Find does it too, with no need for order."
+  ],
+  "template": {
+    "python": "def fewest_steps(start, goal, neighbours):\n    if start == goal:\n        return 0\n    seen = {start}\n    q = deque([(start, 0)])\n    while q:\n        state, steps = q.popleft()\n        for nxt in neighbours(state):\n            if nxt in seen:\n                continue\n            if nxt == goal:\n                return steps + 1       # first arrival is the shortest\n            seen.add(nxt)              # mark on adding, not on popping\n            q.append((nxt, steps + 1))\n    return -1\n\ndef lock_neighbours(code, dead):       # the only part that is about this question\n    out = []\n    for i in range(len(code)):\n        digit = int(code[i])\n        for move in (1, 9):            # 9 is one step back, modulo 10\n            nxt = code[:i] + str((digit + move) % 10) + code[i + 1:]\n            if nxt not in dead:\n                out.append(nxt)\n    return out\n",
+    "cpp": "int fewestSteps(const string& start, const string& goal,\n                const function<vector<string>(const string&)>& neighbours) {\n    if (start == goal)\n        return 0;\n    unordered_set<string> seen{start};\n    queue<pair<string, int>> q;\n    q.push({start, 0});\n    while (!q.empty()) {\n        auto [state, steps] = q.front(); q.pop();\n        for (const string& nxt : neighbours(state)) {\n            if (seen.count(nxt))\n                continue;\n            if (nxt == goal)\n                return steps + 1;      // first arrival is the shortest\n            seen.insert(nxt);          // mark on adding, not on popping\n            q.push({nxt, steps + 1});\n        }\n    }\n    return -1;\n}\n\nvector<string> lockNeighbours(const string& code, const unordered_set<string>& dead) {\n    vector<string> out;                // the only part that is about this question\n    for (int i = 0; i < (int)code.size(); i++) {\n        int digit = code[i] - '0';\n        for (int move : {1, 9}) {      // 9 is one step back, modulo 10\n            string nxt = code;\n            nxt[i] = '0' + (digit + move) % 10;\n            if (!dead.count(nxt))\n                out.push_back(nxt);\n        }\n    }\n    return out;\n}\n"
+  },
+  "template_notes": "Only neighbours() and the goal test change: eight directions, four wheel digits, one changed letter, i + arr[i] and i - arr[i], all stops of a bus. The loop never changes. Say what counts as a step before coding: some questions count cells or words, which is one more than the number of moves. If a whole group is mutually connected (same value, same bus route, same wildcard word), expand the group once and then discard it, or the edges become quadratic.",
+  "pitfalls": [
+    "Marking a state when it is popped instead of when it is added: the same state is queued many times and large inputs time out.",
+    "Forgetting the start: it may already be the goal, or it may be blocked (a wall, or a dead-end code).",
+    "Counting moves when the question wants cells or words. Word Ladder and Shortest Path in Binary Matrix both count the start.",
+    "Comparing a word with every other word: O(n^2 * L). Generate changed words, or bucket by wildcard such as h*t."
+  ],
+  "base": "shortest-path-in-binary-matrix",
+  "relations": [
+    {
+      "from": "shortest-path-in-binary-matrix",
+      "to": "nearest-exit-from-entrance-in-maze",
+      "change": "four directions; goal is any border cell"
+    },
+    {
+      "from": "shortest-path-in-binary-matrix",
+      "to": "minimum-knight-moves",
+      "change": "eight jump offsets on an unbounded board"
+    },
+    {
+      "from": "shortest-path-in-binary-matrix",
+      "to": "snakes-and-ladders",
+      "change": "neighbours are six dice rolls, then forced jump"
+    },
+    {
+      "from": "shortest-path-in-binary-matrix",
+      "to": "open-the-lock",
+      "change": "cells become strings; generate neighbours; skip dead ends"
+    },
+    {
+      "from": "open-the-lock",
+      "to": "minimum-genetic-mutation",
+      "change": "only strings in the bank are allowed"
+    },
+    {
+      "from": "minimum-genetic-mutation",
+      "to": "word-ladder",
+      "change": "full alphabet; count words instead of moves"
+    },
+    {
+      "from": "shortest-path-in-binary-matrix",
+      "to": "jump-game-iii",
+      "change": "indexes as nodes, two jumps; only reachability matters"
+    },
+    {
+      "from": "jump-game-iii",
+      "to": "jump-game-iv",
+      "change": "also jump to equal values; expand groups once"
+    },
+    {
+      "from": "jump-game-iv",
+      "to": "bus-routes",
+      "change": "groups are bus routes; count routes, not stops"
+    }
+  ]
+}

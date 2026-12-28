@@ -1,0 +1,17 @@
+{
+  "search-a-2d-matrix": {
+    "relates": "It is the strongest order: rows follow one another, so the matrix is one sorted list and plain binary search works.",
+    "tests": "Whether you turn one index into a cell with divmod, instead of writing two separate searches.",
+    "trap": "Dividing by the number of rows: position 5 in a 3 x 4 matrix is row 1, column 1, which needs division by 4."
+  },
+  "search-a-2d-matrix-ii": {
+    "relates": "Its rows overlap, so the single binary search of Search a 2D Matrix fails, and a staircase walk from the top-right corner replaces it.",
+    "tests": "Whether you find the corner from which each comparison rules out a whole row or column.",
+    "trap": "Reusing the flat search: [[1,4],[2,5]] unfolds to 1,4,2,5, and binary search for 2 misses it."
+  },
+  "count-negative-numbers-in-a-sorted-matrix": {
+    "relates": "It walks the staircase of Search a 2D Matrix II, but never stops early and adds the rest of a column at each negative.",
+    "tests": "Whether you count in blocks for O(m + n), instead of scanning cells or searching each row.",
+    "trap": "Copying the comparisons: here the rows and columns fall instead of rise. A zero is not negative either, so test < 0."
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "evaluate-reverse-polish-notation": {
+    "relates": "It is the plainest form: operators come after their numbers, so there is no priority to handle, only a stack.",
+    "tests": "Whether you know why postfix needs neither brackets nor priorities, and use the stack accordingly.",
+    "trap": "Recognising operators by the first character: '-11' is a number, not a minus sign."
+  },
+  "basic-calculator-ii": {
+    "relates": "It keeps the number stack of Evaluate Reverse Polish Notation, but reads infix text, so * and / are applied at once and + and - wait.",
+    "tests": "Whether you handle priority with one remembered operator, and can reduce the stack to two variables.",
+    "trap": "Floor division on a signed term in Python: in '14-3/2' the term is -3, and -3 // 2 gives -2, so 12 instead of 13."
+  },
+  "basic-calculator": {
+    "relates": "It swaps the priorities of Basic Calculator II for brackets: a stack keeps the result and the sign from outside each open bracket.",
+    "tests": "Whether you treat a bracket as 'pause, calculate the inside, continue', and handle a minus in front of a bracket.",
+    "trap": "Forgetting the saved sign on closing: '1-(2+3)' becomes 6 instead of -4."
+  },
+  "basic-calculator-iii": {
+    "relates": "It joins Basic Calculator's saved outer state with the priorities of * and /, so the outer terms and the waiting operator must be saved.",
+    "tests": "Whether you can combine two known solutions cleanly, by stack or recursion, without a new special case for each operator.",
+    "trap": "Adding a closed group as a new term: in '2*(3+4)' the 7 must go through the waiting *, giving 14 and not 9."
+  },
+  "number-of-atoms": {
+    "relates": "It uses the bracket stack of Basic Calculator, but each level holds a count per atom, and closing multiplies the inner counts.",
+    "tests": "Whether you separate reading the text (names, numbers) from combining the groups, and keep the output sorted.",
+    "trap": "Missing the default: in 'Mg(OH)2' neither Mg nor O has a number, so an absent number must mean 1."
+  },
+  "design-an-expression-tree-with-evaluate-function": {
+    "relates": "It reads tokens like Evaluate Reverse Polish Notation, but pushes tree nodes, so the calculation happens later in evaluate().",
+    "tests": "Whether you design an interface with one class per operation, so that a new operator needs no change to old code.",
+    "trap": "Putting one long if-chain for all operators into a single node class: this is what the follow-up asks you to avoid."
+  }
+}

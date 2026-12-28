@@ -1,0 +1,52 @@
+{
+ "daily-temperatures": {
+  "relates": "The plainest form: waiting days sit on a stack, and a warmer day pops each one and writes the distance.",
+  "tests": "Turning 'look right from every day' into 'who does today answer', and showing the nested loop is still O(n).",
+  "trap": "Popping equal temperatures: in [70, 70, 71] the first day must wait 2 days, but <= would record 1."
+ },
+ "next-greater-element-i": {
+  "relates": "Runs the Daily Temperatures stack over nums2, but saves the greater value itself in a map that nums1 then looks up.",
+  "tests": "Separating the work: solve every element of nums2 once in O(n), then answer each query in O(1).",
+  "trap": "Comparing neighbours inside nums1: only the order in nums2 matters, so for 4 in [1, 3, 4, 2] the answer is -1."
+ },
+ "next-greater-element-ii": {
+  "relates": "The Daily Temperatures loop run for 2n steps with index i % n, so later items can be answered from the start of the array.",
+  "tests": "Whether you simulate the circle by index instead of copying the array, and see that two passes are enough.",
+  "trap": "Making a single pass: in [1, 2, 1] the last 1 stays at -1, although wrapping round finds 2."
+ },
+ "next-greater-node-in-linked-list": {
+  "relates": "Daily Temperatures on list nodes: copy values to an array, or push (index, value) while walking, and store values, not distances.",
+  "tests": "Adapting a stack of indexes to input that has no random access and an unknown length.",
+  "trap": "Using -1 as the default: nodes without a greater successor expect 0, so [2, 1, 5] gives [5, 5, 0]."
+ },
+ "online-stock-span": {
+  "relates": "Turns Daily Temperatures to look left: pop days with a price at or below today's, and what remains is the previous greater price.",
+  "tests": "Compressing popped days into one stored span, so a stream is answered in O(1) amortised without keeping every price.",
+  "trap": "Adding 1 per pop instead of the popped span: in 100, 80, 60, 70, 60, 75 the last span is 4, not 3."
+ },
+ "number-of-visible-people-in-a-queue": {
+  "relates": "Uses the Daily Temperatures stack scanned from the right, but the answer is the number of pops plus one if someone taller remains.",
+  "tests": "Reading the pop count itself as the answer: popped people are visible now and hidden from everyone further left.",
+  "trap": "Leaving out the first taller person: in [5, 1, 2, 3, 10] the first person sees 1, 2, 3 and 10, which is 4."
+ },
+ "buildings-with-an-ocean-view": {
+  "relates": "Pops like Daily Temperatures, but ignores the pop events: the buildings still on the stack at the end are the answer.",
+  "tests": "Recognising stack survivors as 'nothing at least as tall to the right', which a right-to-left running maximum also finds.",
+  "trap": "Popping only shorter buildings: an equal one also blocks the view, so heights [2, 2] must return only index 1."
+ },
+ "car-fleet": {
+  "relates": "Like Buildings With an Ocean View after sorting by position: a car leads a fleet if its arrival time exceeds all times ahead.",
+  "tests": "Replacing a motion simulation with one number per car, the unobstructed arrival time.",
+  "trap": "Integer division of times: with target 10, position 6 at speed 3 takes 4/3, which truncates to 1 and wrongly merges with a car arriving at 1."
+ },
+ "132-pattern": {
+  "relates": "Scans from the right with the popping loop of Daily Temperatures; the stack holds '3' candidates and the largest popped value is the '2'.",
+  "tests": "Choosing which role to fix: keeping the best possible '2' reduces the test to one comparison for each '1'.",
+  "trap": "Popping equal values: in [1, 2, 2] that makes 2 a '2' under an equal '3', and wrongly returns true."
+ },
+ "maximum-width-ramp": {
+  "relates": "Mirrors Buildings With an Ocean View: the stack keeps new minimums from the left as start candidates, then a backward scan pops them.",
+  "tests": "Seeing why a popped start is finished: the scan goes from the right, so its first valid partner is the farthest.",
+  "trap": "Matching ends in a forward scan: in [6, 0, 8, 2, 1, 5] the 8 pops 0 early and loses the width 4 ending at 5."
+ }
+}

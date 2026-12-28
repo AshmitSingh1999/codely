@@ -1,0 +1,52 @@
+{
+ "climbing-stairs": {
+  "relates": "Plainest form: the last move was 1 or 2 steps, so the count is the sum of the two previous answers.",
+  "tests": "Whether you find the recurrence by asking about the last move, then reduce the table to two variables.",
+  "trap": "Setting the count for step 0 to 0: step 2 then comes out as 1 instead of 2, because standing still is one way."
+ },
+ "n-th-tribonacci-number": {
+  "relates": "Extends Climbing Stairs from two earlier values to three; the recurrence is given, so only the rolling window is left to write.",
+  "tests": "Whether you can roll three variables in the right order and return the given starting values directly.",
+  "trap": "Starting from 1, 1, 2 as in stair counting: the sequence begins 0, 1, 1, so T(3) is 2, not 4."
+ },
+ "pascals-triangle": {
+  "relates": "Adds two earlier answers like Climbing Stairs, but in two dimensions: each inner cell is the sum of two neighbours in the row above.",
+  "tests": "Whether you can build a 2D table row by row and treat the 1s at both ends as base cases.",
+  "trap": "Updating one row in place from the left: turning 1, 2, 1 into the next row gives 1, 3, 4, 1, because the new 3 is reused."
+ },
+ "decode-ways": {
+  "relates": "Is Climbing Stairs with conditions: a one-digit step needs a digit other than 0, and a two-digit step needs 10 to 26.",
+  "tests": "Whether you can keep a simple recurrence correct while some steps are forbidden, especially around zeros.",
+  "trap": "Checking only that the pair is at most 26: \"06\" passes that test, but it has no decoding, so the answer is 0."
+ },
+ "domino-and-tromino-tiling": {
+  "relates": "Asks how the last column was filled, like Climbing Stairs, but trominoes need a second state for a board with one cell sticking out.",
+  "tests": "Whether you add a state when one number per length cannot describe the shape of the edge.",
+  "trap": "Counting the half-filled column in one orientation only: for n = 3 you get 4 instead of 5, because the mirror image is missing."
+ },
+ "min-cost-climbing-stairs": {
+  "relates": "Keeps the two possible last moves of Climbing Stairs, but takes the cheaper one and adds its cost instead of adding counts.",
+  "tests": "Whether you define the state precisely: the cost to stand on step i, or the cost to pay and leave it.",
+  "trap": "Stopping on the last stair instead of past it: for [10, 15, 20] that costs 30, but the top is reached from stair 1 for 15."
+ },
+ "minimum-cost-for-tickets": {
+  "relates": "Takes the cheapest last step like Min Cost Climbing Stairs, but the steps are passes that cover 1, 7 or 30 days.",
+  "tests": "Whether you turn a pass into a look-back distance, and copy the previous day's cost on days without travel.",
+  "trap": "Looking back 6 days for the 7-day pass: a pass ending today covers today and 6 days before, so add its price to dp[day - 7]."
+ },
+ "house-robber": {
+  "relates": "Has two choices like Min Cost Climbing Stairs, but maximises: skip this house and keep dp[i-1], or take it and add dp[i-2].",
+  "tests": "Whether you can express \"no two neighbours\" as a single recurrence, instead of tracking which houses were taken.",
+  "trap": "Comparing even positions with odd positions: [2, 1, 1, 2] gives 3 both ways, but robbing the first and last house gives 4."
+ },
+ "house-robber-ii": {
+  "relates": "Runs House Robber twice, once without the first house and once without the last, because in a circle those two are neighbours.",
+  "tests": "Whether you break a circle into two straight cases instead of inventing a new recurrence.",
+  "trap": "With a single house such as [5], both shortened ranges are empty and you return 0; handle n = 1 separately."
+ },
+ "delete-and-earn": {
+  "relates": "Becomes House Robber after grouping: the value v earns v times its count, and taking it blocks v - 1 and v + 1.",
+  "tests": "Whether you can see a known problem behind a changed input, since the street of houses here is the number line.",
+  "trap": "Running House Robber on the sorted distinct values: for [2, 4] it blocks the 4 and returns 4, but both can be taken for 6."
+ }
+}

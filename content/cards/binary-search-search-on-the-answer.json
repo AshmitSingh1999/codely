@@ -1,0 +1,52 @@
+{
+ "koko-eating-bananas": {
+  "relates": "Plainest form: the check is one sum of rounded-up divisions, and a faster speed never needs more hours.",
+  "tests": "Whether you notice that verifying a speed is easy and the answers go no, no, yes, yes, so you search speeds, not piles.",
+  "trap": "Dividing the total by the speed: piles [1, 1, 1, 1] at speed 2 take 4 hours, not 2, because each pile is rounded up separately."
+ },
+ "find-the-smallest-divisor-given-a-threshold": {
+  "relates": "Is Koko Eating Bananas with new names: the divisor is the speed, the threshold is the hour limit, and the rounded-up sum is identical.",
+  "tests": "Whether you recognise a problem you have already solved once the story about piles and hours is removed.",
+  "trap": "Rounding only the total: [1, 2, 5, 9] divided by 3 gives 6, but rounding each number gives 1 + 1 + 2 + 3 = 7."
+ },
+ "minimum-speed-to-arrive-on-time": {
+  "relates": "Sums travel times like Koko Eating Bananas, except that the last ride is not rounded up and some inputs have no answer.",
+  "tests": "Whether you adapt a known check to one exception and test for impossibility: all rides but the last take at least an hour each.",
+  "trap": "Rounding up the last ride too: dist = [1, 3, 2] with hour = 2.7 then looks impossible, although speed 3 arrives in 2.67 hours."
+ },
+ "minimum-limit-of-balls-in-a-bag": {
+  "relates": "Keeps the per-item rounding of Koko Eating Bananas, but a bag of x balls costs ceil(x / limit) - 1 splits, checked against maxOperations.",
+  "tests": "Whether you stop simulating splits and ask how many a given limit would need, which is a formula per bag.",
+  "trap": "Counting x // limit splits: 9 balls with limit 3 need 2 splits into 3, 3, 3, not 3 splits."
+ },
+ "minimum-number-of-days-to-make-m-bouquets": {
+  "relates": "Searches days the way Koko Eating Bananas searches speeds, but the check scans the garden for runs of k adjacent bloomed flowers.",
+  "tests": "Whether you see that waiting longer only adds bloomed flowers, so a day that works stays working.",
+  "trap": "Counting bloomed flowers without resetting at a gap: in [1, 10, 1] with k = 2, two flowers bloom on day 1 but they are not adjacent."
+ },
+ "capacity-to-ship-packages-within-d-days": {
+  "relates": "Keeps the search of Koko Eating Bananas, but the check becomes a greedy pass: fill each day in order until the next package does not fit.",
+  "tests": "Whether you can justify the greedy check: with a fixed capacity, filling each day as far as possible never uses more days.",
+  "trap": "Starting the search at 1: for weights [5, 1] and 3 days, the greedy pass accepts capacity 1, which cannot carry the 5."
+ },
+ "split-array-largest-sum": {
+  "relates": "Is the same code as Capacity To Ship Packages Within D Days: the k parts are the days and the largest part sum is the capacity.",
+  "tests": "Whether you read \"minimise the largest\" as a search over limits, instead of going straight to O(k * n^2) dynamic programming.",
+  "trap": "Accepting a limit only when it needs exactly k parts: a larger limit needs fewer, and a part can always be cut further."
+ },
+ "allocate-minimum-pages": {
+  "relates": "Is Split Array Largest Sum about books and students, with one extra rule: every student gets a book, so too many students is impossible.",
+  "tests": "Whether you reuse the greedy partition check and ask about the case that has no valid answer.",
+  "trap": "Skipping the test for students > books: with books [10, 20] and 3 students you must return -1, but the search returns 20."
+ },
+ "magnetic-force-between-two-balls": {
+  "relates": "Keeps a greedy check like Capacity To Ship Packages Within D Days, but wants the largest gap that works: place a ball whenever the gap allows it.",
+  "tests": "Whether you can turn the template around for \"maximise the minimum\", where small values work and large ones fail.",
+  "trap": "Rounding mid down with lo = mid: once the range is [2, 3], mid is 2 every time and the loop never ends."
+ },
+ "maximum-value-at-a-given-index-in-a-bounded-array": {
+  "relates": "Looks for the largest value that works like Magnetic Force Between Two Balls, but the check is a formula: the smallest sum of a pyramid with that peak.",
+  "tests": "Whether you see that the cheapest array falls by 1 on each side of the peak down to 1, and can add that up in O(1).",
+  "trap": "Forgetting the 1s beyond the slope: with n = 4, index = 2, peak 2, the array is 1, 1, 2, 1 with sum 5, not 4."
+ }
+}

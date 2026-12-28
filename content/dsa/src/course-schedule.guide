@@ -1,0 +1,147 @@
+=== meta
+{"entry": "canFinish", "sample": [4, [[1, 0], [2, 1], [3, 1], [1, 3]]], "view": {"needs": ["course", "before"], "state": ["course", "before", "start"], "done": ["course", "before"]}}
+=== summary
+There are numCourses courses, numbered from 0. Each pair [a, b] says that b must be finished before a. Decide whether it is possible to finish all the courses.
+=== spot
+"X must come before Y" rules form a directed graph. The rules can all be met exactly when that graph has no cycle, so this is cycle detection, not ordering.
+=== hints
+- Look for the smallest set of rules that makes the task impossible. What shape do they form when you draw an arrow for each rule?
+- Follow the arrows from a course to what it needs. If you come back to a course that is still on your current trail, those courses wait for each other for ever. Meeting a course that you finished checking earlier is harmless.
+- Give each course one of three states: not visited, on the current trail, or finished. Run a DFS from every unvisited course. Mark it as on the trail, check everything it needs, then mark it finished. Reaching a course that is on the trail means there is a cycle, so the answer is no.
+=== mistakes
+- Using a single "visited" flag. Two courses may need the same earlier course; reaching it twice is not a cycle. You must tell "on the trail" from "finished".
+- Starting only from course 0. The graph may have several separate parts, and the cycle may be in any of them.
+- Mixing up the direction of a pair in the ordering version. For a yes/no cycle check the direction does not matter, but it must be the same for every pair.
+- Recursion depth: a chain of 2,000 courses is deeper than Python's default limit of 1,000. Raise the limit or use the queue method.
+=== followups
+- Return a valid order (LC 210): record courses as they finish, or use the queue method (Kahn).
+- Fewest terms when any number of courses fit in one (LC 1136): process the queue level by level, or find the longest chain.
+- Rules are added one at a time and you must reject the first one that creates a cycle: before adding "b before a", check whether b can already be reached from a in the "comes before" graph.
+- Answer many "is a needed before b" queries (LC 1462): compute reachability for all pairs once.
+=== cases
+[4, [[1, 0], [2, 1], [3, 1], [1, 3]]] => false
+[2, [[1, 0]]] => true
+[2, [[1, 0], [0, 1]]] => false
+[1, []] => true
+[4, [[1, 0], [2, 0], [3, 1], [3, 2]]] => true
+[5, [[1, 0], [3, 2], [4, 3], [2, 4]]] => false
+[3, [[0, 1], [1, 2]]] => true
+[3, [[0, 1], [0, 2], [1, 2]]] => true
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(1, 7)
+    pairs = [[a, b] for a in range(n) for b in range(n) if a != b]
+    if rng.random() < 0.4:
+        rank = list(range(n))
+        rng.shuffle(rank)
+        pairs = [[a, b] for a, b in pairs if rank[b] < rank[a]]
+    return [n, rng.sample(pairs, min(len(pairs), rng.randint(0, n + 2)))]
+```
+=== approach | Repeated rounds: take whatever is possible | O(V·(V + E)) | O(V)
+Act like a student. In each round, find the courses that still wait for an unfinished one, and finish all the others. If a round finishes nothing new, the rest are stuck in or behind a cycle. Each round reads every rule again, and one long chain of courses needs V rounds.
+```python
+def canFinish(numCourses, prerequisites):
+    done = [False] * numCourses  #@a
+    left = numCourses  #@b
+    while left > 0:  #@c
+        blocked = [False] * numCourses  #@d
+        for course, before in prerequisites:  #@e
+            if not done[before]:  #@f
+                blocked[course] = True  #@g
+        progress = False  #@h
+        for course in range(numCourses):  #@i
+            if not done[course] and not blocked[course]:  #@j
+                done[course] = True  #@k
+                left -= 1  #@l
+                progress = True  #@m
+        if not progress:  #@n
+            return False  #@o
+    return True  #@p
+```
+```cpp
+class Solution {
+public:
+    bool canFinish(int numCourses, vector<vector<int>>& prerequisites) {
+        vector<bool> done(numCourses, false);  //@a
+        int left = numCourses;  //@b
+        while (left > 0) {  //@c
+            vector<bool> blocked(numCourses, false);  //@d
+            for (auto& rule : prerequisites) {  //@e
+                if (!done[rule[1]])  //@f
+                    blocked[rule[0]] = true;  //@g
+            }
+            bool progress = false;  //@h
+            for (int course = 0; course < numCourses; course++) {  //@i
+                if (!done[course] && !blocked[course]) {  //@j
+                    done[course] = true;  //@k
+                    left--;  //@l
+                    progress = true;  //@m
+                }
+            }
+            if (!progress)  //@n
+                return false;  //@o
+        }
+        return true;  //@p
+    }
+};
+```
+=== approach | DFS with three states | O(V + E) | O(V + E)
+`state` is 0 for not visited, 1 for on the current trail and 2 for finished. `clear(course)` tells whether everything the course needs can be completed. Meeting a 1 means the trail has returned to itself. Meeting a 2 saves work, because that course has already been proved safe. Every course is expanded once and every rule is followed once.
+```python
+def canFinish(numCourses, prerequisites):
+    needs = [[] for _ in range(numCourses)]  #@a
+    for course, before in prerequisites:  #@b
+        needs[course].append(before)  #@c
+    state = [0] * numCourses  #@d
+
+    def clear(course):  #@e
+        if state[course] == 1:  #@f
+            return False  #@g
+        if state[course] == 2:  #@h
+            return True  #@i
+        state[course] = 1  #@j
+        for before in needs[course]:  #@k
+            if not clear(before):  #@l
+                return False  #@m
+        state[course] = 2  #@n
+        return True  #@o
+
+    for start in range(numCourses):  #@p
+        if not clear(start):  #@q
+            return False  #@r
+    return True  #@s
+```
+```cpp
+class Solution {
+    vector<vector<int>> needs;
+    vector<int> state;
+
+    bool clear(int course) {  //@e
+        if (state[course] == 1)  //@f
+            return false;  //@g
+        if (state[course] == 2)  //@h
+            return true;  //@i
+        state[course] = 1;  //@j
+        for (int before : needs[course]) {  //@k
+            if (!clear(before))  //@l
+                return false;  //@m
+        }
+        state[course] = 2;  //@n
+        return true;  //@o
+    }
+
+public:
+    bool canFinish(int numCourses, vector<vector<int>>& prerequisites) {
+        needs.assign(numCourses, {});  //@a
+        for (auto& rule : prerequisites)  //@b
+            needs[rule[0]].push_back(rule[1]);  //@c
+        state.assign(numCourses, 0);  //@d
+        for (int start = 0; start < numCourses; start++) {  //@p
+            if (!clear(start))  //@q
+                return false;  //@r
+        }
+        return true;  //@s
+    }
+};
+```

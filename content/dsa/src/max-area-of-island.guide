@@ -1,0 +1,134 @@
+=== meta
+{"entry": "maxAreaOfIsland", "sample": [[[0, 1, 1], [0, 1, 0], [1, 0, 0]]], "view": {"grid": [["r", "c"], ["i", "j"], ["nr", "nc"]]}}
+=== summary
+In a grid of 0 (water) and 1 (land), an island is a group of land cells joined up, down, left or right. Return the number of cells in the biggest island, or 0 if there is no land.
+=== spot
+This asks for a measurement of each connected group, not just the number of groups. That is the island flood with a return value: every visit reports how much land it found.
+=== hints
+- Stand on one land cell. Its island is this cell plus whatever can be reached through its four neighbours. How do you avoid counting a cell twice when two routes lead to it?
+- Let the flood answer a question: "how much unseen land can be reached from here?" Water, the outside of the grid and land already used all answer 0.
+- Scan every cell and ask that question. On land, mark the cell as used first, then answer 1 plus the answers of the four neighbours. Keep the largest answer from the scan.
+=== mistakes
+- Visiting the neighbours before marking the current cell. Two neighbouring land cells then call each other for ever.
+- Using a shared counter and forgetting to reset it for each island, which adds islands together.
+- Reading the cell before checking the borders. In Python, index -1 silently reads the opposite edge instead of failing.
+=== followups
+- You may change one water cell to land (LC 827): number the islands, store their sizes, then test each water cell.
+- Count different island shapes (LC 694): record the path of the flood relative to its first cell.
+- Very large islands overflow the call stack: use the version with an explicit stack.
+- Perimeter instead of area (LC 463): count the sides where land meets water or the border; no flood is needed.
+=== cases
+[[[0, 1, 1], [0, 1, 0], [1, 0, 0]]] => 3
+[[[0, 0], [0, 0]]] => 0
+[[[1]]] => 1
+[[[1, 1, 1], [1, 1, 1]]] => 6
+[[[1, 0, 1], [0, 1, 0], [1, 0, 1]]] => 1
+[[[1, 1, 0, 1, 1, 1, 0, 1]]] => 3
+[[[1, 1, 1], [0, 0, 1], [1, 1, 1]]] => 7
+=== gen
+```python
+def gen(rng):
+    m, n, p = rng.randint(1, 5), rng.randint(1, 5), rng.choice([0.3, 0.5, 0.7])
+    return [[[1 if rng.random() < p else 0 for _ in range(n)] for _ in range(m)]]
+```
+=== approach | Explicit stack and a visited grid | O(m·n) | O(m·n)
+There is no slower version worth learning here, so this is a different valid approach first. It uses the same flood without recursion and leaves the input unchanged. It is longer, but it is the one to choose when an island may have many thousands of cells.
+```python
+def maxAreaOfIsland(grid):
+    m, n = len(grid), len(grid[0])  #@a
+    seen = [[False] * n for _ in range(m)]  #@b
+    best = 0  #@c
+    for r in range(m):  #@d
+        for c in range(n):  #@e
+            if grid[r][c] == 0 or seen[r][c]:  #@f
+                continue  #@g
+            seen[r][c] = True  #@h
+            stack = [(r, c)]  #@i
+            size = 0  #@j
+            while stack:  #@k
+                i, j = stack.pop()  #@l
+                size += 1  #@m
+                for nr, nc in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):  #@n
+                    if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] == 1 and not seen[nr][nc]:  #@o
+                        seen[nr][nc] = True  #@p
+                        stack.append((nr, nc))  #@q
+            best = max(best, size)  #@r
+    return best  #@s
+```
+```cpp
+class Solution {
+    static constexpr int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+public:
+    int maxAreaOfIsland(vector<vector<int>>& grid) {
+        int m = grid.size(), n = grid[0].size();  //@a
+        vector<vector<bool>> seen(m, vector<bool>(n, false));  //@b
+        int best = 0;  //@c
+        for (int r = 0; r < m; r++) {  //@d
+            for (int c = 0; c < n; c++) {  //@e
+                if (grid[r][c] == 0 || seen[r][c])  //@f
+                    continue;  //@g
+                seen[r][c] = true;  //@h
+                vector<pair<int, int>> stack;  //@i
+                stack.push_back({r, c});  //@i
+                int size = 0;  //@j
+                while (!stack.empty()) {  //@k
+                    auto [i, j] = stack.back();  //@l
+                    stack.pop_back();  //@l
+                    size++;  //@m
+                    for (auto [di, dj] : DIRS) {  //@n
+                        int nr = i + di, nc = j + dj;  //@n
+                        if (nr >= 0 && nr < m && nc >= 0 && nc < n && grid[nr][nc] == 1 && !seen[nr][nc]) {  //@o
+                            seen[nr][nc] = true;  //@p
+                            stack.push_back({nr, nc});  //@q
+                        }
+                    }
+                }
+                best = max(best, size);  //@r
+            }
+        }
+        return best;  //@s
+    }
+};
+```
+=== approach | Recursive flood that returns the area | O(m·n) | O(m·n)
+`area(r, c)` returns the amount of unused land reachable from a cell and turns it into water on the way. All the stopping rules are in one test at the top, so the four calls need no checks. Each land cell is counted by exactly one call. The space is the call stack, which can hold every cell in the worst case.
+```python
+def maxAreaOfIsland(grid):
+    m, n = len(grid), len(grid[0])  #@a
+
+    def area(r, c):  #@b
+        if r < 0 or r == m or c < 0 or c == n or grid[r][c] == 0:  #@c
+            return 0  #@d
+        grid[r][c] = 0  #@e
+        return 1 + area(r + 1, c) + area(r - 1, c) + area(r, c + 1) + area(r, c - 1)  #@f
+
+    best = 0  #@g
+    for i in range(m):  #@h
+        for j in range(n):  #@i
+            best = max(best, area(i, j))  #@j
+    return best  #@k
+```
+```cpp
+class Solution {
+    int area(vector<vector<int>>& grid, int r, int c) {  //@b
+        int m = grid.size(), n = grid[0].size();
+        if (r < 0 || r == m || c < 0 || c == n || grid[r][c] == 0)  //@c
+            return 0;  //@d
+        grid[r][c] = 0;  //@e
+        return 1 + area(grid, r + 1, c) + area(grid, r - 1, c) + area(grid, r, c + 1) + area(grid, r, c - 1);  //@f
+    }
+
+public:
+    int maxAreaOfIsland(vector<vector<int>>& grid) {
+        int m = grid.size(), n = grid[0].size();  //@a
+        int best = 0;  //@g
+        for (int i = 0; i < m; i++) {  //@h
+            for (int j = 0; j < n; j++) {  //@i
+                best = max(best, area(grid, i, j));  //@j
+            }
+        }
+        return best;  //@k
+    }
+};
+```

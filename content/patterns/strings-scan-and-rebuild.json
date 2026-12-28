@@ -1,0 +1,64 @@
+{
+  "id": "strings-scan-and-rebuild",
+  "idea": "Walk through the string once with an index, find where the current group ends, handle that group, and jump to its end. A group is whatever the question makes it: a word, a run of equal letters, or a letter with its marker. Each jump starts where the last group ended, so every character belongs to exactly one group, nothing is missed, and the scan is O(n) even with a loop inside a loop. Collect the output in a list or buffer and join it at the end, because adding to an immutable string copies it every time.",
+  "signals": [
+    "Produce a new string by simple rules from the old one",
+    "Work with words, or with runs of equal letters",
+    "Compare strings position by position and stop at the first difference",
+    "No search or optimisation: the difficulty is in the indexes and the edges"
+  ],
+  "not_when": [
+    "Later characters can cancel or change earlier output, as with brackets or backspaces: use a stack.",
+    "The input follows a long set of format rules, such as numbers with signs and exponents: use a parser with one helper for each rule.",
+    "You look for the longest or shortest part with some property: use a sliding window."
+  ],
+  "template": {
+    "python": "def compress_runs(s):                      # \"aaabcc\" -> \"a3bc2\"\n    out = []\n    i = 0\n    while i < len(s):\n        j = i\n        while j < len(s) and s[j] == s[i]: # j stops just after the group\n            j += 1\n        out.append(s[i])                   # handle the group s[i:j]\n        if j - i > 1:\n            out.append(str(j - i))\n        i = j                              # the next group starts here\n    return \"\".join(out)\n\ndef reverse_words(s):                      # the same scan; a group is a word\n    words = []\n    i = 0\n    while i < len(s):\n        if s[i] == \" \":                    # spaces belong to no group\n            i += 1\n            continue\n        j = i\n        while j < len(s) and s[j] != \" \":\n            j += 1\n        words.append(s[i:j])\n        i = j\n    words.reverse()\n    return \" \".join(words)\n",
+    "cpp": "string compressRuns(const string& s) {     // \"aaabcc\" -> \"a3bc2\"\n    string out;                            // appending to a C++ string is cheap\n    size_t i = 0;\n    while (i < s.size()) {\n        size_t j = i;\n        while (j < s.size() && s[j] == s[i])   // j stops just after the group\n            j++;\n        out += s[i];                       // handle the group [i, j)\n        if (j - i > 1)\n            out += to_string(j - i);\n        i = j;                             // the next group starts here\n    }\n    return out;\n}\n\nstring reverseWords(const string& s) {     // the same scan; a group is a word\n    vector<string> words;\n    size_t i = 0;\n    while (i < s.size()) {\n        if (s[i] == ' ') {                 // spaces belong to no group\n            i++;\n            continue;\n        }\n        size_t j = i;\n        while (j < s.size() && s[j] != ' ')\n            j++;\n        words.push_back(s.substr(i, j - i));\n        i = j;\n    }\n    reverse(words.begin(), words.end());\n    string out;\n    for (size_t w = 0; w < words.size(); w++)\n        out += (w ? \" \" : \"\") + words[w];\n    return out;\n}\n"
+  },
+  "template_notes": "Small example: 'aaabcc'. With i = 0, j stops at 3, so write 'a3' and jump to 3. The run 'b' ends at 4 and has length 1, so write only 'b'. The last run ends when j reaches the end of the string, so it is written by the same code as the others: 'a3bc2'. That is the benefit of i and j. A loop that compares each letter with the previous one must remember to write the last group after the loop. What varies: what ends a group, and what you write for it. Count and Say writes the count first, always, and feeds its output back in n - 1 times. Zigzag keeps one buffer per row and moves a row number up and down instead of finding groups. What never varies: the index only moves forward, and output goes to a buffer. When the answer must be written into the input array, use a separate write index. It never passes the read index, because the text for a group is never longer than the group.",
+  "pitfalls": [
+    "With a 'compare with previous' loop, forgetting to write the last group after the loop.",
+    "Building the result with s = s + ch in a loop, which can take O(n^2) because each step copies the string.",
+    "Reading s[j] before checking j < len(s).",
+    "Writing a count of 1, or writing 12 as one character: a count of two digits needs two characters."
+  ],
+  "base": "reverse-words-in-a-string",
+  "relations": [
+    {
+      "from": "reverse-words-in-a-string",
+      "to": "string-compression",
+      "change": "groups are equal letters; write in place"
+    },
+    {
+      "from": "string-compression",
+      "to": "count-and-say",
+      "change": "count goes first; repeat on own output"
+    },
+    {
+      "from": "reverse-words-in-a-string",
+      "to": "decrypt-string-from-alphabet-to-integer-mapping",
+      "change": "group length: look ahead for '#'"
+    },
+    {
+      "from": "reverse-words-in-a-string",
+      "to": "zigzag-conversion",
+      "change": "send letters to row buffers, then join"
+    },
+    {
+      "from": "reverse-words-in-a-string",
+      "to": "longest-common-prefix",
+      "change": "no rebuild: compare columns, stop at mismatch"
+    },
+    {
+      "from": "longest-common-prefix",
+      "to": "remove-palindromic-subsequences",
+      "change": "compare mirrored letters; answer is at most 2"
+    },
+    {
+      "from": "reverse-words-in-a-string",
+      "to": "number-of-ways-to-split-a-string",
+      "change": "only count ones; multiply the cut choices"
+    }
+  ]
+}

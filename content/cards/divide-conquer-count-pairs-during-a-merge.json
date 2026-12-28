@@ -1,0 +1,27 @@
+{
+  "count-inversions": {
+    "relates": "It is the plainest form: the counted condition a > b is exactly the merge order, so counting fits inside the merge.",
+    "tests": "Whether you see that a right item taken early forms a pair with every left item still waiting, all counted at once.",
+    "trap": "Counting ties: in [2, 2] the merge must take the left item first, or equal values are counted as an inversion."
+  },
+  "count-of-smaller-numbers-after-self": {
+    "relates": "It counts the same pairs as Count Inversions, but keeps one total per item, so indexes are sorted instead of values.",
+    "tests": "Whether you keep each count attached to its original position while the merge moves items around.",
+    "trap": "Storing counts by value: in [5, 2, 5, 1] the two 5s need different answers, 2 and 1."
+  },
+  "reverse-pairs": {
+    "relates": "It keeps the two sorted halves of Count Inversions, but nums[i] > 2 * nums[j] is not the merge order, so counting runs separately.",
+    "tests": "Whether you separate counting from merging once the condition stops matching the sort order.",
+    "trap": "Computing 2 * nums[j] in a C++ int: the value 2147483647 overflows, so use long long."
+  },
+  "count-of-range-sum": {
+    "relates": "It runs the separate counting pass of Reverse Pairs on prefix sums, with two pointers marking differences between lower and upper.",
+    "tests": "Whether you translate a subarray sum into a difference of two prefix sums, with the earlier one subtracted.",
+    "trap": "Leaving out the prefix sum 0 at the front: [5] with range 5 to 5 then gives 0 instead of 1."
+  },
+  "global-and-local-inversions": {
+    "relates": "It needs no merge from Count Inversions: the two totals match exactly when no inversion joins items two or more apart.",
+    "tests": "Whether you replace counting with a condition: since nums is a permutation, each value may move at most one place.",
+    "trap": "Counting every global inversion with two loops: this is O(n^2), while checking abs(nums[i] - i) <= 1 takes one pass."
+  }
+}

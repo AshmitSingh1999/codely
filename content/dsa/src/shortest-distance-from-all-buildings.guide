@@ -1,0 +1,181 @@
+=== meta
+{"entry": "shortestDistance", "sample": [[[1, 0, 1], [2, 0, 2]]], "view": {"grid": [["r", "c"], ["i", "j"], ["nr", "nc"]], "total": [["r", "c"], ["nr", "nc"]], "seen": [["i", "j"], ["nr", "nc"]]}}
+=== summary
+A grid contains empty land (0), buildings (1) and obstacles (2). Pick an empty cell for a house so that the sum of its walking distances to all buildings is as small as possible. You walk up, down, left and right, over empty land only. Return that sum, or -1 if no empty cell can reach every building.
+=== spot
+You need sums of shortest distances between two groups of cells, with equal step costs and obstacles in the way. Obstacles rule out simple coordinate arithmetic, so it is BFS. The choice is which group to start from, and here distances from several searches must be added, not minimised.
+=== hints
+- Because of obstacles, the distance between two cells needs a BFS. From where would you start the searches: from every empty cell or from every building?
+- One BFS from a building gives its distance to every empty cell. If each empty cell keeps a running total over the buildings, the answer is the smallest total. A cell also has to be reachable from all of them.
+- For each building, run a BFS over empty land and add the distances to a grid of totals. Only enter cells that every earlier building also reached; you can record this by lowering the value of a cell once per building. The answer is the smallest total seen in the last search. If a search reaches no cell, return -1.
+=== mistakes
+- Putting all buildings in one queue. That gives the distance to the nearest building, while this question needs the sum over all of them.
+- Walking through buildings. Only empty land can be crossed, although a building may be the start of a search.
+- Forgetting that a cell must reach every building. A small total may only mean that some buildings were never counted.
+- Keeping the best total from an earlier building. Totals are complete only in the last search, so reset the best value each time.
+=== followups
+- No obstacles and houses may be anywhere (LC 296): rows and columns separate, and the median of each is optimal.
+- Few empty cells but many buildings: start the searches from the empty cells instead.
+- Return the position as well: store the cell whenever the best total improves.
+- Minimise the largest distance instead of the sum: keep a running maximum per cell.
+=== cases
+[[[1, 0, 1], [2, 0, 2]]] => 2
+[[[1, 0, 1], [0, 0, 2]]] => 2
+[[[1, 0, 2, 0, 1], [0, 0, 0, 0, 0], [0, 0, 1, 0, 0]]] => 7
+[[[1, 0]]] => 1
+[[[1]]] => -1
+[[[1, 2, 0]]] => -1
+[[[1, 1]]] => -1
+[[[0, 1, 0]]] => 1
+[[[1, 0, 2, 0, 1]]] => -1
+[[[1, 0, 0], [0, 0, 0], [0, 0, 1]]] => 4
+=== gen
+```python
+def gen(rng):
+    m, n = rng.randint(1, 4), rng.randint(1, 5)
+    w = rng.choice([[7, 2, 1], [5, 2, 3], [8, 1, 1]])
+    grid = [rng.choices([0, 1, 2], w, k=n) for _ in range(m)]
+    grid[rng.randrange(m)][rng.randrange(n)] = 1
+    return [grid]
+```
+=== approach | BFS from every empty cell | O((m·n)²) | O(m·n)
+Try each empty cell as the house. Run a BFS from it, add the distance of each building it meets, and count them. If all buildings were met, the sum is a candidate. The search does not continue through a building.
+```python
+def shortestDistance(grid):
+    m, n = len(grid), len(grid[0])  #@a
+    buildings = 0  #@b
+    for row in grid:  #@c
+        buildings += row.count(1)  #@d
+    best = -1  #@e
+    for r in range(m):  #@f
+        for c in range(n):  #@g
+            if grid[r][c] != 0:  #@h
+                continue  #@i
+            seen = [[False] * n for _ in range(m)]  #@j
+            seen[r][c] = True  #@k
+            queue = deque([(r, c, 0)])  #@l
+            met, sum_dist = 0, 0  #@m
+            while queue:  #@n
+                i, j, steps = queue.popleft()  #@o
+                if grid[i][j] == 1:  #@p
+                    met += 1  #@q
+                    sum_dist += steps  #@r
+                    continue  #@s
+                for nr, nc in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):  #@t
+                    if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] != 2 and not seen[nr][nc]:  #@u
+                        seen[nr][nc] = True  #@v
+                        queue.append((nr, nc, steps + 1))  #@w
+            if met == buildings and (best == -1 or sum_dist < best):  #@x
+                best = sum_dist  #@y
+    return best  #@z
+```
+```cpp
+class Solution {
+    static constexpr int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+public:
+    int shortestDistance(vector<vector<int>>& grid) {
+        int m = grid.size(), n = grid[0].size();  //@a
+        int buildings = 0;  //@b
+        for (auto& row : grid)  //@c
+            buildings += count(row.begin(), row.end(), 1);  //@d
+        int best = -1;  //@e
+        for (int r = 0; r < m; r++) {  //@f
+            for (int c = 0; c < n; c++) {  //@g
+                if (grid[r][c] != 0)  //@h
+                    continue;  //@i
+                vector<vector<bool>> seen(m, vector<bool>(n, false));  //@j
+                seen[r][c] = true;  //@k
+                queue<array<int, 3>> q;  //@l
+                q.push({r, c, 0});  //@l
+                int met = 0, sumDist = 0;  //@m
+                while (!q.empty()) {  //@n
+                    auto [i, j, steps] = q.front();  //@o
+                    q.pop();  //@o
+                    if (grid[i][j] == 1) {  //@p
+                        met++;  //@q
+                        sumDist += steps;  //@r
+                        continue;  //@s
+                    }
+                    for (auto [di, dj] : DIRS) {  //@t
+                        int nr = i + di, nc = j + dj;  //@t
+                        if (nr >= 0 && nr < m && nc >= 0 && nc < n && grid[nr][nc] != 2 && !seen[nr][nc]) {  //@u
+                            seen[nr][nc] = true;  //@v
+                            q.push({nr, nc, steps + 1});  //@w
+                        }
+                    }
+                }
+                if (met == buildings && (best == -1 || sumDist < best))  //@x
+                    best = sumDist;  //@y
+            }
+        }
+        return best;  //@z
+    }
+};
+```
+=== approach | BFS from every building, adding up totals | O(b·m·n) for b buildings | O(m·n)
+Usually there are far fewer buildings than empty cells, so search from the buildings. `open_mark` is the value of cells reached by every earlier building: 0 for the first search, then -1, -2 and so on. Entering a cell lowers its value by one. That marks it as visited in this search and as open for the next, without a new visited grid. A cell that one building cannot reach keeps its old value and is never entered again.
+```python
+def shortestDistance(grid):
+    m, n = len(grid), len(grid[0])  #@a
+    total = [[0] * n for _ in range(m)]  #@b
+    open_mark, best = 0, -1  #@c
+    for r in range(m):  #@d
+        for c in range(n):  #@e
+            if grid[r][c] != 1:  #@f
+                continue  #@g
+            best = -1  #@h
+            queue = deque([(r, c, 0)])  #@i
+            while queue:  #@j
+                i, j, steps = queue.popleft()  #@k
+                for nr, nc in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):  #@l
+                    if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] == open_mark:  #@m
+                        grid[nr][nc] -= 1  #@n
+                        total[nr][nc] += steps + 1  #@o
+                        if best == -1 or total[nr][nc] < best:  #@p
+                            best = total[nr][nc]  #@q
+                        queue.append((nr, nc, steps + 1))  #@r
+            if best == -1:  #@s
+                return -1  #@t
+            open_mark -= 1  #@u
+    return best  #@v
+```
+```cpp
+class Solution {
+    static constexpr int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+public:
+    int shortestDistance(vector<vector<int>>& grid) {
+        int m = grid.size(), n = grid[0].size();  //@a
+        vector<vector<int>> total(m, vector<int>(n, 0));  //@b
+        int openMark = 0, best = -1;  //@c
+        for (int r = 0; r < m; r++) {  //@d
+            for (int c = 0; c < n; c++) {  //@e
+                if (grid[r][c] != 1)  //@f
+                    continue;  //@g
+                best = -1;  //@h
+                queue<array<int, 3>> q;  //@i
+                q.push({r, c, 0});  //@i
+                while (!q.empty()) {  //@j
+                    auto [i, j, steps] = q.front();  //@k
+                    q.pop();  //@k
+                    for (auto [di, dj] : DIRS) {  //@l
+                        int nr = i + di, nc = j + dj;  //@l
+                        if (nr >= 0 && nr < m && nc >= 0 && nc < n && grid[nr][nc] == openMark) {  //@m
+                            grid[nr][nc]--;  //@n
+                            total[nr][nc] += steps + 1;  //@o
+                            if (best == -1 || total[nr][nc] < best)  //@p
+                                best = total[nr][nc];  //@q
+                            q.push({nr, nc, steps + 1});  //@r
+                        }
+                    }
+                }
+                if (best == -1)  //@s
+                    return -1;  //@t
+                openMark--;  //@u
+            }
+        }
+        return best;  //@v
+    }
+};
+```

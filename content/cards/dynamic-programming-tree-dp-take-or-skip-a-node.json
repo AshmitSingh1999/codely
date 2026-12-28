@@ -1,0 +1,7 @@
+{
+  "house-robber-iii": {
+    "relates": "The only question here, it is House Robber on a tree: each child returns a pair (take, skip) instead of two rolling variables.",
+    "tests": "Whether you return both options in one postorder pass, which avoids solving grandchildren again and again.",
+    "trap": "Summing alternate levels: for the chain 4, 1, 2, 3 that gives 6, while taking 4 and 3 gives 7."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "sliding-window-maximum": {
+    "relates": "It is the plainest form: a deque of indexes with falling values, whose front is the maximum of the current window.",
+    "tests": "Whether you can argue why an older, smaller value can be thrown away for good, which gives O(n) in total.",
+    "trap": "Storing values without indexes: in [7,2,4] with k = 2, the 7 never leaves, and the second answer is 7 instead of 4."
+  },
+  "longest-continuous-subarray-with-absolute-diff-less-than-or-equal-to-limit": {
+    "relates": "It keeps two deques of the kind used in Sliding Window Maximum, one for max and one for min, in a window of variable length.",
+    "tests": "Whether you see that the largest difference of a window is max - min, so the pairs do not matter.",
+    "trap": "Moving l without cleaning both deques: a front index smaller than l belongs to an item that has already left."
+  },
+  "jump-game-vi": {
+    "relates": "It is Sliding Window Maximum over dp values: the score at i is nums[i] plus the best of the previous k scores.",
+    "tests": "Whether you write the slow O(nk) recurrence first, and then recognise the window maximum inside it.",
+    "trap": "Allowing a fresh start with max(0, best): [-1,-2,3] with k = 1 must score 0, because no index can be skipped."
+  },
+  "constrained-subsequence-sum": {
+    "relates": "It is the recurrence of Jump Game VI with a choice to start fresh, and the answer is the best dp value anywhere.",
+    "tests": "Whether you see that a negative best is not worth joining, which mixes Kadane's idea with a window maximum.",
+    "trap": "Starting the answer at 0: the subsequence must not be empty, so [-1,-2,-3] gives -1."
+  },
+  "shortest-subarray-with-sum-at-least-k": {
+    "relates": "It uses the deque of Sliding Window Maximum on prefix sums in rising order, and a start leaves the front once it has succeeded.",
+    "tests": "Whether you can explain why negative numbers break the ordinary window, and which starts become useless.",
+    "trap": "Using the ordinary window: for [84,-37,32,40,95] and k = 167 it finds length 5, but the answer is 3."
+  }
+}

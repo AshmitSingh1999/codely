@@ -1,0 +1,52 @@
+{
+  "flood-fill": {
+    "relates": "The plainest form: one fill from one given cell, with nothing to count and no decision about where to start.",
+    "tests": "Whether you write bounds check, match check and marking in the right order, and state O(rows * cols).",
+    "trap": "Repainting with the colour already there: cells never look visited, so the fill never ends. Return early."
+  },
+  "number-of-islands": {
+    "relates": "Runs the fill of Flood Fill from every unseen land cell; the number of fills started is the answer.",
+    "tests": "Whether you explain why nested loops with fills inside stay O(rows * cols): each cell is marked once.",
+    "trap": "Comparing with the number 1: the grid holds characters, so grid[r][c] == 1 in Python finds no land at all."
+  },
+  "max-area-of-island": {
+    "relates": "The same scan as Number of Islands, but each fill returns how many cells it marked, and the largest is kept.",
+    "tests": "Whether you make the fill return a value cleanly, rather than changing a global counter that must be reset.",
+    "trap": "Forgetting the grid with no land: [[0]] must return 0, so start the best at 0 rather than minus infinity."
+  },
+  "making-a-large-island": {
+    "relates": "Builds on Max Area of Island by writing a number into each island, then testing every 0 against its neighbours' sizes.",
+    "tests": "Whether you avoid refilling for each flipped 0, which costs O(n^4), by storing island sizes once.",
+    "trap": "Adding one island twice: in [[1,1],[1,0]] the 0 touches the same island on two sides, giving 7 instead of 4."
+  },
+  "island-perimeter": {
+    "relates": "Shares the grid of Max Area of Island, but it is not really flood fill: count each land cell's sides that face water.",
+    "tests": "Whether you notice the simple count, 4 per land cell minus 2 per shared side, before writing a traversal.",
+    "trap": "Ignoring sides at the grid edge: [[1]] has perimeter 4, so outside the grid counts as water."
+  },
+  "coloring-a-border": {
+    "relates": "Finds the same region as Flood Fill, but recolours only cells beside another colour or the grid edge.",
+    "tests": "Whether you separate finding the region from changing it, so that the test always reads the original colours.",
+    "trap": "Recolouring during the walk: in a 3 by 3 grid of one colour, the centre then sees changed neighbours and is recoloured wrongly."
+  },
+  "surrounded-regions": {
+    "relates": "Uses the fill of Number of Islands, but starts only from border cells; every 'O' it does not reach is captured.",
+    "tests": "Whether you turn the question around: finding what is safe is easier than proving that a region is enclosed.",
+    "trap": "Flipping cells while filling from the inside: the region may reach the border later, after it was already changed."
+  },
+  "number-of-enclaves": {
+    "relates": "The border fills of Surrounded Regions, but instead of flipping unmarked land it counts the cells that are left.",
+    "tests": "Whether you see that removing all border-connected land first leaves a plain count with no conditions.",
+    "trap": "Counting regions instead of cells: an enclosed island of three land cells adds 3 to the answer, not 1."
+  },
+  "number-of-closed-islands": {
+    "relates": "Removes border-connected land first like Number of Enclaves, then counts regions rather than cells; here land is 0 and water is 1.",
+    "tests": "Whether you combine two known steps, border removal and island counting, instead of inventing a new traversal.",
+    "trap": "Returning dfs(up) and dfs(down) with short-circuiting: the fill stops early, and leftover cells are counted as another island."
+  },
+  "pacific-atlantic-water-flow": {
+    "relates": "Starts from the border like Surrounded Regions, but runs one fill per ocean, moves to equal or higher cells, and intersects the results.",
+    "tests": "Whether you reverse the flow: climbing from two oceans replaces a separate downhill search from every cell.",
+    "trap": "Sharing one visited set between oceans: cells reached from the Pacific then block the Atlantic fill, so nothing correct can be intersected."
+  }
+}

@@ -1,0 +1,160 @@
+=== meta
+{"entry": "orangesRotting", "sample": [[[2, 1, 0], [1, 1, 0], [0, 1, 2]]], "view": {"grid": [["r", "c"], ["nr", "nc"]]}}
+=== summary
+Each cell is empty (0), a fresh orange (1) or a rotten orange (2). Every minute, a rotten orange spoils the fresh ones directly above, below, left and right of it. Return the number of minutes until no fresh orange is left, or -1 if some can never be reached.
+=== spot
+Something spreads one step per time unit from several places at once, and you want the time at which it finishes. That is BFS with every source in the queue at the start: each BFS level is one minute.
+=== hints
+- A fresh orange goes bad at a minute equal to its distance from some rotten orange. From which one, if there are several?
+- All rotten oranges spread at the same time. Treat them as one starting group rather than running a search from each.
+- Put every rotten orange in a queue and count the fresh ones. Each minute, process exactly the oranges that were in the queue when the minute began: spoil their fresh neighbours, lower the fresh count, and add them to the queue. Stop when no fresh orange is left or the queue is empty, and check which of the two happened.
+=== mistakes
+- Running a separate BFS from each rotten orange, one after the other. The first one claims cells that another source would have reached earlier.
+- Adding a minute for a last round in which nothing changed, so the answer is one too high. Continue only while fresh oranges remain.
+- Returning -1 for a grid without fresh oranges. The answer is 0, even if there are no rotten ones either.
+- Letting newly spoiled oranges spread in the same minute. Fix the size of the round before it starts.
+=== followups
+- Report when each orange spoils: store the minute in the cell. This is the same as distance to the nearest source (LC 542).
+- Spread also goes diagonally: use eight directions and nothing else changes.
+- Some cells take longer to pass through: levels no longer match time, so use Dijkstra with all sources at time 0.
+- Walls and gates (LC 286): the same search, with gates as sources.
+=== cases
+[[[2, 1, 0], [1, 1, 0], [0, 1, 2]]] => 2
+[[[2, 1, 1], [1, 1, 0], [0, 1, 1]]] => 4
+[[[2, 1, 1], [0, 1, 1], [1, 0, 1]]] => -1
+[[[0, 2]]] => 0
+[[[0]]] => 0
+[[[1]]] => -1
+[[[2, 1, 1, 1, 2]]] => 2
+[[[2], [1], [1], [1]]] => 3
+=== gen
+```python
+def gen(rng):
+    m, n = rng.randint(1, 5), rng.randint(1, 5)
+    w = rng.choice([[1, 6, 1], [2, 5, 2], [1, 8, 1]])
+    return [[rng.choices([0, 1, 2], w, k=n) for _ in range(m)]]
+```
+=== approach | Rescan the whole grid every minute | O((m·n)²) | O(m·n)
+Follow the rules literally. Each minute, find all fresh oranges with a rotten neighbour, then spoil them together. Collecting them first keeps the changes of one minute from affecting that same minute. There can be about m·n minutes, and each scan reads every cell again.
+```python
+def orangesRotting(grid):
+    m, n = len(grid), len(grid[0])  #@a
+    minutes = 0  #@b
+    while True:  #@c
+        turning = []  #@d
+        for r in range(m):  #@e
+            for c in range(n):  #@f
+                if grid[r][c] != 1:  #@g
+                    continue  #@h
+                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):  #@i
+                    if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] == 2:  #@j
+                        turning.append((r, c))  #@k
+                        break  #@l
+        if not turning:  #@m
+            break  #@n
+        for r, c in turning:  #@o
+            grid[r][c] = 2  #@p
+        minutes += 1  #@q
+    for row in grid:  #@r
+        if 1 in row:  #@s
+            return -1  #@t
+    return minutes  #@u
+```
+```cpp
+class Solution {
+    static constexpr int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+public:
+    int orangesRotting(vector<vector<int>>& grid) {
+        int m = grid.size(), n = grid[0].size();  //@a
+        int minutes = 0;  //@b
+        while (true) {  //@c
+            vector<pair<int, int>> turning;  //@d
+            for (int r = 0; r < m; r++) {  //@e
+                for (int c = 0; c < n; c++) {  //@f
+                    if (grid[r][c] != 1)  //@g
+                        continue;  //@h
+                    for (auto [dr, dc] : DIRS) {  //@i
+                        int nr = r + dr, nc = c + dc;  //@i
+                        if (nr >= 0 && nr < m && nc >= 0 && nc < n && grid[nr][nc] == 2) {  //@j
+                            turning.push_back({r, c});  //@k
+                            break;  //@l
+                        }
+                    }
+                }
+            }
+            if (turning.empty())  //@m
+                break;  //@n
+            for (auto [r, c] : turning)  //@o
+                grid[r][c] = 2;  //@p
+            minutes++;  //@q
+        }
+        for (auto& row : grid) {  //@r
+            if (count(row.begin(), row.end(), 1))  //@s
+                return -1;  //@t
+        }
+        return minutes;  //@u
+    }
+};
+```
+=== approach | BFS from all rotten oranges together | O(m·n) | O(m·n)
+Only oranges that have just gone bad can spoil anything new, so there is no need to look at the others again. The queue holds exactly those. One pass of the `while` loop handles one minute, and `fresh` tells you both when to stop and whether anything was unreachable. Each orange enters the queue at most once.
+```python
+def orangesRotting(grid):
+    m, n = len(grid), len(grid[0])  #@a
+    queue, fresh = deque(), 0  #@b
+    for r in range(m):  #@c
+        for c in range(n):  #@d
+            if grid[r][c] == 2:  #@e
+                queue.append((r, c))  #@f
+            elif grid[r][c] == 1:  #@g
+                fresh += 1  #@h
+    minutes = 0  #@i
+    while queue and fresh:  #@j
+        minutes += 1  #@k
+        for _ in range(len(queue)):  #@l
+            r, c = queue.popleft()  #@m
+            for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):  #@n
+                if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] == 1:  #@o
+                    grid[nr][nc] = 2  #@p
+                    fresh -= 1  #@q
+                    queue.append((nr, nc))  #@r
+    return -1 if fresh else minutes  #@s
+```
+```cpp
+class Solution {
+    static constexpr int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+public:
+    int orangesRotting(vector<vector<int>>& grid) {
+        int m = grid.size(), n = grid[0].size();  //@a
+        queue<pair<int, int>> q;  //@b
+        int fresh = 0;  //@b
+        for (int r = 0; r < m; r++) {  //@c
+            for (int c = 0; c < n; c++) {  //@d
+                if (grid[r][c] == 2)  //@e
+                    q.push({r, c});  //@f
+                else if (grid[r][c] == 1)  //@g
+                    fresh++;  //@h
+            }
+        }
+        int minutes = 0;  //@i
+        while (!q.empty() && fresh) {  //@j
+            minutes++;  //@k
+            for (int left = q.size(); left > 0; left--) {  //@l
+                auto [r, c] = q.front();  //@m
+                q.pop();  //@m
+                for (auto [dr, dc] : DIRS) {  //@n
+                    int nr = r + dr, nc = c + dc;  //@n
+                    if (nr >= 0 && nr < m && nc >= 0 && nc < n && grid[nr][nc] == 1) {  //@o
+                        grid[nr][nc] = 2;  //@p
+                        fresh--;  //@q
+                        q.push({nr, nc});  //@r
+                    }
+                }
+            }
+        }
+        return fresh ? -1 : minutes;  //@s
+    }
+};
+```

@@ -1,0 +1,39 @@
+{
+  "id": "stack-queue-monotonic-stack-drop-to-improve",
+  "idea": "When results have the same length, the first place where they differ decides, so an early improvement beats anything that happens later. Keep the result so far on a stack. If the new item is better than the top and the top may still be dropped, dropping it puts a better item in an earlier place, which always wins. Each item is pushed once and popped at most once, so the greedy choice costs O(n).",
+  "signals": [
+    "Remove k digits or letters for the smallest or largest result",
+    "The best subsequence of a fixed length, with the order kept",
+    "Keep each letter once, in the smallest dictionary order",
+    "'Lexicographically smallest' together with 'subsequence'"
+  ],
+  "not_when": [
+    "Items may be reordered freely: sort them.",
+    "You want the longest increasing subsequence, not the best one of a fixed length: use DP with binary search.",
+    "You need the next greater or smaller item for each position: the same stack, but the answers are recorded at each pop."
+  ],
+  "template": {
+    "python": "def best_subsequence(a, keep):             # largest of length keep; flip < for smallest\n    drop = len(a) - keep                   # how many items may still be dropped\n    stack = []\n    for x in a:\n        while stack and drop > 0 and stack[-1] < x:\n            stack.pop()                    # a better item in an earlier place wins\n            drop -= 1\n        stack.append(x)\n    return stack[:keep]                    # unused drops come off the end\n\ndef smallest_unique(s):                    # each letter once, smallest order\n    last = {}\n    for i in range(len(s)):\n        last[s[i]] = i                     # last place where each letter appears\n    stack = []\n    used = set()\n    for i in range(len(s)):\n        if s[i] in used:\n            continue                       # its place on the stack is already good\n        while stack and stack[-1] > s[i] and last[stack[-1]] > i:\n            used.remove(stack.pop())       # safe: this letter comes again\n        stack.append(s[i])\n        used.add(s[i])\n    return \"\".join(stack)\n",
+    "cpp": "vector<int> bestSubsequence(const vector<int>& a, int keep) {\n    int drop = (int)a.size() - keep;       // how many items may still be dropped\n    vector<int> stack;                     // largest of length keep; flip < for smallest\n    for (int x : a) {\n        while (!stack.empty() && drop > 0 && stack.back() < x) {\n            stack.pop_back();              // a better item in an earlier place wins\n            drop--;\n        }\n        stack.push_back(x);\n    }\n    stack.resize(keep);                    // unused drops come off the end\n    return stack;\n}\n\nstring smallestUnique(const string& s) {   // each letter once, smallest order\n    unordered_map<char, int> last;\n    for (int i = 0; i < (int)s.size(); i++)\n        last[s[i]] = i;                    // last place where each letter appears\n    string stack;\n    unordered_set<char> used;\n    for (int i = 0; i < (int)s.size(); i++) {\n        if (used.count(s[i]))\n            continue;                      // its place on the stack is already good\n        while (!stack.empty() && stack.back() > s[i] && last[stack.back()] > i) {\n            used.erase(stack.back());      // safe: this letter comes again\n            stack.pop_back();\n        }\n        stack.push_back(s[i]);\n        used.insert(s[i]);\n    }\n    return stack;\n}\n"
+  },
+  "template_notes": "What varies is the permission to drop: a budget of k removals, or 'this letter appears again later'. The comparison also flips between smallest and largest. What never varies: drop while the top is worse and droppable, then push. If the budget is not used up, the stack is already in the best order, so cut the surplus off the end. Removing k and keeping n - k are the same question; the second form is easier to reuse, for example when two arrays must share the length.",
+  "pitfalls": [
+    "Forgetting the unused budget: '12345' never pops, so the last k digits must be cut.",
+    "Remove K Digits: leading zeros must be stripped, and an empty result is '0'.",
+    "Remove Duplicate Letters: skipping the 'already on the stack' check. Skip such a letter entirely, before any popping.",
+    "Popping on equal items. It gains nothing and wastes the budget."
+  ],
+  "base": "remove-k-digits",
+  "relations": [
+    {
+      "from": "remove-k-digits",
+      "to": "remove-duplicate-letters",
+      "change": "drop only letters returning later; keep each once"
+    },
+    {
+      "from": "remove-k-digits",
+      "to": "create-maximum-number",
+      "change": "largest; split length over two arrays, then merge"
+    }
+  ]
+}

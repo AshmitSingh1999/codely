@@ -1,0 +1,37 @@
+{
+ "remove-all-adjacent-duplicates-in-string": {
+  "relates": "The plainest form: the stack is the cleaned prefix, and a new character either cancels the top or is pushed.",
+  "tests": "Seeing that a removal exposes an older character, so one pass with a stack replaces repeated rescans.",
+  "trap": "Comparing with the previous input character instead of the stack top: in 'abba' the last 'a' must cancel the first."
+ },
+ "remove-all-adjacent-duplicates-in-string-ii": {
+  "relates": "Keeps the cleaned prefix of Remove All Adjacent Duplicates In String, but each entry is (character, count) and disappears when count reaches k.",
+  "tests": "Choosing a richer stack entry, so that a run interrupted by a removal continues counting where it stopped.",
+  "trap": "Restarting the count after a removal: in 'deeed' with k = 3 the two d's become neighbours, so the count must be 2."
+ },
+ "asteroid-collision": {
+  "relates": "Reconciles each newcomer with the top as in Remove All Adjacent Duplicates In String, but either side may vanish and the newcomer can keep fighting.",
+  "tests": "Handling the three outcomes in one loop: top destroyed, newcomer destroyed, or both destroyed.",
+  "trap": "Treating any opposite signs as a crash: [-2, 1] move apart, so only a positive top with a negative newcomer collides."
+ },
+ "simplify-path": {
+  "relates": "Works on path parts, where Remove All Adjacent Duplicates In String uses characters: '..' cancels the top folder and a name is pushed.",
+  "tests": "Splitting on '/' first, so that empty parts and '.' become items you simply ignore.",
+  "trap": "Mishandling the odd parts: '...' is a normal folder name, and '..' at the root must not pop an empty stack."
+ },
+ "baseball-game": {
+  "relates": "Like Remove All Adjacent Duplicates In String, changes only the end of the stack, but explicit commands say whether to pop or push.",
+  "tests": "Turning a specification into clean stack operations, and keeping all scores until the final sum.",
+  "trap": "Popping the two scores for '+': they stay on record, so 5, 2, C, D, + totals 30."
+ },
+ "decode-string": {
+  "relates": "Extends the richer entries of Remove All Adjacent Duplicates in String II: '[' saves (outer text, repeat count) and ']' combines it with the inner text.",
+  "tests": "Knowing exactly what to save when nesting starts and what to reset, so inner work begins from a clean state.",
+  "trap": "Reading one digit of the count: '10[a]' needs num * 10 + digit, or the 1 is lost and nothing is repeated."
+ },
+ "exclusive-time-of-functions": {
+  "relates": "Nests like Decode String: a start event suspends the running function, and an end event pops it and resumes the caller.",
+  "tests": "Charging each time slice to the function on top of the stack, instead of subtracting children's durations afterwards.",
+  "trap": "Treating end times as exclusive: a function that starts at 2 and ends at 5 ran 4 units, and its caller resumes at 6."
+ }
+}

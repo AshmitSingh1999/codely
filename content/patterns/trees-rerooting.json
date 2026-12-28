@@ -1,0 +1,26 @@
+{
+  "id": "trees-rerooting",
+  "idea": "You need an answer for every node as the root. Running a DFS from each node costs O(n^2), but the answers of two neighbours are closely related. When the root moves from p to its child c, only the edge p-c changes sides. For the sum of distances, the size[c] nodes in c's subtree each get one step closer and the other n - size[c] nodes each get one step further away, so ans[c] = ans[p] - size[c] + (n - size[c]). One pass from the leaves up gives the sizes and the root's answer; one pass from the root down gives all the others.",
+  "signals": [
+    "Return an array where answer[i] is about node i as the root or centre",
+    "Sum of distances, or greatest distance, from each node to all the others",
+    "The graph is a tree and n is large, so one DFS for each node is too slow"
+  ],
+  "not_when": [
+    "You need the answer for one root only: a single postorder pass is enough.",
+    "The graph has cycles: subtree sizes are not defined, so run BFS from each node.",
+    "You only need the best centre of the tree by height: peel the leaves layer by layer."
+  ],
+  "template": {
+    "python": "def sum_of_distances(n, edges):\n    graph = [[] for _ in range(n)]\n    for a, b in edges:\n        graph[a].append(b)\n        graph[b].append(a)\n    parent = [-1] * n\n    order = [0]                            # every parent comes before its children\n    for u in order:                        # the list grows while we read it\n        for v in graph[u]:\n            if v != parent[u]:\n                parent[v] = u\n                order.append(v)\n\n    size = [1] * n\n    ans = [0] * n\n    for v in reversed(order[1:]):          # pass 1, leaves first\n        p = parent[v]\n        size[p] += size[v]\n        ans[0] += size[v]                  # the edge p-v is used by size[v] nodes\n    for v in order[1:]:                    # pass 2, root first: move the root p -> v\n        ans[v] = ans[parent[v]] - size[v] + (n - size[v])\n    return ans\n",
+    "cpp": "vector<int> sumOfDistances(int n, vector<vector<int>>& edges) {\n    vector<vector<int>> graph(n);\n    for (auto& e : edges) {\n        graph[e[0]].push_back(e[1]);\n        graph[e[1]].push_back(e[0]);\n    }\n    vector<int> parent(n, -1);\n    vector<int> order = {0};               // every parent comes before its children\n    for (int i = 0; i < (int)order.size(); i++) {   // the list grows while we read it\n        int u = order[i];\n        for (int v : graph[u])\n            if (v != parent[u]) {\n                parent[v] = u;\n                order.push_back(v);\n            }\n    }\n\n    vector<int> size(n, 1), ans(n, 0);\n    for (int i = n - 1; i >= 1; i--) {     // pass 1, leaves first\n        int v = order[i], p = parent[v];\n        size[p] += size[v];\n        ans[0] += size[v];                 // the edge p-v is used by size[v] nodes\n    }\n    for (int i = 1; i < n; i++) {          // pass 2, root first: move the root p -> v\n        int v = order[i];\n        ans[v] = ans[parent[v]] - size[v] + (n - size[v]);\n    }\n    return ans;\n}\n"
+  },
+  "template_notes": "Worked example: edges 0-1, 0-2, 2-3, 2-4, 2-5. From root 0 the distances sum to 1 + 1 + 2 + 2 + 2 = 8, and size[2] = 4. Moving to node 2 brings 4 nodes closer and takes 2 further away: 8 - 4 + 2 = 6. Moving on from 2 to the leaf 3 gives 6 - 1 + 5 = 10. The result is [8, 12, 6, 10, 10, 10]. What never varies: children before parents, then parents before children. What varies is the formula that moves the root. A sum can be undone by subtraction, as here. A maximum cannot, so keep the best two child values and use the second when the best one came from the child you are moving into.",
+  "pitfalls": [
+    "Running the second pass in the wrong order: ans[p] must be final before ans[c] uses it.",
+    "Removing a child's share from a maximum: you cannot subtract from a max. Keep the best two, or prefix and suffix values over the children.",
+    "Deep recursion in Python: a visiting order made once with a stack serves both passes, forwards and backwards."
+  ],
+  "base": "sum-of-distances-in-tree",
+  "relations": []
+}

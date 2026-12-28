@@ -1,0 +1,33 @@
+{
+  "id": "arrays-hashing-use-the-index-as-a-hash",
+  "idea": "When the useful values are 1 to n and the array has n places, the array can be its own hash set: value x belongs to index x - 1. There are two ways to record 'x is present'. Swap x into its own place, or make the number at index x - 1 negative and keep the original in its absolute value. Then scan once: the first place that does not hold its own number (or is still positive) shows what is missing. Swapping is still O(n) in spite of the inner loop, because every swap puts one more value in its final place, and it never moves again.",
+  "signals": [
+    "Values lie in 1..n (or 0..n) and the array has length n",
+    "Find missing or repeated numbers with O(1) extra space",
+    "First missing positive in O(n) time"
+  ],
+  "not_when": [
+    "The input must not be changed: use a hash set, or fast and slow pointers to find a single repeated number.",
+    "Exactly one number is missing and nothing is repeated: XOR or the sum formula is simpler.",
+    "Values are not limited by n and none can be ignored: use a hash set."
+  ],
+  "template": {
+    "python": "def first_missing_positive(nums):          # way 1: swap each value home\n    n = len(nums)\n    for i in range(n):\n        while 1 <= nums[i] <= n and nums[nums[i] - 1] != nums[i]:\n            home = nums[i] - 1             # value x lives at index x - 1\n            nums[i], nums[home] = nums[home], nums[i]\n    for i in range(n):\n        if nums[i] != i + 1:\n            return i + 1\n    return n + 1\n\ndef missing_numbers(nums):                 # way 2: mark by sign, all values in 1..n\n    for x in nums:\n        home = abs(x) - 1                  # x may already be marked\n        nums[home] = -abs(nums[home])      # negative: value home + 1 is present\n    result = []\n    for i in range(len(nums)):\n        if nums[i] > 0:\n            result.append(i + 1)\n    return result\n",
+    "cpp": "int firstMissingPositive(vector<int>& nums) {   // way 1: swap each value home\n    int n = nums.size();\n    for (int i = 0; i < n; i++)\n        while (1 <= nums[i] && nums[i] <= n && nums[nums[i] - 1] != nums[i]) {\n            int home = nums[i] - 1;        // value x lives at index x - 1\n            swap(nums[i], nums[home]);\n        }\n    for (int i = 0; i < n; i++)\n        if (nums[i] != i + 1) return i + 1;\n    return n + 1;\n}\n\nvector<int> missingNumbers(vector<int>& nums) {   // way 2: mark by sign, all values in 1..n\n    for (int x : nums) {\n        int home = abs(x) - 1;             // x may already be marked\n        nums[home] = -abs(nums[home]);     // negative: value home + 1 is present\n    }\n    vector<int> result;\n    for (int i = 0; i < (int)nums.size(); i++)\n        if (nums[i] > 0) result.push_back(i + 1);\n    return result;\n}\n"
+  },
+  "template_notes": "Worked example: [3, 4, -1, 1]. At index 0, 3 goes to index 2: [-1, 4, 3, 1]. -1 has no place, so go on. At index 1, 4 goes to index 3: [-1, 1, 3, 4]; then 1 goes to index 0: [1, -1, 3, 4]. The scan finds the wrong value at index 1, so the answer is 2. For First Missing Positive you may ignore everything outside 1..n: n places can hold at most 1 to n, so the answer is never above n + 1. What varies: the marking method, and what the final scan reports (the first gap, all gaps, or the values that were already marked, which are the repeats). Sign marking needs all values to be positive first; swapping does not.",
+  "pitfalls": [
+    "Stopping condition for the swap: compare the values, nums[nums[i] - 1] != nums[i], not the indices. With duplicates the index test loops for ever.",
+    "Python swap order: in nums[i], nums[nums[i] - 1] = ..., nums[i] changes first and the second index is then wrong. Save the index before the swap.",
+    "In sign marking, reading a number that is already negative: use abs(x) for the index.",
+    "Using `if` instead of `while`: the value that arrives at i may also need to move."
+  ],
+  "base": "find-all-numbers-disappeared-in-an-array",
+  "relations": [
+    {
+      "from": "find-all-numbers-disappeared-in-an-array",
+      "to": "first-missing-positive",
+      "change": "ignore values outside 1..n; return first gap"
+    }
+  ]
+}

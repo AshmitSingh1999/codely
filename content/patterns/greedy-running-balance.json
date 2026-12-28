@@ -1,0 +1,40 @@
+{
+  "id": "greedy-running-balance",
+  "idea": "Process events in order and keep a running total that must never go below zero. The moment it does, you learn something strong. In Gas Station, if you start at s and run dry on the way out of i, every start between s and i fails too: from s you arrived at that station with zero or more in the tank, so starting there with nothing can only be worse. You can therefore jump straight to i + 1. If a symbol can mean several things, the balance is not one number but a range, and you carry its lowest and highest value.",
+  "signals": [
+    "A total that must stay at zero or above at every step, not only at the end",
+    "Gains and costs arrive in a fixed order: fuel, change, brackets",
+    "Find a start on a circle from which one full round works",
+    "A wildcard may count as +1, -1 or nothing"
+  ],
+  "not_when": [
+    "Several bracket types: the balance does not know which type is open, so use a stack.",
+    "The best sum of a block, not a limit: Kadane.",
+    "The count of blocks with an exact sum: prefix sums in a hash map.",
+    "You may choose which gain to use when you run dry, as with fuel stops: a max-heap of what you passed."
+  ],
+  "template": {
+    "python": "def gas_station(gas, cost):\n    total = tank = start = 0\n    for i in range(len(gas)):\n        gain = gas[i] - cost[i]\n        total += gain\n        tank += gain                    # balance since start\n        if tank < 0:                    # start..i are all impossible starts\n            start = i + 1\n            tank = 0\n    return start if total >= 0 else -1\n\ndef valid_with_wildcards(s):            # '*' is '(' or ')' or nothing\n    low = high = 0                      # range of possible open brackets\n    for ch in s:\n        if ch == '(':\n            low, high = low + 1, high + 1\n        elif ch == ')':\n            low, high = low - 1, high - 1\n        else:\n            low, high = low - 1, high + 1\n        if high < 0:\n            return False                # too many ')' in every reading\n        low = max(low, 0)               # drop readings that went negative\n    return low == 0\n",
+    "cpp": "int gasStation(vector<int>& gas, vector<int>& cost) {\n    int total = 0, tank = 0, start = 0;\n    for (int i = 0; i < (int)gas.size(); i++) {\n        int gain = gas[i] - cost[i];\n        total += gain;\n        tank += gain;                   // balance since start\n        if (tank < 0) {                 // start..i are all impossible starts\n            start = i + 1;\n            tank = 0;\n        }\n    }\n    return total >= 0 ? start : -1;\n}\n\nbool validWithWildcards(string s) {     // '*' is '(' or ')' or nothing\n    int low = 0, high = 0;              // range of possible open brackets\n    for (char ch : s) {\n        if (ch == '(') {\n            low++; high++;\n        } else if (ch == ')') {\n            low--; high--;\n        } else {\n            low--; high++;\n        }\n        if (high < 0)\n            return false;               // too many ')' in every reading\n        low = max(low, 0);              // drop readings that went negative\n    }\n    return low == 0;\n}\n"
+  },
+  "template_notes": "What varies: what a negative balance means. In Lemonade Change it is the end: return false. In Gas Station it moves the start. With wildcards, only the whole range below zero is a failure. What never varies: one pass, and a check at every step. Why is the last start in Gas Station correct when total >= 0? Every block that was thrown away has a negative sum, so the part from start to the end has enough surplus to pay for all of them after the wrap. In Lemonade Change the greedy choice is to give a ten before fives when you return 15: a five can do everything a ten can do here, so it is worth keeping.",
+  "pitfalls": [
+    "Checking only the final total. ')(' has balance 0 and is still invalid.",
+    "Simulating a full circle from every start: correct but O(n^2).",
+    "Forgetting the separate total in Gas Station. The last start is only a candidate until total >= 0 confirms it.",
+    "Testing high == 0 at the end of the wildcard version, or letting low stay negative."
+  ],
+  "base": "lemonade-change",
+  "relations": [
+    {
+      "from": "lemonade-change",
+      "to": "gas-station",
+      "change": "negative balance moves the start, not failure"
+    },
+    {
+      "from": "lemonade-change",
+      "to": "valid-parenthesis-string",
+      "change": "wildcards turn the balance into a range"
+    }
+  ]
+}

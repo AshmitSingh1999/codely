@@ -1,0 +1,100 @@
+=== meta
+{"entry": "numSubarrayProductLessThanK", "sample": [[4, 3, 2, 6, 1], 13], "view": {"nums": ["left", "right"]}}
+=== summary
+Given positive integers, count the contiguous subarrays whose product is strictly less than `k`.
+=== spot
+Contiguous subarrays, all values positive, and a limit. Growing a subarray never lowers its product and shrinking never raises it, so a variable-size sliding window works. Counting (rather than finding the longest) means adding up how many subarrays end at each position.
+=== hints
+- All numbers are at least 1. If a subarray's product is already too large, what does that say about every longer subarray containing it?
+- For each right end, there is a furthest left start that still fits. As the right end advances, that start never moves back.
+- Keep a window and its product. Multiply in the new element, then divide out elements from the left until the product is below `k`. Every start inside the window gives a valid subarray ending here, so add the window's length to the count.
+=== mistakes
+- Not handling `k <= 1`. No product of positive integers is below 1, and the shrinking loop would run past the right end.
+- Adding 1 per window instead of its length. That counts windows, not subarrays.
+- Using this when zeros or negative numbers are allowed. The product no longer moves in one direction, so shrinking is not justified.
+=== followups
+- Count subarrays with sum below `k`, for positive numbers: the same window with addition and subtraction.
+- Count subarrays with product exactly `k`: (products below `k + 1`) minus (products below `k`).
+- Avoid large products: use prefix sums of logarithms and binary search for each start, O(n log n), taking care with rounding.
+=== cases
+[[10, 5, 2, 6], 100] => 8
+[[1, 2, 3], 0] => 0
+[[1, 1, 1], 1] => 0
+[[1, 1, 1], 2] => 6
+[[100, 2, 3], 7] => 3
+[[5], 5] => 0
+[[5], 6] => 1
+=== gen
+```python
+def gen(rng):
+    nums = [rng.randint(1, 9) for _ in range(rng.randint(1, 12))]
+    return [nums, rng.choice([0, 1, 2, rng.randint(3, 60), rng.randint(60, 2000)])]
+```
+=== approach | Brute force: extend from every start | O(n²) | O(1)
+Fix a start and keep multiplying to the right, counting until the product reaches the limit. Stopping there is safe because later elements cannot bring the product down.
+```python
+def numSubarrayProductLessThanK(nums, k):
+    count = 0  #@a
+    for left in range(len(nums)):  #@b
+        product = 1  #@c
+        for right in range(left, len(nums)):  #@d
+            product *= nums[right]  #@e
+            if product >= k:  #@f
+                break  #@g
+            count += 1  #@h
+    return count  #@i
+```
+```cpp
+class Solution {
+public:
+    int numSubarrayProductLessThanK(vector<int>& nums, int k) {
+        int count = 0;  //@a
+        for (int left = 0; left < (int)nums.size(); left++) {  //@b
+            int product = 1;  //@c
+            for (int right = left; right < (int)nums.size(); right++) {  //@d
+                product *= nums[right];  //@e
+                if (product >= k)  //@f
+                    break;  //@g
+                count++;  //@h
+            }
+        }
+        return count;  //@i
+    }
+};
+```
+=== approach | Sliding window, count by right end | O(n) | O(1)
+After shrinking, the window is the longest valid subarray ending at `right`. Its shorter endings are valid too, which makes `right - left + 1` new subarrays. Each element enters and leaves the window at most once. If a single element is too large, the window becomes empty and adds 0.
+```python
+def numSubarrayProductLessThanK(nums, k):
+    if k <= 1:  #@a
+        return 0  #@b
+    count = left = 0  #@c
+    product = 1  #@d
+    for right in range(len(nums)):  #@e
+        product *= nums[right]  #@f
+        while product >= k:  #@g
+            product //= nums[left]  #@h
+            left += 1  #@i
+        count += right - left + 1  #@j
+    return count  #@k
+```
+```cpp
+class Solution {
+public:
+    int numSubarrayProductLessThanK(vector<int>& nums, int k) {
+        if (k <= 1)  //@a
+            return 0;  //@b
+        int count = 0, left = 0;  //@c
+        int product = 1;  //@d
+        for (int right = 0; right < (int)nums.size(); right++) {  //@e
+            product *= nums[right];  //@f
+            while (product >= k) {  //@g
+                product /= nums[left];  //@h
+                left++;  //@i
+            }
+            count += right - left + 1;  //@j
+        }
+        return count;  //@k
+    }
+};
+```

@@ -1,0 +1,12 @@
+{
+  "binary-tree-vertical-order-traversal": {
+    "relates": "It is the plainest form: BFS carries a column number, and its natural order is already top to bottom and left to right.",
+    "tests": "Whether you choose BFS for its order and track the smallest and largest column to avoid sorting.",
+    "trap": "Using DFS without rows: in column 1, root.left.right.right is stored before root.right, although it is two levels lower."
+  },
+  "vertical-order-traversal-of-a-binary-tree": {
+    "relates": "It keeps the columns of Binary Tree Vertical Order Traversal, but nodes in one cell are ordered by value, so you sort (column, row, value).",
+    "tests": "Whether you read the tie rule precisely and turn it into one sort key instead of several special cases.",
+    "trap": "Sorting a whole column by value: on [5,1,3,null,2], the middle column must be [5,2], not [2,5]."
+  }
+}

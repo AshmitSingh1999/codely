@@ -1,0 +1,52 @@
+{
+  "implement-trie-prefix-tree": {
+    "relates": "It is the pattern itself: insert, walk, and an end mark that separates a stored word from a mere prefix.",
+    "tests": "Whether you can design the node cleanly and share one walk between search and startsWith.",
+    "trap": "Returning true from search because the path exists: after inserting only 'apple', search('app') must be false."
+  },
+  "design-add-and-search-words-data-structure": {
+    "relates": "It keeps insert from Implement Trie, but a dot in the search tries every child, so the walk becomes a DFS.",
+    "tests": "Whether you change from a loop to recursion only where it is needed, and can state the worst case for many dots.",
+    "trap": "Returning the first child's result for a dot: with 'bat' and 'mad' stored, '.ad' fails under b but succeeds under m."
+  },
+  "implement-magic-dictionary": {
+    "relates": "It branches like Add and Search Words, but at any position, and exactly one letter must differ.",
+    "tests": "Whether you carry 'mistake already used' as part of the recursion state.",
+    "trap": "Accepting zero changes: with only 'hello' stored, search('hello') is false, because one letter must be changed."
+  },
+  "counting-words-with-a-given-prefix": {
+    "relates": "It adds a pass counter to the nodes of Implement Trie; for a single prefix, though, a plain startsWith loop is enough.",
+    "tests": "Whether you choose the simple loop for one query and can say when a trie begins to pay off.",
+    "trap": "Searching for the prefix anywhere in the word: 'beat' contains 'at' but does not start with it."
+  },
+  "map-sum-pairs": {
+    "relates": "It replaces the pass counter of Counting Words With a Given Prefix with a running sum of values on every node.",
+    "tests": "Whether you handle an overwritten key by adding the difference between the new and the old value along its path.",
+    "trap": "Adding the full value again: after apple = 3 and then apple = 5, sum('ap') must be 5, not 8."
+  },
+  "count-prefix-and-suffix-pairs-i": {
+    "relates": "It counts along a path like Counting Words With a Given Prefix, but each edge pairs the i-th letter with the i-th from the end.",
+    "tests": "Whether you find one key that checks prefix and suffix together; the small limits also allow a direct double loop.",
+    "trap": "Requiring the first word to be shorter: equal words count too, so ['a','a'] gives 1."
+  },
+  "prefix-matching": {
+    "relates": "It walks to the prefix node like Implement Trie, and then collects every word in the subtree below with a DFS.",
+    "tests": "Whether you separate the two parts of the cost: the prefix length, plus the size of the subtree you print.",
+    "trap": "Collecting only from the children: when the prefix is itself a stored word, as with 'app', it must be in the result."
+  },
+  "search-suggestions-system": {
+    "relates": "It repeats Prefix Matching after every typed letter, but needs only the three smallest words each time.",
+    "tests": "Whether you compare designs: three words saved per node, or a sorted list with binary search, which is shorter to write.",
+    "trap": "Stopping when the prefix no longer matches: each remaining letter still needs an empty list in the output."
+  },
+  "longest-word-in-dictionary": {
+    "relates": "It searches the structure from Implement Trie, but may only continue through nodes that end a word.",
+    "tests": "Whether you see 'built one letter at a time' as a path on which every node carries the end mark.",
+    "trap": "Getting ties wrong: 'apple' and 'apply' are equally long, and the alphabetically smaller 'apple' must win."
+  },
+  "design-in-memory-file-system": {
+    "relates": "It is Implement Trie with folder names as edges, and nodes that may hold file content.",
+    "tests": "Whether you model files and folders with one simple node and reuse a single path walk in all methods.",
+    "trap": "Calling ls on a file: it must return only that file's name, not an empty list of children."
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "id": "dynamic-programming-grid-dp",
+  "idea": "The number of paths through a grid grows exponentially, but every path that reaches a cell faces the same future, so one value per cell is enough. Every path into a cell arrives through one of its few allowed parents. Combine the parents' answers (sum to count, min or max to optimise), then add the cell itself. This is correct because the parents cover every path exactly once and each parent's value is already final. The fill order only has to guarantee that: row by row works when moves go right and down, and DFS with a memo works whenever the moves cannot form a cycle.",
+  "signals": [
+    "Count the paths, or find the cheapest path, in a grid where moves only go right and down",
+    "Each row picks a cell next to the one picked in the row above",
+    "The largest square or best shape ending at each cell",
+    "Moves go in all four directions, but only to a strictly larger value",
+    "Two walkers collect from one grid, and a shared cell counts once"
+  ],
+  "not_when": [
+    "Moves go in all four directions with no rule that prevents cycles: use BFS for fewest steps, or Dijkstra for non-negative costs.",
+    "You need connected regions, not paths: use flood fill.",
+    "A path may not visit a cell twice, as in Word Search: the visited cells are part of the state, so use backtracking."
+  ],
+  "template": {
+    "python": "def min_path_sum(grid):                    # moves: right and down\n    rows, cols = len(grid), len(grid[0])\n    dp = [[0] * cols for _ in range(rows)]       # dp[r][c]: cheapest path ending at (r, c)\n    for r in range(rows):\n        for c in range(cols):\n            if r == 0 and c == 0:\n                best = 0                         # the path starts here\n            else:\n                up = dp[r - 1][c] if r > 0 else float(\"inf\")\n                left = dp[r][c - 1] if c > 0 else float(\"inf\")\n                best = min(up, left)             # to count paths: up + left, with 0 outside\n            dp[r][c] = best + grid[r][c]\n    return dp[rows - 1][cols - 1]\n\ndef longest_increasing_path(grid):         # no simple fill order: DFS with a memo\n    rows, cols = len(grid), len(grid[0])\n    memo = [[0] * cols for _ in range(rows)]     # 0 means not computed yet\n\n    def go(r, c):                                # longest path starting at (r, c)\n        if memo[r][c]:\n            return memo[r][c]\n        best = 1\n        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):\n            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] > grid[r][c]:\n                best = max(best, 1 + go(nr, nc))\n        memo[r][c] = best\n        return best\n\n    answer = 0\n    for r in range(rows):\n        for c in range(cols):\n            answer = max(answer, go(r, c))\n    return answer\n",
+    "cpp": "int minPathSum(vector<vector<int>>& grid) {  // moves: right and down\n    int rows = grid.size(), cols = grid[0].size();\n    vector<vector<int>> dp(rows, vector<int>(cols, 0));  // dp[r][c]: cheapest path ending at (r, c)\n    for (int r = 0; r < rows; r++) {\n        for (int c = 0; c < cols; c++) {\n            int best;\n            if (r == 0 && c == 0) {\n                best = 0;                        // the path starts here\n            } else {\n                int up = r > 0 ? dp[r - 1][c] : INT_MAX;\n                int left = c > 0 ? dp[r][c - 1] : INT_MAX;\n                best = min(up, left);            // to count paths: up + left, with 0 outside\n            }\n            dp[r][c] = best + grid[r][c];\n        }\n    }\n    return dp[rows - 1][cols - 1];\n}\n\nint longestIncreasingPath(vector<vector<int>>& grid) {  // no simple fill order: DFS with a memo\n    int rows = grid.size(), cols = grid[0].size();\n    vector<vector<int>> memo(rows, vector<int>(cols, 0));  // 0 means not computed yet\n\n    function<int(int, int)> go = [&](int r, int c) {  // longest path starting at (r, c)\n        if (memo[r][c]) return memo[r][c];\n        int best = 1;\n        int moves[4][2] = {{r + 1, c}, {r - 1, c}, {r, c + 1}, {r, c - 1}};\n        for (auto& [nr, nc] : moves)\n            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr][nc] > grid[r][c])\n                best = max(best, 1 + go(nr, nc));\n        return memo[r][c] = best;\n    };\n\n    int answer = 0;\n    for (int r = 0; r < rows; r++)\n        for (int c = 0; c < cols; c++)\n            answer = max(answer, go(r, c));\n    return answer;\n}\n"
+  },
+  "template_notes": "What varies: the parents of a cell, how they combine (sum, min, max), what one cell stores (ways, cost, side length, health needed), and where the answer is (last cell, best of the last row, best of all cells). With two walkers, advance both in the same step so the state is (step, position 1, position 2). What never varies: a cell is computed only after the cells it depends on. Say the meaning of dp[r][c] aloud first: 'best path ending here' fills forwards, while 'what I still need from here' fills backwards. When only the previous row is read, one row of memory is enough.",
+  "pitfalls": [
+    "Wrong start or border values: a missing parent is 0 when counting, but infinity when minimising. For Unique Paths II, the start itself may be blocked.",
+    "Dungeon Game filled forwards: the best sum so far and the lowest point so far conflict, so one value per cell is not enough. Fill from the end with the health needed on entry.",
+    "Cherry Pickup as two separate greedy trips: the best first trip can ruin the second. Move both walkers together and count a shared cell once.",
+    "Deep recursion in Python: an increasing path can cross the whole grid and exceed the default limit of 1000. Raise the limit, or process cells in sorted order of value."
+  ],
+  "base": "unique-paths",
+  "relations": [
+    {
+      "from": "unique-paths",
+      "to": "unique-paths-ii",
+      "change": "an obstacle cell always has 0 ways"
+    },
+    {
+      "from": "unique-paths",
+      "to": "minimum-path-sum",
+      "change": "add the cell's cost; min replaces sum"
+    },
+    {
+      "from": "minimum-path-sum",
+      "to": "triangle",
+      "change": "parents above are c - 1 and c"
+    },
+    {
+      "from": "triangle",
+      "to": "minimum-falling-path-sum",
+      "change": "three parents above; start in any column"
+    },
+    {
+      "from": "minimum-path-sum",
+      "to": "dungeon-game",
+      "change": "fill backwards; health needed never below 1"
+    },
+    {
+      "from": "minimum-path-sum",
+      "to": "maximal-square",
+      "change": "store square side: 1 + min(three neighbours)"
+    },
+    {
+      "from": "minimum-path-sum",
+      "to": "longest-increasing-path-in-a-matrix",
+      "change": "four directions, only uphill; memo DFS finds order"
+    },
+    {
+      "from": "minimum-falling-path-sum",
+      "to": "cherry-pickup-ii",
+      "change": "maximise; two walkers, state (row, c1, c2)"
+    },
+    {
+      "from": "cherry-pickup-ii",
+      "to": "cherry-pickup",
+      "change": "sync by diagonal, not row; thorns block cells"
+    }
+  ]
+}

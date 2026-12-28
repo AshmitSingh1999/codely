@@ -1,0 +1,28 @@
+{
+  "id": "dynamic-programming-tree-dp-take-or-skip-a-node",
+  "idea": "When taking a node forbids taking its children, one number per subtree is not enough: the parent needs to know the best result with this node taken and the best with it skipped. So each call returns both. If the node is taken, every child must be skipped. If it is skipped, each child is free to use its better option. Subtrees of different children share no nodes, so their best results can simply be added, and one postorder walk solves the whole tree in O(n).",
+  "signals": [
+    "Choose nodes of a tree for the largest or smallest total",
+    "Two directly connected nodes cannot both be chosen",
+    "The rule only links a node to its parent and children",
+    "A plain recursion needs grandchildren, and solves the same subtree many times"
+  ],
+  "not_when": [
+    "The items are in a line: use the linear House Robber DP with two variables.",
+    "Each subtree sends up one value and there is no choice at the node, as with depth or diameter: use plain postorder.",
+    "The graph has cycles: a node may be reached in two ways, so the subtrees are no longer independent."
+  ],
+  "template": {
+    "python": "class TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val, self.left, self.right = val, left, right\n\ndef best_choice(root):\n    def visit(node):                       # returns (best with node taken, best with it skipped)\n        if node is None:\n            return 0, 0\n        left_take, left_skip = visit(node.left)\n        right_take, right_skip = visit(node.right)\n        take = node.val + left_skip + right_skip      # the children must be skipped\n        skip = max(left_take, left_skip) + max(right_take, right_skip)  # each child chooses freely\n        return take, skip\n\n    return max(visit(root))\n",
+    "cpp": "struct TreeNode {\n    int val;\n    TreeNode *left, *right;\n    TreeNode(int v = 0, TreeNode* l = nullptr, TreeNode* r = nullptr) : val(v), left(l), right(r) {}\n};\n\npair<int, int> visit(TreeNode* node) {     // returns {best with node taken, best with it skipped}\n    if (!node) return {0, 0};\n    auto [leftTake, leftSkip] = visit(node->left);\n    auto [rightTake, rightSkip] = visit(node->right);\n    int take = node->val + leftSkip + rightSkip;      // the children must be skipped\n    int skip = max(leftTake, leftSkip) + max(rightTake, rightSkip);  // each child chooses freely\n    return {take, skip};\n}\n\nint bestChoice(TreeNode* root) {\n    auto [take, skip] = visit(root);\n    return max(take, skip);\n}\n"
+  },
+  "template_notes": "Small example: the root 3 has children 4 and 5, 4 has children 1 and 3, and 5 has a right child 1. A leaf with value v returns (v, 0). Node 4 returns (4, 1 + 3 = 4). Node 5 returns (5, 1). The root returns take = 3 + 4 + 1 = 8 and skip = max(4, 4) + max(5, 1) = 9. The answer is 9, from taking 4 and 5. What varies: the meaning of the states, how children combine, and the number of states. For example, choosing the fewest cameras to watch a tree needs three states for a node: has a camera, is watched, is not watched. With any number of children, add up over all of them. What never varies: solve the children first, return one value for each state of the node, and let the parent choose the state that its own choice allows. This is House Robber on a tree: 'previous house' becomes 'parent', and two running variables become two returned values.",
+  "pitfalls": [
+    "Computing skip from the children's take values only. Skipping a node allows its children to be taken but does not force it, so use the larger of the two.",
+    "Returning only the best value. The parent then cannot know whether the child itself was used.",
+    "Summing alternate levels. The best choice may skip two levels in a row.",
+    "Calling the recursion on children and grandchildren without a memo, which takes exponential time on deep trees."
+  ],
+  "base": "house-robber-iii",
+  "relations": []
+}

@@ -1,0 +1,45 @@
+{
+  "id": "dynamic-programming-partition-dp-choose-the-last-piece",
+  "idea": "A sequence of n items has 2^(n-1) ways to be cut into pieces, but every one of them has a last piece. If the last piece covers items j to i-1, then what comes before it is the same problem on the first j items, and only its best result matters. So let dp[i] be the best answer for the first i items, and try every start j of the last piece: dp[i] = best of dp[j] + cost(j, i). This is correct because the pieces do not affect each other: replacing the front part with a better cut of the same j items always gives a better total.",
+  "signals": [
+    "Cut a string or an array into contiguous pieces that cover all of it",
+    "Each piece must be valid (a word, a palindrome) or has a cost of its own",
+    "Split into exactly k parts and minimise or maximise a total",
+    "The question asks for the fewest cuts, or whether a split exists at all"
+  ],
+  "not_when": [
+    "The chosen items need not be contiguous: use knapsack or another subset DP.",
+    "The cost of a cut depends on the pieces on both sides, as when cutting a stick: use interval DP on dp[i][j].",
+    "You minimise the largest piece sum with k parts: this DP works, but binary search on the answer is faster.",
+    "You must list every split, not just count or optimise: use backtracking."
+  ],
+  "template": {
+    "python": "from math import inf\n\ndef best_split(n, cost):                   # any number of pieces\n    # cost(j, i): price of one piece holding items j .. i-1, or inf when it is not allowed\n    dp = [inf] * (n + 1)                   # dp[i]: best price for the first i items\n    dp[0] = 0                              # nothing to cover\n    for i in range(1, n + 1):\n        for j in range(i):                 # the last piece starts at j\n            dp[i] = min(dp[i], dp[j] + cost(j, i))\n    return dp[n]                           # inf when no split is valid\n\ndef best_split_k(n, k, cost):              # exactly k non-empty pieces\n    prev = [inf] * (n + 1)                 # answers with one piece fewer\n    prev[0] = 0\n    for piece in range(1, k + 1):\n        cur = [inf] * (n + 1)\n        for i in range(piece, n + 1):      # each piece needs at least one item\n            for j in range(piece - 1, i):\n                cur[i] = min(cur[i], prev[j] + cost(j, i))\n        prev = cur\n    return prev[n]\n",
+    "cpp": "const long long INF = 1e18;                // INF + INF still fits in a long long\n\nlong long bestSplit(int n, function<long long(int, int)> cost) {  // any number of pieces\n    // cost(j, i): price of one piece holding items j .. i-1, or INF when it is not allowed\n    vector<long long> dp(n + 1, INF);      // dp[i]: best price for the first i items\n    dp[0] = 0;                             // nothing to cover\n    for (int i = 1; i <= n; i++)\n        for (int j = 0; j < i; j++)        // the last piece starts at j\n            dp[i] = min(dp[i], dp[j] + cost(j, i));\n    return dp[n];                          // INF when no split is valid\n}\n\nlong long bestSplitK(int n, int k, function<long long(int, int)> cost) {  // exactly k non-empty pieces\n    vector<long long> prev(n + 1, INF);    // answers with one piece fewer\n    prev[0] = 0;\n    for (int piece = 1; piece <= k; piece++) {\n        vector<long long> cur(n + 1, INF);\n        for (int i = piece; i <= n; i++)   // each piece needs at least one item\n            for (int j = piece - 1; j < i; j++)\n                cur[i] = min(cur[i], prev[j] + cost(j, i));\n        prev = cur;\n    }\n    return prev[n];\n}\n"
+  },
+  "template_notes": "Small example: cut [6, 5, 1, 4] into 2 pieces, where a piece costs its maximum. With one piece the first 1, 2, 3 or 4 items cost 6, 6, 6, 6. For two pieces, try each start of the last piece: j=1 gives 6 + max(5,1,4) = 11, j=2 gives 6 + 4 = 10, j=3 gives 6 + 4 = 10. The answer is 10. What varies: the price of a piece, and how results combine. For Word Break the question is only 'possible or not', so dp holds booleans joined with 'or', and the price becomes 'is this slice a word?'. For the fewest palindrome cuts each allowed piece costs 1, and the number of cuts is pieces - 1. If the number of pieces is fixed, add one row for each piece. What never varies: dp[0] is the empty prefix, i is where the last piece ends, and j is where it starts. In a real solution, make cost(j, i) O(1): move j downwards and update a running maximum, or fill a palindrome table first. Otherwise the cost check adds another factor of n.",
+  "pitfalls": [
+    "Setting dp[0] to 'impossible': then no first piece can ever be placed.",
+    "Off-by-one between pieces and cuts: 3 pieces mean 2 cuts.",
+    "Recomputing the piece's cost from scratch in the inner loop, which turns O(n^2) into O(n^3).",
+    "Greedy choices, such as always taking the longest valid piece. With words 'a', 'ab' and 'bc', taking 'ab' first in 'abc' leaves 'c' and fails, while 'a' + 'bc' works."
+  ],
+  "base": "word-break",
+  "relations": [
+    {
+      "from": "word-break",
+      "to": "palindrome-partitioning-ii",
+      "change": "pieces must be palindromes; use the fewest"
+    },
+    {
+      "from": "palindrome-partitioning-ii",
+      "to": "palindrome-partitioning-iv",
+      "change": "exactly three pieces; only ask if possible"
+    },
+    {
+      "from": "word-break",
+      "to": "minimum-difficulty-of-a-job-schedule",
+      "change": "exactly K pieces; each costs its maximum"
+    }
+  ]
+}

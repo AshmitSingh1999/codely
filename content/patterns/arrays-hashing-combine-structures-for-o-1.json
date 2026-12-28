@@ -1,0 +1,54 @@
+{
+  "id": "arrays-hashing-combine-structures-for-o-1",
+  "idea": "No single structure does everything quickly. A hash map finds a key at once but cannot give you the i-th item; an array gives you the i-th item but cannot find a value. Keep both and let each one hold what the other needs: the map stores where each value sits in the array. The only slow array operation is removing from the middle, and since order does not matter here, the last item can fill the hole. The invariant to protect is that pos[items[i]] == i after every call.",
+  "signals": [
+    "A class to design where every method must be O(1)",
+    "Insert, delete and also a random pick or lookup by position",
+    "Pair start and finish events by an id",
+    "One structure handles all the methods except one"
+  ],
+  "not_when": [
+    "Removal must follow age or use order: a hash map with a doubly linked list (LRU, LFU).",
+    "You need the minimum or maximum after each change: a heap or an ordered set, O(log n).",
+    "You need range or prefix queries: sorted data or a tree."
+  ],
+  "template": {
+    "python": "import random\n\nclass RandomizedSet:\n    def __init__(self):\n        self.items = []                    # dense, so a random index always hits\n        self.pos = {}                      # value -> its index in items\n\n    def insert(self, val):\n        if val in self.pos:\n            return False\n        self.pos[val] = len(self.items)\n        self.items.append(val)\n        return True\n\n    def remove(self, val):\n        if val not in self.pos:\n            return False\n        i = self.pos[val]\n        last = self.items[-1]\n        self.items[i] = last               # the last item fills the hole\n        self.pos[last] = i                 # before the delete: last may be val\n        self.items.pop()\n        del self.pos[val]\n        return True\n\n    def get_random(self):\n        return self.items[random.randrange(len(self.items))]\n\nclass MyHashMap:                           # what a hash map does inside\n    def __init__(self):\n        self.buckets = [[] for _ in range(1009)]\n\n    def put(self, key, value):\n        bucket = self.buckets[key % 1009]\n        for pair in bucket:\n            if pair[0] == key:\n                pair[1] = value\n                return\n        bucket.append([key, value])\n\n    def get(self, key):\n        for k, v in self.buckets[key % 1009]:\n            if k == key:\n                return v\n        return -1\n",
+    "cpp": "class RandomizedSet {\n    vector<int> items;                     // dense, so a random index always hits\n    unordered_map<int, int> pos;           // value -> its index in items\n\npublic:\n    bool insert(int val) {\n        if (pos.count(val))\n            return false;\n        pos[val] = items.size();\n        items.push_back(val);\n        return true;\n    }\n\n    bool remove(int val) {\n        if (!pos.count(val))\n            return false;\n        int i = pos[val];\n        int last = items.back();\n        items[i] = last;                   // the last item fills the hole\n        pos[last] = i;                     // before the delete: last may be val\n        items.pop_back();\n        pos.erase(val);\n        return true;\n    }\n\n    int getRandom() {\n        return items[rand() % items.size()];\n    }\n};\n\nclass MyHashMap {                          // what a hash map does inside\n    vector<vector<pair<int, int>>> buckets = vector<vector<pair<int, int>>>(1009);\n\npublic:\n    void put(int key, int value) {         // keys are not negative\n        auto& bucket = buckets[key % 1009];\n        for (auto& p : bucket)\n            if (p.first == key) {\n                p.second = value;\n                return;\n            }\n        bucket.push_back({key, value});\n    }\n\n    int get(int key) {\n        for (auto& [k, v] : buckets[key % 1009])\n            if (k == key)\n                return v;\n        return -1;\n    }\n};\n"
+  },
+  "template_notes": "Write down each method and which structure makes it O(1), then add the link between them. What varies is the pairing: list and positions for a random pick, open trips and route totals for the underground, index and value for sparse vectors, buckets of pairs when you must build the map yourself. What never varies: every method that changes one structure must repair the other before it returns.",
+  "pitfalls": [
+    "Removing the last item itself: write its new position before deleting the key, or the deleted key comes back.",
+    "Using list.remove(x) or erase from the middle: O(n), which is exactly what the design should avoid.",
+    "A random pick from a hash set: Python and C++ do not offer it in O(1).",
+    "Storing an average instead of a total and a count: it cannot be updated exactly."
+  ],
+  "base": "design-hashset",
+  "relations": [
+    {
+      "from": "design-hashset",
+      "to": "design-hashmap",
+      "change": "buckets hold key and value, with updates"
+    },
+    {
+      "from": "design-hashmap",
+      "to": "insert-delete-getrandom-o1",
+      "change": "dense list of keys; map stores positions"
+    },
+    {
+      "from": "design-hashmap",
+      "to": "dot-product-of-two-sparse-vectors",
+      "change": "index-to-value map; loop over the smaller one"
+    },
+    {
+      "from": "design-hashmap",
+      "to": "design-underground-system",
+      "change": "two maps: open trips, and totals per route"
+    },
+    {
+      "from": "design-underground-system",
+      "to": "read-n-characters-given-read4-ii-call-multiple-times",
+      "change": "no hashing: leftover characters wait between calls"
+    }
+  ]
+}

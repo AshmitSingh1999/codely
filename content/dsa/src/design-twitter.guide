@@ -1,0 +1,203 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [["Twitter", "postTweet", "postTweet", "postTweet", "follow", "getNewsFeed", "unfollow", "getNewsFeed"], [[], [1, 11], [2, 21], [2, 22], [1, 2], [1], [1, 2], [1]]]}
+=== summary
+Build a small social feed. Users post tweets and follow or unfollow each other. `getNewsFeed` returns the ids of the 10 most recent tweets written by the user or by anyone they follow, newest first.
+=== spot
+Each author's tweets are already in time order, and the feed needs only the newest few across several authors. Taking the top k from several sorted lists is a k-way merge with a heap.
+=== hints
+- Sort out the data first: what do you need to know about each user, and how can you tell which of two tweets by different authors is newer?
+- Each author's own list is already in time order. The newest tweet overall must be the last one in somebody's list, so only the ends of the lists compete.
+- Put the latest tweet of the user and of each followed author in a max-heap ordered by time. Take out the newest, add it to the feed, and put that author's next older tweet in its place. Stop at 10 tweets or when the heap is empty.
+=== mistakes
+- Leaving out the user's own tweets, or listing them twice when users follow themselves. A set of authors that always includes the user covers both.
+- Using tweet ids as timestamps. Ids do not have to increase, so keep a global counter.
+- Loading and sorting every tweet of every followed author to show only 10.
+- Failing when someone unfollows a user they never followed, or when an author has no tweets.
+=== followups
+- Scale it: build the feed when it is read (this solution), or push each new tweet into every follower's stored feed when it is posted. Accounts with millions of followers make pushing expensive, so real systems mix the two.
+- Load older pages: return a cursor holding the time of the last tweet shown, not an offset, since new tweets shift offsets.
+- Support deleting a tweet: mark it deleted and skip it during the merge, then discuss cached feeds.
+=== cases
+[["Twitter", "postTweet", "getNewsFeed", "follow", "postTweet", "getNewsFeed", "unfollow", "getNewsFeed"], [[], [1, 5], [1], [1, 2], [2, 6], [1], [1, 2], [1]]] => [null, null, [5], null, null, [6, 5], null, [5]]
+[["Twitter", "getNewsFeed", "unfollow", "follow", "getNewsFeed"], [[], [3], [3, 4], [3, 4], [3]]] => [null, [], null, null, []]
+[["Twitter", "postTweet", "postTweet", "follow", "follow", "getNewsFeed", "getNewsFeed"], [[], [2, 90], [1, 7], [1, 2], [1, 1], [1], [2]]] => [null, null, null, null, null, [7, 90], [90]]
+[["Twitter", "postTweet", "postTweet", "postTweet", "postTweet", "postTweet", "postTweet", "postTweet", "postTweet", "postTweet", "postTweet", "postTweet", "getNewsFeed"], [[], [1, 1], [1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [1, 7], [1, 8], [1, 9], [1, 10], [1, 11], [1]]] => [null, null, null, null, null, null, null, null, null, null, null, null, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]]
+=== gen
+```python
+def gen(rng):
+    ops, args = ["Twitter"], [[]]
+    ids = rng.sample(range(1, 200), 60)
+    for _ in range(rng.randint(1, 45)):
+        op = rng.choice(["postTweet", "postTweet", "postTweet", "follow", "follow", "unfollow", "getNewsFeed"])
+        user = rng.randint(1, 4)
+        ops.append(op)
+        if op == "postTweet":
+            args.append([user, ids.pop()])
+        elif op == "getNewsFeed":
+            args.append([user])
+        else:
+            args.append([user, rng.randint(1, 4)])
+    for user in range(1, 5):
+        ops.append("getNewsFeed")
+        args.append([user])
+    return [ops, args]
+```
+=== driver
+```python
+def run(ops, args):
+    obj, results = None, []
+    for op, a in zip(ops, args):
+        if op == "Twitter":
+            obj = Twitter()
+            results.append(None)
+        else:
+            results.append(getattr(obj, op)(*a))
+    return results
+```
+```cpp
+struct Out { bool isNull; vector<int> feed; };
+void put(ostream& o, const Out& x) { if (x.isNull) o << "null"; else hz::put(o, x.feed); }
+class Driver {
+public:
+    vector<Out> run(vector<string> ops, vector<vector<int>> args) {
+        Twitter obj;
+        vector<Out> results;
+        for (size_t i = 0; i < ops.size(); i++) {
+            Out r{true, {}};
+            if (ops[i] == "postTweet") obj.postTweet(args[i][0], args[i][1]);
+            else if (ops[i] == "follow") obj.follow(args[i][0], args[i][1]);
+            else if (ops[i] == "unfollow") obj.unfollow(args[i][0], args[i][1]);
+            else if (ops[i] == "getNewsFeed") r = {false, obj.getNewsFeed(args[i][0])};
+            results.push_back(r);
+        }
+        return results;
+    }
+};
+```
+=== approach | Brute force: one shared log | O(T) per feed, O(1) for the rest | O(T + follows)
+Keep every tweet in a single list in posting order. A feed walks it backwards and picks tweets by relevant authors until it has 10. With `T` tweets in total, a user who follows only quiet accounts may force a walk through the whole log.
+```python
+class Twitter:
+    def __init__(self):
+        self.log = []  #@a
+        self.following = defaultdict(set)  #@b
+
+    def postTweet(self, userId, tweetId):
+        self.log.append((userId, tweetId))  #@c
+
+    def getNewsFeed(self, userId):
+        feed = []  #@d
+        for author, tweet in reversed(self.log):  #@e
+            if len(feed) == 10:  #@f
+                break  #@g
+            if author == userId or author in self.following[userId]:  #@h
+                feed.append(tweet)  #@i
+        return feed  #@j
+
+    def follow(self, followerId, followeeId):
+        self.following[followerId].add(followeeId)  #@k
+
+    def unfollow(self, followerId, followeeId):
+        self.following[followerId].discard(followeeId)  #@l
+```
+```cpp
+class Twitter {
+    vector<pair<int, int>> log;  //@a
+    unordered_map<int, unordered_set<int>> following;  //@b
+public:
+    void postTweet(int userId, int tweetId) {
+        log.push_back({userId, tweetId});  //@c
+    }
+    vector<int> getNewsFeed(int userId) {
+        vector<int> feed;  //@d
+        for (int i = (int)log.size() - 1; i >= 0; i--) {  //@e
+            auto [author, tweet] = log[i];  //@e
+            if (feed.size() == 10)  //@f
+                break;  //@g
+            if (author == userId || following[userId].count(author))  //@h
+                feed.push_back(tweet);  //@i
+        }
+        return feed;  //@j
+    }
+    void follow(int followerId, int followeeId) {
+        following[followerId].insert(followeeId);  //@k
+    }
+    void unfollow(int followerId, int followeeId) {
+        following[followerId].erase(followeeId);  //@l
+    }
+};
+```
+=== approach | Per-author lists merged with a heap | O(F log F) per feed, O(1) for the rest | O(T + follows)
+Give every tweet a time and store it under its author. A feed needs at most one waiting tweet per author, so the heap holds at most `F` entries (the followed authors plus the user) however much they have posted. At most 10 tweets are taken out. Python's `heapq` is a min-heap, so it stores negated times; the C++ `priority_queue` puts the largest time first by itself.
+```python
+class Twitter:
+    def __init__(self):
+        self.clock = 0  #@a
+        self.tweets = defaultdict(list)  #@b
+        self.following = defaultdict(set)  #@c
+
+    def postTweet(self, userId, tweetId):
+        self.tweets[userId].append((self.clock, tweetId))  #@d
+        self.clock += 1  #@e
+
+    def getNewsFeed(self, userId):
+        heap = []  #@f
+        authors = self.following[userId] | {userId}  #@g
+        for author in authors:  #@h
+            last = len(self.tweets[author]) - 1  #@i
+            if last >= 0:  #@j
+                heappush(heap, (-self.tweets[author][last][0], author, last))  #@k
+        feed = []  #@l
+        while heap and len(feed) < 10:  #@m
+            _, author, index = heappop(heap)  #@n
+            feed.append(self.tweets[author][index][1])  #@o
+            if index > 0:  #@p
+                older = index - 1  #@q
+                heappush(heap, (-self.tweets[author][older][0], author, older))  #@r
+        return feed  #@s
+
+    def follow(self, followerId, followeeId):
+        self.following[followerId].add(followeeId)  #@t
+
+    def unfollow(self, followerId, followeeId):
+        self.following[followerId].discard(followeeId)  #@u
+```
+```cpp
+class Twitter {
+    int clock = 0;  //@a
+    unordered_map<int, vector<pair<int, int>>> tweets;  //@b
+    unordered_map<int, unordered_set<int>> following;  //@c
+public:
+    void postTweet(int userId, int tweetId) {
+        tweets[userId].push_back({clock, tweetId});  //@d
+        clock++;  //@e
+    }
+    vector<int> getNewsFeed(int userId) {
+        priority_queue<tuple<int, int, int>> heap;  //@f
+        unordered_set<int> authors = following[userId];  //@g
+        authors.insert(userId);  //@g
+        for (int author : authors) {  //@h
+            int last = (int)tweets[author].size() - 1;  //@i
+            if (last >= 0)  //@j
+                heap.push({tweets[author][last].first, author, last});  //@k
+        }
+        vector<int> feed;  //@l
+        while (!heap.empty() && feed.size() < 10) {  //@m
+            auto [time, author, index] = heap.top();  //@n
+            heap.pop();  //@n
+            feed.push_back(tweets[author][index].second);  //@o
+            if (index > 0) {  //@p
+                int older = index - 1;  //@q
+                heap.push({tweets[author][older].first, author, older});  //@r
+            }
+        }
+        return feed;  //@s
+    }
+    void follow(int followerId, int followeeId) {
+        following[followerId].insert(followeeId);  //@t
+    }
+    void unfollow(int followerId, int followeeId) {
+        following[followerId].erase(followeeId);  //@u
+    }
+};
+```

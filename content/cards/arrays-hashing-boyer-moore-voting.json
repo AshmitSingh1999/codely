@@ -1,0 +1,12 @@
+{
+  "majority-element": {
+    "relates": "It is the plain form: one candidate, one counter, and the question guarantees a winner, so no second pass is needed.",
+    "tests": "Whether you can explain why cancelling pairs of different values never removes the majority, instead of only reciting the loop.",
+    "trap": "Reading the final counter as a frequency: [2, 1, 2, 3, 2] ends with 1 vote although 2 appears three times."
+  },
+  "majority-element-ii": {
+    "relates": "It extends Majority Element to two candidates, cancels three different values at a time, and adds a counting pass because no winner is guaranteed.",
+    "tests": "Whether you can generalise the proof: at most two values can exceed n/3, so two candidates are always enough.",
+    "trap": "Filling an empty place before checking the other candidate: on [1, 2, 2, 3, 2], both places then hold 2 and it is returned twice."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "best-time-to-buy-and-sell-stock": {
+    "relates": "It is the plainest form: the whole past is reduced to one number, the lowest price before today.",
+    "tests": "Whether you fix the selling day and ask what the best earlier day is, which removes the inner loop.",
+    "trap": "Subtracting the minimum from the maximum: falling prices [7,6,4,3,1] would give 6, but the answer is 0."
+  },
+  "best-time-to-buy-and-sell-stock-ii": {
+    "relates": "It drops the one-trade limit of Best Time to Buy and Sell Stock, so the best total is the sum of all daily rises.",
+    "tests": "Whether you can prove that one long climb equals the sum of its steps, so peaks and valleys need not be found.",
+    "trap": "Adding profit only when the price falls: the climb [1,2,3,4,5] never falls, so 4 is never added."
+  },
+  "wiggle-subsequence": {
+    "relates": "It looks at neighbouring differences like Best Time to Buy and Sell Stock II, but counts changes of direction instead of adding rises.",
+    "tests": "Whether you see that only the turning points matter, which turns an O(n^2) DP into one pass.",
+    "trap": "Letting equal values reset the direction: [1,2,2,3] would count two separate rises and return 3 instead of 2."
+  },
+  "increasing-triplet-subsequence": {
+    "relates": "It keeps a minimum as in Best Time to Buy and Sell Stock, plus a second value: the smallest end of any increasing pair.",
+    "tests": "Whether you can explain why the answer stays right when first moves to a position after second.",
+    "trap": "Using < instead of <= in the comparisons: [1,1,1] would then be accepted as an increasing triplet."
+  },
+  "merge-triplets-to-form-target-triplet": {
+    "relates": "It tracks maxima as Best Time to Buy and Sell Stock tracks a minimum, one per position, after skipping triplets that exceed the target.",
+    "tests": "Whether you see that max never goes down, so one oversized value ruins a merge and all other triplets are harmless.",
+    "trap": "Merging everything: for target [2,7,5], including [1,8,4] pushes the middle to 8 and gives a false no."
+  }
+}

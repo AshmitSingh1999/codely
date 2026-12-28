@@ -1,0 +1,17 @@
+{
+  "lemonade-change": {
+    "relates": "It is the plainest form: hold a count of fives and tens, and stop with false as soon as change cannot be given.",
+    "tests": "Whether you justify spending a ten before fives: a five can serve every later customer that a ten can.",
+    "trap": "Paying 15 back with three fives: on [5,5,5,5,10,20,10], the last customer cannot be served, although the correct answer is true."
+  },
+  "gas-station": {
+    "relates": "It keeps the never-below-zero balance of Lemonade Change, but a negative tank moves the start forward instead of ending the run.",
+    "tests": "Whether you can prove that every start inside a failed stretch also fails, which gives one pass.",
+    "trap": "Skipping the total check: gas [2,3,4] with cost [3,4,3] leaves candidate 2, but the answer is -1."
+  },
+  "valid-parenthesis-string": {
+    "relates": "It replaces the exact balance of Lemonade Change with a range, because each star can add one, subtract one or do nothing.",
+    "tests": "Whether you can carry all possible states as two numbers and explain what each one means.",
+    "trap": "Letting low stay negative: '*(' would go -1 then 0 and be accepted, although the open bracket is never closed."
+  }
+}

@@ -1,0 +1,145 @@
+=== meta
+{"entry": "findCircleNum", "sample": [[[1, 0, 1, 0], [0, 1, 0, 0], [1, 0, 1, 1], [0, 0, 1, 1]]], "view": {"isConnected": [["city", "other"], ["i", "j"]], "parent": ["x", "a", "b"], "size": ["a", "b"], "seen": ["city", "other"]}}
+=== summary
+A symmetric n × n matrix says which pairs of cities have a direct road. Cities that can reach each other, directly or through other cities, form one province. Count the provinces.
+=== spot
+"Directly or indirectly connected" means connected components. The input is just a set of pairs that merge groups, and only the number of groups is asked for, not any path. That is the basic job of union-find.
+=== hints
+- Suppose there were no roads at all: how many provinces would there be? Now add one road. When does the count change, and when does it stay the same?
+- A road matters only if its two cities are in different groups at that moment. You need a structure that can name a city's group quickly and merge two groups quickly.
+- Give every city a parent pointer, at first to itself; the city at the end of the chain names the group. For each road, find both ends' roots. If they differ, hang the smaller group's root under the larger one and lower the count, which started at n, by one.
+=== mistakes
+- Setting `parent[i] = j` directly instead of linking root to root. That tears `i` away from the rest of its group.
+- Lowering the count for every road rather than only when the two roots differ, so a cycle is subtracted twice.
+- Reading the input as an adjacency list or as a grid of land cells. Here row i, column j is a pair of cities, and a diagonal neighbour in the matrix means nothing.
+=== followups
+- Roads arrive one at a time and the count is needed after each: union-find answers directly, while DFS would restart (see Number of Islands II, LC 305).
+- Return the size of the largest province: `size[root]` already holds it.
+- Roads can also be removed: plain union-find cannot undo a merge in the middle. Process the events backwards offline, so that removals become additions.
+=== cases
+[[[1, 1, 0], [1, 1, 0], [0, 0, 1]]] => 2
+[[[1, 0, 0], [0, 1, 0], [0, 0, 1]]] => 3
+[[[1]]] => 1
+[[[1, 1, 1], [1, 1, 1], [1, 1, 1]]] => 1
+[[[1, 0, 0, 1], [0, 1, 1, 0], [0, 1, 1, 0], [1, 0, 0, 1]]] => 2
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(1, 8)
+    p = rng.choice([0.1, 0.25, 0.5])
+    m = [[int(i == j) for j in range(n)] for i in range(n)]
+    for i in range(n):
+        for j in range(i):
+            if rng.random() < p:
+                m[i][j] = m[j][i] = 1
+    return [m]
+```
+=== approach | DFS from every unvisited city | O(n²) | O(n)
+Each search marks one whole province, so the number of searches started is the answer. This is not a slow version: reading the matrix already costs O(n²), and DFS is a perfectly good final answer here. It is shown first as the approach most people know.
+```python
+def findCircleNum(isConnected):
+    n = len(isConnected)  #@a
+    seen = [False] * n  #@b
+
+    def visit(city):  #@c
+        seen[city] = True  #@d
+        for other in range(n):  #@e
+            if isConnected[city][other] and not seen[other]:  #@f
+                visit(other)  #@g
+
+    provinces = 0  #@h
+    for start in range(n):  #@i
+        if not seen[start]:  #@j
+            provinces += 1  #@k
+            visit(start)  #@l
+    return provinces  #@m
+```
+```cpp
+class Solution {
+    vector<bool> seen;
+
+    void visit(vector<vector<int>>& isConnected, int city) {  //@c
+        seen[city] = true;  //@d
+        for (int other = 0; other < (int)isConnected.size(); other++) {  //@e
+            if (isConnected[city][other] && !seen[other])  //@f
+                visit(isConnected, other);  //@g
+        }
+    }
+public:
+    int findCircleNum(vector<vector<int>>& isConnected) {
+        int n = isConnected.size();  //@a
+        seen.assign(n, false);  //@b
+        int provinces = 0;  //@h
+        for (int start = 0; start < n; start++) {  //@i
+            if (!seen[start]) {  //@j
+                provinces++;  //@k
+                visit(isConnected, start);  //@l
+            }
+        }
+        return provinces;  //@m
+    }
+};
+```
+=== approach | Union-find | O(n² · α(n)), practically O(n²) | O(n)
+Start with n separate provinces and let each road merge two of them if they are still apart. The matrix scan dominates the time, so in practice the cost matches DFS (α, the inverse Ackermann function, stays below 5); what you gain is a method that needs no graph traversal and also works when roads arrive one by one. Halving the path in `find` and always hanging the smaller tree under the larger keep the chains almost flat.
+```python
+def findCircleNum(isConnected):
+    n = len(isConnected)  #@a
+    parent = list(range(n))  #@b
+    size = [1] * n  #@c
+
+    def find(x):  #@d
+        while parent[x] != x:  #@e
+            parent[x] = parent[parent[x]]  #@f
+            x = parent[x]  #@g
+        return x  #@h
+
+    provinces = n  #@i
+    for i in range(n):  #@j
+        for j in range(i + 1, n):  #@k
+            if isConnected[i][j]:  #@l
+                a, b = find(i), find(j)  #@m
+                if a != b:  #@n
+                    if size[a] < size[b]:  #@o
+                        a, b = b, a  #@p
+                    parent[b] = a  #@q
+                    size[a] += size[b]  #@r
+                    provinces -= 1  #@s
+    return provinces  #@t
+```
+```cpp
+class Solution {
+    vector<int> parent, size;
+
+    int find(int x) {  //@d
+        while (parent[x] != x) {  //@e
+            parent[x] = parent[parent[x]];  //@f
+            x = parent[x];  //@g
+        }
+        return x;  //@h
+    }
+public:
+    int findCircleNum(vector<vector<int>>& isConnected) {
+        int n = isConnected.size();  //@a
+        parent.resize(n);  //@b
+        iota(parent.begin(), parent.end(), 0);  //@b
+        size.assign(n, 1);  //@c
+        int provinces = n;  //@i
+        for (int i = 0; i < n; i++) {  //@j
+            for (int j = i + 1; j < n; j++) {  //@k
+                if (isConnected[i][j]) {  //@l
+                    int a = find(i), b = find(j);  //@m
+                    if (a != b) {  //@n
+                        if (size[a] < size[b])  //@o
+                            swap(a, b);  //@p
+                        parent[b] = a;  //@q
+                        size[a] += size[b];  //@r
+                        provinces--;  //@s
+                    }
+                }
+            }
+        }
+        return provinces;  //@t
+    }
+};
+```

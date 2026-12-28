@@ -1,0 +1,107 @@
+=== meta
+{"entry": "carPooling", "sample": [[[2, 1, 4], [3, 2, 6], [2, 4, 5]], 5], "view": {"change": ["stop", "start", "end"]}}
+=== summary
+A car drives in one direction only. Each trip [passengers, from, to] gets in at one stop and out at a later one. Decide whether the number of people in the car ever exceeds its capacity.
+=== spot
+Many ranges each add a fixed amount, and you need the running total at every point. When only the totals after all updates matter, record the change at both ends of each range and take a prefix sum: a difference array. The small range of stop numbers (up to 1000) confirms it.
+=== hints
+- Between two stops nobody gets in or out. At which stops can the number of people change at all?
+- Instead of adding a trip's passengers to every stop it covers, note only where the count rises and where it falls. How do you get the count at any stop back from these notes?
+- Keep an array of changes indexed by stop. For every trip, add its passengers at `from` and subtract them at `to`. Then walk along the stops with a running sum, and answer false as soon as it exceeds the capacity.
+=== mistakes
+- Subtracting at `to + 1`. Passengers leave at `to`, so their seats are free for people who board at that same stop.
+- Checking the capacity after each trip while filling the array. The count at a stop is known only after all trips are recorded and summed from the left.
+- Making the array one slot too short. Index `to` must exist, so the size is the last stop plus one.
+- With an event list instead of an array, handling boardings before exits at the same stop. The exits must come first.
+=== followups
+- Stops are huge numbers such as timestamps: sort the 2n events, or use an ordered map of changes, for O(n log n).
+- Return the final values after many range additions (LC 1109, 370): the same array without the capacity check.
+- Trips arrive one at a time and each must be accepted or rejected at once (LC 732): an ordered map, or a segment tree with range add and maximum.
+- Find the smallest capacity that works: return the largest running sum.
+=== cases
+[[[2, 1, 5], [3, 3, 7]], 4] => false
+[[[2, 1, 5], [3, 3, 7]], 5] => true
+[[[2, 1, 5], [3, 5, 7]], 3] => true
+[[[9, 0, 1]], 8] => false
+[[[3, 2, 7], [3, 7, 9], [8, 3, 9]], 11] => true
+[[[1, 0, 1000]], 1] => true
+[[[2, 1, 4], [3, 2, 6], [2, 4, 5]], 5] => true
+=== gen
+```python
+def gen(rng):
+    trips = []
+    for _ in range(rng.randint(1, 7)):
+        start = rng.randint(0, 11)
+        trips.append([rng.randint(1, 5), start, start + rng.randint(1, 6)])
+    return [trips, rng.randint(1, 14)]
+```
+=== approach | Recount at every pickup | O(n²) | O(1)
+The car can become too full only when someone boards. For each boarding stop, add up the passengers of all trips that are on the road there.
+```python
+def carPooling(trips, capacity):
+    for _, stop, _ in trips:  #@a
+        riding = 0  #@b
+        for passengers, start, end in trips:  #@c
+            if start <= stop < end:  #@d
+                riding += passengers  #@e
+        if riding > capacity:  #@f
+            return False  #@g
+    return True  #@h
+```
+```cpp
+class Solution {
+public:
+    bool carPooling(vector<vector<int>>& trips, int capacity) {
+        for (auto& chosen : trips) {  //@a
+            int stop = chosen[1];  //@a
+            int riding = 0;  //@b
+            for (auto& trip : trips) {  //@c
+                if (trip[1] <= stop && stop < trip[2])  //@d
+                    riding += trip[0];  //@e
+            }
+            if (riding > capacity)  //@f
+                return false;  //@g
+        }
+        return true;  //@h
+    }
+};
+```
+=== approach | Difference array over the stops | O(n + S) | O(S)
+S is the number of the last stop. A trip is two notes: more people from `from` on, fewer from `to` on. The running sum of the notes is the number of people in the car after each stop.
+```python
+def carPooling(trips, capacity):
+    last_stop = max(trip[2] for trip in trips)  #@a
+    change = [0] * (last_stop + 1)  #@b
+    for passengers, start, end in trips:  #@c
+        change[start] += passengers  #@d
+        change[end] -= passengers  #@e
+    riding = 0  #@f
+    for stop in range(last_stop + 1):  #@g
+        riding += change[stop]  #@h
+        if riding > capacity:  #@i
+            return False  #@j
+    return True  #@k
+```
+```cpp
+class Solution {
+public:
+    bool carPooling(vector<vector<int>>& trips, int capacity) {
+        int lastStop = 0;  //@a
+        for (auto& trip : trips)  //@a
+            lastStop = max(lastStop, trip[2]);  //@a
+        vector<int> change(lastStop + 1, 0);  //@b
+        for (auto& trip : trips) {  //@c
+            int passengers = trip[0], start = trip[1], end = trip[2];  //@c
+            change[start] += passengers;  //@d
+            change[end] -= passengers;  //@e
+        }
+        int riding = 0;  //@f
+        for (int stop = 0; stop <= lastStop; stop++) {  //@g
+            riding += change[stop];  //@h
+            if (riding > capacity)  //@i
+                return false;  //@j
+        }
+        return true;  //@k
+    }
+};
+```

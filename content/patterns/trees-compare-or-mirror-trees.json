@@ -1,0 +1,49 @@
+{
+  "id": "trees-compare-or-mirror-trees",
+  "idea": "Walk two trees at the same time with one function that takes a pair of nodes. Two trees match exactly when their roots match and their child pairs match, so the check needs only four cases: both empty, one empty, different values, then recurse. The only thing that changes between questions is which children you pair. Straight pairs (left with left) test equality; crossed pairs (left with right) test a mirror image. The function is correct because every position in one tree is compared with exactly one position in the other, and an empty place counts as a position.",
+  "signals": [
+    "Two roots are given and the answer is yes or no",
+    "Symmetric, mirror, identical, flipped or inverted",
+    "Does one tree appear inside another?",
+    "A single tree is compared with itself: its left half against its right half"
+  ],
+  "not_when": [
+    "You need one value from a single tree, such as height or diameter: postorder, one node at a time.",
+    "Many subtrees must be compared with each other, as in Find Duplicate Subtrees: serialise each subtree and use a hash map.",
+    "Only the values matter, not the shape: collect both traversals and compare them."
+  ],
+  "template": {
+    "python": "def same(a, b):\n    if not a and not b:\n        return True                     # both ended together\n    if not a or not b or a.val != b.val:\n        return False                    # one ended early, or values differ\n    return same(a.left, b.left) and same(a.right, b.right)\n\ndef mirror(a, b):                       # symmetric tree: mirror(root.left, root.right)\n    if not a and not b:\n        return True\n    if not a or not b or a.val != b.val:\n        return False\n    return mirror(a.left, b.right) and mirror(a.right, b.left)   # crossed\n\ndef is_subtree(root, sub):              # try every node as the starting pair\n    if not root:\n        return not sub\n    return same(root, sub) or is_subtree(root.left, sub) or is_subtree(root.right, sub)\n\ndef invert(root):                       # make the mirror instead of testing it\n    if not root:\n        return None\n    root.left, root.right = invert(root.right), invert(root.left)\n    return root\n",
+    "cpp": "bool same(TreeNode* a, TreeNode* b) {\n    if (!a && !b)\n        return true;                    // both ended together\n    if (!a || !b || a->val != b->val)\n        return false;                   // one ended early, or values differ\n    return same(a->left, b->left) && same(a->right, b->right);\n}\n\nbool mirror(TreeNode* a, TreeNode* b) { // symmetric tree: mirror(root->left, root->right)\n    if (!a && !b)\n        return true;\n    if (!a || !b || a->val != b->val)\n        return false;\n    return mirror(a->left, b->right) && mirror(a->right, b->left);  // crossed\n}\n\nbool isSubtree(TreeNode* root, TreeNode* sub) {  // try every node as the starting pair\n    if (!root)\n        return !sub;\n    return same(root, sub) || isSubtree(root->left, sub) || isSubtree(root->right, sub);\n}\n\nTreeNode* invert(TreeNode* root) {      // make the mirror instead of testing it\n    if (!root)\n        return nullptr;\n    TreeNode* left = invert(root->right);\n    root->right = invert(root->left);\n    root->left = left;\n    return root;\n}\n"
+  },
+  "template_notes": "What varies: the pairing in the last line, and where the first pair comes from: two given roots, the two children of one root, or every node of a big tree. Flip Equivalent accepts either pairing at each node: straight or crossed. What never varies: the null checks come first and in this order, then the values, then the children. Comparing one pair of trees is O(n), because each position is visited once. Trying every start for a subtree is O(m * n) in the worst case; comparing serialised trees with a linear string search brings it to O(m + n).",
+  "pitfalls": [
+    "Reading a.val before both null checks.",
+    "Checking symmetry by calling the test on each node's own children, node by node. The outer pairs must be compared across the whole tree.",
+    "Inverting with two separate assignments and no temporary: the second one reads a child that was already replaced.",
+    "For the serialised subtree check, leaving out null markers or separators: 2 would then match inside 12."
+  ],
+  "base": "same-tree",
+  "relations": [
+    {
+      "from": "same-tree",
+      "to": "symmetric-tree",
+      "change": "pair the children crossed, within one tree"
+    },
+    {
+      "from": "same-tree",
+      "to": "subtree-of-another-tree",
+      "change": "repeat the check from every node"
+    },
+    {
+      "from": "symmetric-tree",
+      "to": "flip-equivalent-binary-trees",
+      "change": "each node may pair straight or crossed"
+    },
+    {
+      "from": "symmetric-tree",
+      "to": "invert-binary-tree",
+      "change": "build the mirror: swap children, compare nothing"
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+=== meta
+{"entry": "updateMatrix", "sample": [[[0, 1, 1], [1, 1, 1]]], "view": {"mat": [["r", "c"], ["i", "j"], ["nr", "nc"]], "dist": [["r", "c"], ["nr", "nc"]], "seen": [["i", "j"], ["nr", "nc"]]}}
+=== summary
+For every cell of a grid of 0s and 1s, give the number of up, down, left and right steps to the closest 0. Cells that hold 0 get 0, and the grid contains at least one 0.
+=== spot
+"Distance from every cell to the nearest special cell" with steps of equal cost. Searching from each cell repeats work; reversing the direction and starting from all special cells at once answers everything in a single BFS.
+=== hints
+- Distance is the same in both directions. Is it better to look for a 0 from each 1, or to look outwards from the 0s?
+- Let all the 0s start together, as if they were one source. The first time the spreading wave touches a cell, it comes from the nearest 0.
+- Give each 0 a distance of 0 and put all of them in a queue. Take cells out in order. For each neighbour without a distance, set it to the current distance plus one and add it to the queue. When the queue is empty, every cell is done.
+=== mistakes
+- Starting one BFS per 0 and keeping the minimum. It gives the right answer but is as slow as searching from every 1.
+- Using a single DFS to spread distances. DFS may reach a cell by a long route first, so that value is wrong.
+- Treating the 1s in the input as if they were finished distances. Use a separate marker for "not reached yet", such as -1.
+- One top-left to bottom-right DP pass only. The nearest 0 may be below or to the right, so a second pass in the opposite direction is needed.
+=== followups
+- Constant extra space: two DP passes, first using the top and left neighbours, then the bottom and right ones, writing into the output.
+- The cell farthest from any land (LC 1162): the same BFS; the last distance assigned is the answer.
+- Diagonal steps count as one: use eight directions.
+- Return the position of the nearest 0 as well: carry the source along with each queue entry.
+=== cases
+[[[0, 1, 1], [1, 1, 1]]] => [[0, 1, 2], [1, 2, 3]]
+[[[0]]] => [[0]]
+[[[0, 0], [0, 0]]] => [[0, 0], [0, 0]]
+[[[1, 1, 0, 1, 1, 1]]] => [[2, 1, 0, 1, 2, 3]]
+[[[1, 1, 1], [1, 1, 1], [1, 1, 0]]] => [[4, 3, 2], [3, 2, 1], [2, 1, 0]]
+[[[0, 0, 0], [0, 1, 0], [1, 1, 1]]] => [[0, 0, 0], [0, 1, 0], [1, 2, 1]]
+[[[0, 1, 1, 0]]] => [[0, 1, 1, 0]]
+=== gen
+```python
+def gen(rng):
+    m, n, p = rng.randint(1, 5), rng.randint(1, 5), rng.choice([0.5, 0.8, 0.95])
+    mat = [[1 if rng.random() < p else 0 for _ in range(n)] for _ in range(m)]
+    mat[rng.randrange(m)][rng.randrange(n)] = 0
+    return [mat]
+```
+=== approach | Search outwards from every cell | O((m·n)²) | O(m·n)
+For each cell, run a BFS until a 0 appears. BFS visits cells in order of distance, so the first 0 is the nearest. It is correct, but neighbouring cells explore almost the same area again.
+```python
+def updateMatrix(mat):
+    m, n = len(mat), len(mat[0])  #@a
+    dist = [[0] * n for _ in range(m)]  #@b
+    for r in range(m):  #@c
+        for c in range(n):  #@d
+            seen = [[False] * n for _ in range(m)]  #@e
+            seen[r][c] = True  #@f
+            queue = deque([(r, c, 0)])  #@g
+            while queue:  #@h
+                i, j, steps = queue.popleft()  #@i
+                if mat[i][j] == 0:  #@j
+                    dist[r][c] = steps  #@k
+                    break  #@l
+                for nr, nc in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):  #@m
+                    if 0 <= nr < m and 0 <= nc < n and not seen[nr][nc]:  #@n
+                        seen[nr][nc] = True  #@o
+                        queue.append((nr, nc, steps + 1))  #@p
+    return dist  #@q
+```
+```cpp
+class Solution {
+    static constexpr int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+public:
+    vector<vector<int>> updateMatrix(vector<vector<int>>& mat) {
+        int m = mat.size(), n = mat[0].size();  //@a
+        vector<vector<int>> dist(m, vector<int>(n, 0));  //@b
+        for (int r = 0; r < m; r++) {  //@c
+            for (int c = 0; c < n; c++) {  //@d
+                vector<vector<bool>> seen(m, vector<bool>(n, false));  //@e
+                seen[r][c] = true;  //@f
+                queue<array<int, 3>> q;  //@g
+                q.push({r, c, 0});  //@g
+                while (!q.empty()) {  //@h
+                    auto [i, j, steps] = q.front();  //@i
+                    q.pop();  //@i
+                    if (mat[i][j] == 0) {  //@j
+                        dist[r][c] = steps;  //@k
+                        break;  //@l
+                    }
+                    for (auto [di, dj] : DIRS) {  //@m
+                        int nr = i + di, nc = j + dj;  //@m
+                        if (nr >= 0 && nr < m && nc >= 0 && nc < n && !seen[nr][nc]) {  //@n
+                            seen[nr][nc] = true;  //@o
+                            q.push({nr, nc, steps + 1});  //@p
+                        }
+                    }
+                }
+            }
+        }
+        return dist;  //@q
+    }
+};
+```
+=== approach | One BFS from all zeros at once | O(m·n) | O(m·n)
+Put every 0 in the queue with distance 0. The queue always holds cells in order of distance, so the first value a cell receives is its shortest one and never changes. The value -1 means "not reached yet", so `dist` also serves as the visited marker.
+```python
+def updateMatrix(mat):
+    m, n = len(mat), len(mat[0])  #@a
+    dist = [[-1] * n for _ in range(m)]  #@b
+    queue = deque()  #@c
+    for r in range(m):  #@d
+        for c in range(n):  #@e
+            if mat[r][c] == 0:  #@f
+                dist[r][c] = 0  #@g
+                queue.append((r, c))  #@h
+    while queue:  #@i
+        r, c = queue.popleft()  #@j
+        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):  #@k
+            if 0 <= nr < m and 0 <= nc < n and dist[nr][nc] == -1:  #@l
+                dist[nr][nc] = dist[r][c] + 1  #@m
+                queue.append((nr, nc))  #@n
+    return dist  #@o
+```
+```cpp
+class Solution {
+    static constexpr int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+public:
+    vector<vector<int>> updateMatrix(vector<vector<int>>& mat) {
+        int m = mat.size(), n = mat[0].size();  //@a
+        vector<vector<int>> dist(m, vector<int>(n, -1));  //@b
+        queue<pair<int, int>> q;  //@c
+        for (int r = 0; r < m; r++) {  //@d
+            for (int c = 0; c < n; c++) {  //@e
+                if (mat[r][c] == 0) {  //@f
+                    dist[r][c] = 0;  //@g
+                    q.push({r, c});  //@h
+                }
+            }
+        }
+        while (!q.empty()) {  //@i
+            auto [r, c] = q.front();  //@j
+            q.pop();  //@j
+            for (auto [dr, dc] : DIRS) {  //@k
+                int nr = r + dr, nc = c + dc;  //@k
+                if (nr >= 0 && nr < m && nc >= 0 && nc < n && dist[nr][nc] == -1) {  //@l
+                    dist[nr][nc] = dist[r][c] + 1;  //@m
+                    q.push({nr, nc});  //@n
+                }
+            }
+        }
+        return dist;  //@o
+    }
+};
+```

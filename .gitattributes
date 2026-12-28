@@ -1,0 +1,2 @@
+# Scripts must keep Unix line endings, or they fail inside the container after a Windows clone.
+*.sh text eol=lf

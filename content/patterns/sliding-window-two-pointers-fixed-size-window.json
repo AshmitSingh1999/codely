@@ -1,0 +1,74 @@
+{
+  "id": "sliding-window-two-pointers-fixed-size-window",
+  "idea": "Two neighbouring windows of length k share k - 1 items, so moving one step means one item in and one item out. If you can update your summary (a sum, letter counts, a set) for one arrival and one departure in O(1), all n - k + 1 windows cost O(n) in total instead of O(n * k). There is no decision about when to shrink: the size alone decides.",
+  "signals": [
+    "'Subarray' or 'substring' of length exactly k",
+    "A permutation or anagram of p inside s: the window has length len(p)",
+    "'Within k positions of each other', or the last k values of a stream",
+    "Taking k items from the two ends: what stays is one window of length n - k"
+  ],
+  "not_when": [
+    "The length is free and a rule decides: use the longest or shortest valid window.",
+    "You need the maximum or minimum of each window: it cannot be undone when an item leaves. Use a monotonic deque.",
+    "Many ranges of different lengths over the same array: use prefix sums."
+  ],
+  "template": {
+    "python": "def max_sum(a, k):                         # assumes 1 <= k <= len(a)\n    best = -inf\n    total = 0\n    for r in range(len(a)):\n        total += a[r]                      # one item in\n        if r >= k:\n            total -= a[r - k]              # one item out\n        if r >= k - 1:                     # the window is full\n            best = max(best, total)\n    return best\n\ndef anagram_starts(s, p):\n    need = defaultdict(int)                # letters still owed; negative: too many\n    for ch in p:\n        need[ch] += 1\n    k = len(p)\n    missing = k                            # owed letters in total\n    out = []\n    for r in range(len(s)):\n        if need[s[r]] > 0:\n            missing -= 1                   # this letter was really needed\n        need[s[r]] -= 1\n        if r >= k:\n            need[s[r - k]] += 1\n            if need[s[r - k]] > 0:\n                missing += 1               # a needed letter left\n        if missing == 0:                   # only possible when the window is full\n            out.append(r - k + 1)\n    return out\n",
+    "cpp": "long long maxSum(const vector<int>& a, int k) {  // assumes 1 <= k <= a.size()\n    long long best = LLONG_MIN;\n    long long total = 0;\n    for (int r = 0; r < (int)a.size(); r++) {\n        total += a[r];                     // one item in\n        if (r >= k)\n            total -= a[r - k];             // one item out\n        if (r >= k - 1)                    // the window is full\n            best = max(best, total);\n    }\n    return best;\n}\n\nvector<int> anagramStarts(const string& s, const string& p) {\n    unordered_map<char, int> need;         // letters still owed; negative: too many\n    for (char ch : p)\n        need[ch]++;\n    int k = p.size();\n    int missing = k;                       // owed letters in total\n    vector<int> out;\n    for (int r = 0; r < (int)s.size(); r++) {\n        if (need[s[r]] > 0)\n            missing--;                     // this letter was really needed\n        need[s[r]]--;\n        if (r >= k) {\n            need[s[r - k]]++;\n            if (need[s[r - k]] > 0)\n                missing++;                 // a needed letter left\n        }\n        if (missing == 0)                  // only possible when the window is full\n            out.push_back(r - k + 1);\n    }\n    return out;\n}\n"
+  },
+  "template_notes": "What varies is the summary and how you know it is good: a plain sum, a count of vowels, a count map plus its size, or `missing`, the number of letters still owed. What never varies is the order inside one step: add a[r], drop a[r - k] if the window is too long, then check once r >= k - 1. Keep one number that says whether the window is right, instead of comparing whole maps on every step. For values that must be close, not equal, the summary is an ordered set or buckets of width t + 1.",
+  "pitfalls": [
+    "Reading the answer before the first window is full.",
+    "Off by one on the departing item: when a[r] arrives, a[r - k] leaves, and the window is r-k+1..r.",
+    "Leaving zero counts in a map and then using its size as the number of distinct values. Delete the key at zero.",
+    "Starting the best at 0 when all sums can be negative. Start from the first full window or minus infinity."
+  ],
+  "base": "maximum-sum-of-subarrays-of-size-k",
+  "relations": [
+    {
+      "from": "maximum-sum-of-subarrays-of-size-k",
+      "to": "maximum-average-subarray-i",
+      "change": "divide the best sum by k"
+    },
+    {
+      "from": "maximum-sum-of-subarrays-of-size-k",
+      "to": "moving-average-from-data-stream",
+      "change": "values arrive live; a queue remembers the oldest"
+    },
+    {
+      "from": "maximum-sum-of-subarrays-of-size-k",
+      "to": "maximum-number-of-vowels-in-a-substring-of-given-length",
+      "change": "each letter adds 0 or 1"
+    },
+    {
+      "from": "maximum-sum-of-subarrays-of-size-k",
+      "to": "maximum-points-you-can-obtain-from-cards",
+      "change": "minimise the n - k cards left behind"
+    },
+    {
+      "from": "maximum-sum-of-subarrays-of-size-k",
+      "to": "maximum-sum-of-distinct-subarrays-with-length-k",
+      "change": "also keep counts; use only all-distinct windows"
+    },
+    {
+      "from": "maximum-sum-of-distinct-subarrays-with-length-k",
+      "to": "contains-duplicate-ii",
+      "change": "no sum: stop at the first repeat"
+    },
+    {
+      "from": "contains-duplicate-ii",
+      "to": "contains-duplicate-iii",
+      "change": "near values, not equal: buckets or ordered set"
+    },
+    {
+      "from": "maximum-number-of-vowels-in-a-substring-of-given-length",
+      "to": "permutation-in-string",
+      "change": "counts must match the pattern's for every letter"
+    },
+    {
+      "from": "permutation-in-string",
+      "to": "find-all-anagrams-in-a-string",
+      "change": "collect every matching start, not just one"
+    }
+  ]
+}

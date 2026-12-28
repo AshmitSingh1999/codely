@@ -1,0 +1,39 @@
+{
+  "id": "binary-search-search-a-sorted-matrix",
+  "idea": "Look first at how strong the order is. If every row starts after the previous one ends, the matrix is one sorted list folded into rows, and position i is cell (i / cols, i % cols), so ordinary binary search works. If rows and columns are only sorted separately, start at the top-right corner: it is the largest of its row and the smallest of its column. If it is too large, its whole column is too large; if it is too small, its whole row is too small. Each comparison removes a full row or column, so there are at most m + n steps.",
+  "signals": [
+    "A matrix with sorted rows, with or without sorted columns",
+    "Find a value, or count the values below a limit",
+    "The expected cost is O(log(mn)) or O(m + n)",
+    "A corner cell where one direction grows and the other shrinks"
+  ],
+  "not_when": [
+    "You want the k-th smallest value: binary search on the value and use the staircase to count, or use a heap.",
+    "Only the rows are sorted and columns have no order: binary search each row, O(m log n).",
+    "Nothing is sorted: scan it, or store the values in a hash set for many lookups."
+  ],
+  "template": {
+    "python": "def search_flat(m, target):                # each row starts after the last one ends\n    rows, cols = len(m), len(m[0])\n    lo, hi = 0, rows * cols - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        r, c = divmod(mid, cols)           # position in the unfolded list\n        if m[r][c] == target:\n            return True\n        if m[r][c] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return False\n\ndef search_staircase(m, target):           # rows and columns sorted separately\n    r, c = 0, len(m[0]) - 1                # largest of its row, smallest of its column\n    while r < len(m) and c >= 0:\n        if m[r][c] == target:\n            return True\n        if m[r][c] > target:\n            c -= 1                         # everything below is at least as large\n        else:\n            r += 1                         # everything to the left is no larger\n    return False\n\ndef count_negatives(m):                    # rows and columns never increase\n    count = 0\n    r, c = 0, len(m[0]) - 1\n    while r < len(m) and c >= 0:\n        if m[r][c] < 0:\n            count += len(m) - r            # the rest of this column is negative too\n            c -= 1\n        else:\n            r += 1                         # the rest of this row is not negative\n    return count\n",
+    "cpp": "bool searchFlat(const vector<vector<int>>& m, int target) {\n    int rows = m.size(), cols = m[0].size();  // each row starts after the last one ends\n    int lo = 0, hi = rows * cols - 1;\n    while (lo <= hi) {\n        int mid = lo + (hi - lo) / 2;\n        int r = mid / cols, c = mid % cols;  // position in the unfolded list\n        if (m[r][c] == target)\n            return true;\n        if (m[r][c] < target)\n            lo = mid + 1;\n        else\n            hi = mid - 1;\n    }\n    return false;\n}\n\nbool searchStaircase(const vector<vector<int>>& m, int target) {\n    int r = 0, c = (int)m[0].size() - 1;   // largest of its row, smallest of its column\n    while (r < (int)m.size() && c >= 0) {\n        if (m[r][c] == target)\n            return true;\n        if (m[r][c] > target)\n            c--;                           // everything below is at least as large\n        else\n            r++;                           // everything to the left is no larger\n    }\n    return false;\n}\n\nint countNegatives(const vector<vector<int>>& m) {  // rows and columns never increase\n    int count = 0;\n    int r = 0, c = (int)m[0].size() - 1;\n    while (r < (int)m.size() && c >= 0) {\n        if (m[r][c] < 0) {\n            count += (int)m.size() - r;    // the rest of this column is negative too\n            c--;\n        } else {\n            r++;                           // the rest of this row is not negative\n        }\n    }\n    return count;\n}\n"
+  },
+  "template_notes": "What varies is the strength of the order, and whether you search or count. What never varies in the staircase: start at a corner where the two moves disagree, top-right or bottom-left. From the other two corners both moves change the value in the same direction, and nothing can be ruled out. When counting, one comparison settles the rest of a row or column at once, so add its length instead of 1. If the values fall along rows and columns, only the comparison flips.",
+  "pitfalls": [
+    "Using the divmod search on LC 240: its rows overlap, so the flattened list is not sorted and the target can be missed.",
+    "Starting the staircase at the top-left or bottom-right corner.",
+    "Dividing by the number of rows instead of the number of columns.",
+    "Counting cell by cell inside the staircase, which brings back O(mn)."
+  ],
+  "base": "search-a-2d-matrix",
+  "relations": [
+    {
+      "from": "search-a-2d-matrix",
+      "to": "search-a-2d-matrix-ii",
+      "change": "rows overlap: staircase from top-right replaces bisection"
+    },
+    {
+      "from": "search-a-2d-matrix-ii",
+      "to": "count-negative-numbers-in-a-sorted-matrix",
+      "change": "never stop: add the whole column remainder"
+    }
+  ]
+}

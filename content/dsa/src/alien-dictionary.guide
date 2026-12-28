@@ -1,0 +1,187 @@
+=== meta
+{"entry": "alienOrder", "sample": [["ba", "bc", "ac", "cab"]], "view": {"first": ["i"], "second": ["i"]}}
+=== summary
+A list of words is sorted by the rules of an unknown alphabet that uses lowercase letters. Return the letters that appear, arranged in an order that explains the sorting. If several orders fit, any of them is accepted. If none fits, return an empty string.
+=== spot
+You get evidence about relative order ("this letter is before that one") and must produce a full order. Turning evidence into arrows and arranging the nodes is a topological sort. The extra work is extracting the arrows correctly.
+=== hints
+- Take two words that stand next to each other. Which single position tells you something about the alphabet, and what do the positions after it tell you?
+- Each neighbouring pair gives at most one fact: at the first difference, the letter of the earlier word comes first. Together the facts form a directed graph of letters.
+- List all letters. For each neighbouring pair, add an arrow at the first difference; if there is none and the earlier word is longer, the list is impossible. Then repeatedly output a letter that no remaining letter must precede. If letters are left over, the facts contradict each other.
+=== mistakes
+- Reading more than the first difference. Letters after it had no influence on the sorting and would add false rules.
+- Missing the prefix case. "abc" before "ab" is impossible in any alphabet, although it produces no arrow.
+- Leaving out letters that have no rules. Every letter that appears must be in the answer.
+- Counting a repeated arrow twice when adding it only once to the graph. The count then never returns to zero, and a valid list looks contradictory.
+=== followups
+- Check whether words are sorted under a known alphabet (LC 953): only comparisons, no graph.
+- Is the alphabet determined completely? Yes, if there is never more than one letter available to output.
+- Return the smallest valid order in normal alphabetical terms: use a min-heap instead of a queue.
+- Report which words contradict each other: store the pair of words with each arrow, then find a cycle.
+=== cases
+[["ba", "bc", "ac", "cab"]] => "bac"
+[["wrt", "wrf", "er", "ett", "rftt"]] => "wertf"
+[["z", "x"]] => "zx"
+[["z", "x", "z"]] => ""
+[["abc", "ab"]] => ""
+[["z"]] => "z"
+[["ab", "abc"]] => "abc"
+[["zy", "zx"]] => "yxz"
+[["a", "a"]] => "a"
+=== gen
+```python
+def gen(rng):
+    letters = rng.sample("abcxyz", rng.randint(1, 5))
+    words = ["".join(rng.choice(letters) for _ in range(rng.randint(1, 4))) for _ in range(rng.randint(1, 6))]
+    if rng.random() < 0.7:
+        words.sort(key=lambda w: [letters.index(ch) for ch in w])
+        if len(words) > 1 and rng.random() < 0.2:
+            i = rng.randrange(len(words) - 1)
+            words[i], words[i + 1] = words[i + 1], words[i]
+    return [words]
+```
+=== check
+```python
+def check(args, got, want):
+    words = args[0]
+    if not isinstance(got, str):
+        return False
+    letters, rules, possible = set("".join(words)), set(), True
+    for x, y in zip(words, words[1:]):
+        k = 0
+        while k < min(len(x), len(y)) and x[k] == y[k]:
+            k += 1
+        if k < min(len(x), len(y)):
+            rules.add((x[k], y[k]))
+        elif len(x) > len(y):
+            possible = False
+    left, moved = set(letters), True
+    while moved:
+        moved = False
+        for ch in sorted(left):
+            if not any(b == ch and a in left for a, b in rules):
+                left.discard(ch)
+                moved = True
+    if left or not possible:
+        return got == ""
+    if sorted(got) != sorted(letters):
+        return False
+    keys = [[got.index(ch) for ch in w] for w in words]
+    return all(x <= y for x, y in zip(keys, keys[1:]))
+```
+=== approach | Try every alphabet | O(k!·C) for k letters, C total characters | O(k + C)
+Go through all arrangements of the letters that appear. For each one, translate the words into rank numbers and test whether the list is sorted. This is a direct reading of the task, and useful for checking small inputs, but 26 letters are far out of reach.
+```python
+def alienOrder(words):
+    letters = sorted(set("".join(words)))  #@a
+    for order in itertools.permutations(letters):  #@b
+        rank = {}  #@c
+        for i in range(len(order)):  #@d
+            rank[order[i]] = i  #@e
+        ranked = []  #@f
+        for word in words:  #@g
+            ranked.append([rank[ch] for ch in word])  #@h
+        if ranked == sorted(ranked):  #@i
+            return "".join(order)  #@j
+    return ""  #@k
+```
+```cpp
+class Solution {
+public:
+    string alienOrder(vector<string>& words) {
+        set<char> letters;  //@a
+        for (const string& word : words)  //@a
+            letters.insert(word.begin(), word.end());  //@a
+        string order(letters.begin(), letters.end());  //@a
+        do {  //@b
+            map<char, int> rank;  //@c
+            for (int i = 0; i < (int)order.size(); i++)  //@d
+                rank[order[i]] = i;  //@e
+            vector<vector<int>> ranked;  //@f
+            for (const string& word : words) {  //@g
+                ranked.push_back({});  //@h
+                for (char ch : word)  //@h
+                    ranked.back().push_back(rank[ch]);  //@h
+            }
+            if (is_sorted(ranked.begin(), ranked.end()))  //@i
+                return order;  //@j
+        } while (next_permutation(order.begin(), order.end()));  //@b
+        return "";  //@k
+    }
+};
+```
+=== approach | Letter graph and topological sort | O(C) for C total characters | O(k + w) for k letters, w words
+Read one rule from each pair of neighbouring words, then output letters whose earlier letters have all been written. `waiting[ch]` counts the arrows into ch that are still open. The same arrow may be found twice; it is stored twice and counted twice, so the numbers still agree. There are at most w - 1 arrows, so reading the words dominates the time.
+```python
+def alienOrder(words):
+    later, waiting = {}, {}  #@a
+    for word in words:  #@b
+        for ch in word:  #@c
+            later[ch], waiting[ch] = [], 0  #@d
+    for first, second in zip(words, words[1:]):  #@e
+        i = 0  #@f
+        while i < len(first) and i < len(second) and first[i] == second[i]:  #@g
+            i += 1  #@h
+        if i < len(first) and i < len(second):  #@i
+            later[first[i]].append(second[i])  #@j
+            waiting[second[i]] += 1  #@k
+        elif len(first) > len(second):  #@l
+            return ""  #@m
+    queue = deque()  #@n
+    for ch in waiting:  #@o
+        if waiting[ch] == 0:  #@p
+            queue.append(ch)  #@q
+    order = ""  #@r
+    while queue:  #@s
+        ch = queue.popleft()  #@t
+        order += ch  #@u
+        for nxt in later[ch]:  #@v
+            waiting[nxt] -= 1  #@w
+            if waiting[nxt] == 0:  #@x
+                queue.append(nxt)  #@y
+    return order if len(order) == len(waiting) else ""  #@z
+```
+```cpp
+class Solution {
+public:
+    string alienOrder(vector<string>& words) {
+        map<char, vector<char>> later;  //@a
+        map<char, int> waiting;  //@a
+        for (const string& word : words) {  //@b
+            for (char ch : word) {  //@c
+                later[ch] = {};  //@d
+                waiting[ch] = 0;  //@d
+            }
+        }
+        for (size_t w = 0; w + 1 < words.size(); w++) {  //@e
+            const string &first = words[w], &second = words[w + 1];  //@e
+            size_t i = 0;  //@f
+            while (i < first.size() && i < second.size() && first[i] == second[i])  //@g
+                i++;  //@h
+            if (i < first.size() && i < second.size()) {  //@i
+                later[first[i]].push_back(second[i]);  //@j
+                waiting[second[i]]++;  //@k
+            } else if (first.size() > second.size()) {  //@l
+                return "";  //@m
+            }
+        }
+        queue<char> q;  //@n
+        for (auto [ch, count] : waiting) {  //@o
+            if (count == 0)  //@p
+                q.push(ch);  //@q
+        }
+        string order;  //@r
+        while (!q.empty()) {  //@s
+            char ch = q.front();  //@t
+            q.pop();  //@t
+            order += ch;  //@u
+            for (char nxt : later[ch]) {  //@v
+                waiting[nxt]--;  //@w
+                if (waiting[nxt] == 0)  //@x
+                    q.push(nxt);  //@y
+            }
+        }
+        return order.size() == waiting.size() ? order : "";  //@z
+    }
+};
+```

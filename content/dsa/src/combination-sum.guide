@@ -1,0 +1,120 @@
+=== meta
+{"entry": "combinationSum", "compare": "sorted2", "sample": [[4, 2, 3], 6], "view": {"candidates": ["i", "start", "index"]}}
+=== summary
+Given distinct positive numbers and a target, list every selection that adds up to the target. A number may be used any number of times, and two selections are the same if they use each number equally often.
+=== spot
+"All combinations" plus a sum condition is backtracking with a start index. "Unlimited use" changes one detail of the subset skeleton: after taking a number, you may take it again. All numbers are positive, so a branch that has gone past the target can be cut.
+=== hints
+- [2, 2, 3] and [3, 2, 2] count as one answer. Which order could you force on the picks so that only one of them is built?
+- Every number is positive, so the sum only grows. When can you stop extending a selection, and how does sorting let you stop earlier still?
+- Sort the numbers. Keep a shared path and the amount still missing. When nothing is missing, save a copy. Otherwise try each number from the current position on, stop the loop at the first one that is too large, and after taking a number recurse from the same position so it can be reused.
+=== mistakes
+- Recursing with `i + 1`, which forbids using a number again. The next call must start at `i`.
+- Starting the loop at 0 in every call. That lists the same selection once per ordering.
+- Using `break` on a too-large number without sorting first. A smaller number later in the list would be missed.
+- Saving the path without copying it, so later steps change the saved answers.
+=== followups
+- Each number may be used once, and the input has duplicates (LC 40): recurse with `i + 1` and skip equal siblings.
+- Only the number of combinations (LC 518) or the fewest numbers (LC 322): dynamic programming over the amount.
+- Different orders count as different (LC 377): put the loop over the amount outside.
+- Zero or negative numbers allowed: the search may never end, so a limit on the length is needed.
+=== cases
+[[2, 3, 6, 7], 7] => [[2, 2, 3], [7]]
+[[2, 3, 5], 8] => [[2, 2, 2, 2], [2, 3, 3], [3, 5]]
+[[2], 1] => []
+[[7, 3], 7] => [[7]]
+[[5], 15] => [[5, 5, 5]]
+[[4, 2, 3], 6] => [[2, 2, 2], [2, 4], [3, 3]]
+=== gen
+```python
+def gen(rng):
+    return [rng.sample(range(2, 10), rng.randint(1, 4)), rng.randint(1, 14)]
+```
+=== approach | Try every count of every number, then filter | O((T/m + 1)^n · n·T/m) | O(n²·T/m) besides the output
+T is the target and m the smallest number. A number c can appear at most T/c times. Build every combination of counts and check the sum only when all numbers are decided. It ignores that the sum may have passed the target long before. Each of the n levels also holds its own copy of the path.
+```python
+def combinationSum(candidates, target):
+    found = []  #@a
+
+    def decide(index, path):  #@b
+        if index == len(candidates):  #@c
+            if sum(path) == target:  #@d
+                found.append(path)  #@e
+            return  #@f
+        for count in range(target // candidates[index] + 1):  #@g
+            decide(index + 1, path + [candidates[index]] * count)  #@h
+
+    decide(0, [])  #@i
+    return found  #@j
+```
+```cpp
+class Solution {
+    vector<vector<int>> found;  //@a
+
+    void decide(vector<int>& candidates, int target, int index, vector<int> path) {  //@b
+        if (index == (int)candidates.size()) {  //@c
+            if (accumulate(path.begin(), path.end(), 0) == target)  //@d
+                found.push_back(path);  //@e
+            return;  //@f
+        }
+        for (int count = 0; count <= target / candidates[index]; count++) {  //@g
+            vector<int> longer = path;  //@h
+            longer.insert(longer.end(), count, candidates[index]);  //@h
+            decide(candidates, target, index + 1, longer);  //@h
+        }
+    }
+public:
+    vector<vector<int>> combinationSum(vector<int>& candidates, int target) {
+        decide(candidates, target, 0, {});  //@i
+        return found;  //@j
+    }
+};
+```
+=== approach | Backtracking with reuse and pruning | O(n^(T/m) · T/m) loose bound | O(T/m) besides the output
+The path never holds more than T/m numbers, so the search tree has depth T/m with at most n branches per call, and copying an answer costs up to T/m. The real tree is far smaller, because picks never go left and the sorted order ends the loop at the first number that does not fit.
+```python
+def combinationSum(candidates, target):
+    candidates.sort()  #@a
+    found = []  #@b
+    path = []  #@c
+
+    def choose(start, remaining):  #@d
+        if remaining == 0:  #@e
+            found.append(path[:])  #@f
+            return  #@g
+        for i in range(start, len(candidates)):  #@h
+            if candidates[i] > remaining:  #@i
+                break  #@j
+            path.append(candidates[i])  #@k
+            choose(i, remaining - candidates[i])  #@l
+            path.pop()  #@m
+
+    choose(0, target)  #@n
+    return found  #@o
+```
+```cpp
+class Solution {
+    vector<vector<int>> found;  //@b
+    vector<int> path;  //@c
+
+    void choose(vector<int>& candidates, int start, int remaining) {  //@d
+        if (remaining == 0) {  //@e
+            found.push_back(path);  //@f
+            return;  //@g
+        }
+        for (int i = start; i < (int)candidates.size(); i++) {  //@h
+            if (candidates[i] > remaining)  //@i
+                break;  //@j
+            path.push_back(candidates[i]);  //@k
+            choose(candidates, i, remaining - candidates[i]);  //@l
+            path.pop_back();  //@m
+        }
+    }
+public:
+    vector<vector<int>> combinationSum(vector<int>& candidates, int target) {
+        sort(candidates.begin(), candidates.end());  //@a
+        choose(candidates, 0, target);  //@n
+        return found;  //@o
+    }
+};
+```

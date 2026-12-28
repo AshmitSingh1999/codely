@@ -1,0 +1,32 @@
+{
+  "design-hashset": {
+    "relates": "It is the smallest combination: an array of buckets for speed, and a list in each bucket for collisions.",
+    "tests": "Whether you can explain hashing, collisions and resizing, instead of using one huge boolean array.",
+    "trap": "Appending without looking first: add(1) twice stores two copies, and after remove(1) contains(1) is still true."
+  },
+  "design-hashmap": {
+    "relates": "It is Design HashSet with a value stored next to each key, so put must update as well as insert.",
+    "tests": "Whether you can discuss load factor and rehashing, and say why average O(1) can become O(n).",
+    "trap": "Appending on every put: after put(1,1) and put(1,2) the old pair is found first, and get(1) returns 1."
+  },
+  "insert-delete-getrandom-o1": {
+    "relates": "It uses a map like the one in Design HashMap for positions, next to a dense list that makes a random pick possible.",
+    "tests": "Whether you see which structure fails at which method, and repair the hole with the last item.",
+    "trap": "Removing the last item: if its key is deleted before its position is rewritten, the key comes back into the map."
+  },
+  "dot-product-of-two-sparse-vectors": {
+    "relates": "It uses a Design HashMap idea, index to value, to store only the non-zero entries, and then looks up matching indexes.",
+    "tests": "Whether you can discuss the case of one very sparse vector: loop over the shorter one, or use binary search in sorted pairs.",
+    "trap": "Looping over the larger map: with 3 and 1,000,000 entries this costs a million lookups instead of 3."
+  },
+  "design-underground-system": {
+    "relates": "It uses two maps where Design HashMap builds one: passenger id to open trip, and route to total time and trip count.",
+    "tests": "Whether you choose the keys and values so that all three methods stay O(1), without storing every trip.",
+    "trap": "Using only the start station as the key: averages belong to the pair (start, end), and the direction matters."
+  },
+  "read-n-characters-given-read4-ii-call-multiple-times": {
+    "relates": "Like Design Underground System it keeps state between calls, but it uses no hashing at all; it is a buffering question and fits here loosely.",
+    "tests": "Whether you see that read4 may return more than you were asked for, and the rest belongs to the next call.",
+    "trap": "Making the buffer local: with file 'abc', read(1) loads three characters, and the next read(2) must still return 'bc'."
+  }
+}

@@ -1,0 +1,22 @@
+{
+ "3sum": {
+  "relates": "The plainest form: sort, fix the smallest value, then run one sorted pair sum on everything to its right.",
+  "tests": "Whether you turn three loops into a sorted pair sum and remove repeats by skipping equal neighbours instead of using a set.",
+  "trap": "Skipping when nums[i] == nums[i + 1] throws away [-1, -1, 2]; compare with nums[i - 1], so the first copy is still used."
+ },
+ "3sum-closest": {
+  "relates": "Keeps the sort, the fixed first number and the pointer moves of 3Sum, but remembers the nearest total instead of collecting exact matches.",
+  "tests": "Seeing that total below or above target still says which pointer to move, even when no exact match exists.",
+  "trap": "Returning the distance instead of the sum: [-1, 2, 1, -4] with target 1 must give 2, not 1."
+ },
+ "4sum": {
+  "relates": "Wraps one more fixed loop around 3Sum; the pair scan and the skip-equal rule stay the same, giving O(n^3).",
+  "tests": "Whether you can generalise to k numbers and apply the duplicate rule correctly at each fixed level.",
+  "trap": "Writing the second loop's skip as j > 0 instead of j > i + 1, which loses [2, 2, 2, 2] for target 8."
+ },
+ "valid-triangle-number": {
+  "relates": "Sorts and fixes one element like 3Sum, but fixes the largest side and counts pairs whose sum exceeds it, without skipping duplicates.",
+  "tests": "Seeing that one success at (l, r) settles r - l pairs at once, because every larger left side also works.",
+  "trap": "Adding 1 per success instead of r - l: [2, 2, 3, 4] then gives 2, while the answer is 3."
+ }
+}

@@ -1,0 +1,134 @@
+=== meta
+{"entry": "verticalTraversal", "types": ["tree"], "sample": [[5, 3, 8, 1, 9, 2, 4]]}
+=== summary
+Give the root column 0; a left child is one column to the left and a right child one to the right, both one row down. Return the values column by column from left to right, each column from top to bottom. Nodes that share the same row and column are listed by increasing value.
+=== spot
+The output is grouped by a position that the tree does not store but you can work out on the way down. Carry coordinates through a traversal, then group and sort by them.
+=== hints
+- Nothing in a node says which column it is in. How does the position change when you step to a left or right child?
+- Once every node has a (column, row, value) triple, the tree no longer matters. In what order should the triples be read?
+- Walk the tree one row at a time so rows come out from top to bottom. Within a row, handle nodes by increasing value and append each to its column's list. Return the lists from the leftmost column to the rightmost.
+=== mistakes
+- Forgetting the tie rule, or applying it to the whole column. Only nodes with the same row and the same column are ordered by value; a larger value in a higher row still comes first.
+- Collecting columns with a depth-first walk and no row number. A deep node on the left can then be listed above a shallower one from the right.
+- Assuming columns start at 0. Left columns are negative, so use a map or track the smallest column.
+=== followups
+- Ties follow left-to-right order instead of value (LC 314): plain BFS with no sorting inside a row, O(n) with a tracked column range.
+- Show only the first node in each column (top view) or the last (bottom view).
+- Avoid sorting the column keys: columns are contiguous, so track the smallest and largest and loop between them.
+=== cases
+[[3, 9, 20, null, null, 15, 7]] => [[9], [3, 15], [20], [7]]
+[[1, 2, 3, 4, 5, 6, 7]] => [[4], [2], [1, 5, 6], [3], [7]]
+[[1, 2, 3, 4, 6, 5, 7]] => [[4], [2], [1, 5, 6], [3], [7]]
+[[1]] => [[1]]
+[[1, 2, null, 3]] => [[3], [2], [1]]
+[[0, 8, 1, null, null, 3, null, null, 2]] => [[8], [0, 3], [1, 2]]
+=== gen
+```python
+def gen(rng):
+    size = rng.randint(1, 14)
+    level_order, placed, slots = [rng.randint(0, 9)], 1, 2
+    while slots and placed < size:
+        if rng.random() < 0.75:
+            level_order.append(rng.randint(0, 9))
+            placed, slots = placed + 1, slots + 1
+        else:
+            level_order.append(None)
+            slots -= 1
+    return [level_order]
+```
+=== approach | Label every node, sort everything | O(n log n) | O(n)
+Record (column, row, value) for each node in any traversal order, and let one sort apply all three rules at once. Short and hard to get wrong, so it is a perfectly good interview answer.
+```python
+def verticalTraversal(root):
+    spots = []  #@a
+
+    def label(node, row, col):  #@b
+        if node is None:  #@c
+            return  #@d
+        spots.append((col, row, node.val))  #@e
+        label(node.left, row + 1, col - 1)  #@f
+        label(node.right, row + 1, col + 1)  #@g
+
+    label(root, 0, 0)  #@h
+    spots.sort()  #@i
+    answer = []  #@j
+    previous = None  #@k
+    for col, row, value in spots:  #@l
+        if col != previous:  #@m
+            answer.append([])  #@n
+            previous = col  #@o
+        answer[-1].append(value)  #@p
+    return answer  #@q
+```
+```cpp
+class Solution {
+    vector<tuple<int, int, int>> spots;  //@a
+
+    void label(TreeNode* node, int row, int col) {  //@b
+        if (!node)  //@c
+            return;  //@d
+        spots.push_back({col, row, node->val});  //@e
+        label(node->left, row + 1, col - 1);  //@f
+        label(node->right, row + 1, col + 1);  //@g
+    }
+public:
+    vector<vector<int>> verticalTraversal(TreeNode* root) {
+        label(root, 0, 0);  //@h
+        sort(spots.begin(), spots.end());  //@i
+        vector<vector<int>> answer;  //@j
+        int previous = INT_MIN;  //@k
+        for (auto& [col, row, value] : spots) {  //@l
+            if (col != previous) {  //@m
+                answer.push_back({});  //@n
+                previous = col;  //@o
+            }
+            answer.back().push_back(value);  //@p
+        }
+        return answer;  //@q
+    }
+};
+```
+=== approach | BFS by row, sort one row at a time | O(n log n) worst case | O(n)
+BFS already delivers rows from top to bottom, so only the tie rule needs sorting. Handling each row in increasing value order means every column list receives its values in the right order. The worst case is the same as before, but the sorts are small unless the tree is very wide.
+```python
+def verticalTraversal(root):
+    columns = defaultdict(list)  #@a
+    level = [(root, 0)]  #@b
+    while level:  #@c
+        level.sort(key=lambda item: item[0].val)  #@d
+        next_level = []  #@e
+        for node, col in level:  #@f
+            columns[col].append(node.val)  #@g
+            if node.left:  #@h
+                next_level.append((node.left, col - 1))  #@i
+            if node.right:  #@j
+                next_level.append((node.right, col + 1))  #@k
+        level = next_level  #@l
+    return [columns[col] for col in sorted(columns)]  #@m
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> verticalTraversal(TreeNode* root) {
+        map<int, vector<int>> columns;  //@a
+        vector<pair<TreeNode*, int>> level = {{root, 0}};  //@b
+        while (!level.empty()) {  //@c
+            sort(level.begin(), level.end(),  //@d
+                 [](auto& a, auto& b) { return a.first->val < b.first->val; });  //@d
+            vector<pair<TreeNode*, int>> nextLevel;  //@e
+            for (auto& [node, col] : level) {  //@f
+                columns[col].push_back(node->val);  //@g
+                if (node->left)  //@h
+                    nextLevel.push_back({node->left, col - 1});  //@i
+                if (node->right)  //@j
+                    nextLevel.push_back({node->right, col + 1});  //@k
+            }
+            level = nextLevel;  //@l
+        }
+        vector<vector<int>> answer;  //@m
+        for (auto& [col, values] : columns) answer.push_back(values);  //@m
+        return answer;  //@m
+    }
+};
+```

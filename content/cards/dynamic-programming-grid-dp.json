@@ -1,0 +1,52 @@
+{
+  "unique-paths": {
+    "relates": "The plainest grid table: each cell is the sum of the cells above and to the left, with no costs or obstacles.",
+    "tests": "Whether you justify the sum: every path enters a cell from exactly one side. A strong answer also mentions the closed form C(m+n-2, m-1).",
+    "trap": "Leaving the first row and column at 0 makes every answer 0; each border cell has exactly one path."
+  },
+  "unique-paths-ii": {
+    "relates": "Keeps the up-plus-left sum of Unique Paths, but an obstacle cell is forced to 0, so nothing passes through it.",
+    "tests": "Whether the rule for a blocked cell lives in one place, so that borders, start and finish need no separate patches.",
+    "trap": "Filling the whole first row with 1: in [[0,1,0]] the cell after the obstacle is unreachable, so the answer is 0."
+  },
+  "minimum-path-sum": {
+    "relates": "Same table and fill order as Unique Paths, but it takes the minimum of the two parents and adds the cell's own cost.",
+    "tests": "Whether you can switch from counting to optimising and change the value for a missing parent from 0 to infinity.",
+    "trap": "Treating cells outside the grid as cost 0: the min then picks them, and the first row looks almost free."
+  },
+  "triangle": {
+    "relates": "Keeps the min-plus-cost step of Minimum Path Sum, but the parents of column c are c - 1 and c in the row above.",
+    "tests": "Whether you notice that filling from the bottom row up removes all border cases and leaves the answer in one cell.",
+    "trap": "Being greedy: in [[1],[2,3],[9,9,1]] stepping to the smaller 2 costs 12, while going through 3 costs 5."
+  },
+  "minimum-falling-path-sum": {
+    "relates": "Extends Triangle to a square grid: three parents above instead of two, any column may start, and any column may end.",
+    "tests": "Whether you handle a free start and free end cleanly: copy the first row, then take the minimum of the last row.",
+    "trap": "Updating one row in place: column c then reads dp[c - 1] from the current row instead of the row above."
+  },
+  "dungeon-game": {
+    "relates": "Uses the two moves of Minimum Path Sum but fills from the bottom-right, storing the health needed on entering each room.",
+    "tests": "Whether you see that forward DP needs two values, sum and lowest point, while working backwards needs only one.",
+    "trap": "Letting a healing room push the need to 0 or less: for [[100]] the knight still needs 1 health."
+  },
+  "maximal-square": {
+    "relates": "Takes the min over neighbours from Minimum Path Sum and adds the diagonal; it measures a shape and is not really a path problem.",
+    "tests": "Whether you can prove why the smallest of the three neighbouring squares limits the square ending at this cell.",
+    "trap": "Returning the side instead of the area: a 2 by 2 block of ones must give 4, not 2."
+  },
+  "longest-increasing-path-in-a-matrix": {
+    "relates": "Still combines neighbours like Minimum Path Sum, but moves go four ways, so memoised DFS replaces the row-by-row fill.",
+    "tests": "Whether you explain that strictly increasing values rule out cycles, so no visited set is needed and the memo is safe.",
+    "trap": "Allowing equal values: in [[1,1]] the two cells then call each other forever. The comparison must be strict."
+  },
+  "cherry-pickup-ii": {
+    "relates": "Keeps the three parents of Minimum Falling Path Sum, but both robots move in the same row step, so each state has nine predecessors.",
+    "tests": "Whether you add a second position to the state instead of running the best single path twice.",
+    "trap": "Starting every state at 0: only columns 0 and last are possible in row 0, so the others must be minus infinity."
+  },
+  "cherry-pickup": {
+    "relates": "Moves two walkers together as in Cherry Pickup II, but they share a diagonal, and the return trip becomes a second forward walk.",
+    "tests": "Whether you turn a round trip into two simultaneous trips and drop one coordinate, because row plus column is the step number.",
+    "trap": "Returning a negative value when thorns block every path: [[1,-1],[-1,1]] must give 0."
+  }
+}

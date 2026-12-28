@@ -1,0 +1,52 @@
+{
+ "path-sum": {
+  "relates": "The plainest form: subtract each node from what is still needed, and check for zero at a leaf.",
+  "tests": "Handing one number down the recursion, and knowing that a path ends only at a real leaf.",
+  "trap": "Testing the sum at a null child: in [1, 2] with target 1 the root has a missing right child, but it is not a leaf."
+ },
+ "path-sum-ii": {
+  "relates": "Carries the remaining sum of Path Sum plus the list of nodes on the current path, and collects every match instead of stopping.",
+  "tests": "Doing backtracking cleanly: append on entry, pop after both children, and copy only when a path succeeds.",
+  "trap": "Saving the shared list itself: later pops empty it, so every stored answer ends up as []."
+ },
+ "sum-root-to-leaf-numbers": {
+  "relates": "Has the shape of Path Sum, but the state is the number so far, updated as num * 10 + digit, and leaves add it to the total.",
+  "tests": "Choosing a state that each node extends in O(1), instead of collecting paths and converting them.",
+  "trap": "Adding at every node rather than at leaves: [1, 2, 3] gives 26 with the extra 1, but the answer is 25."
+ },
+ "count-good-nodes-in-binary-tree": {
+  "relates": "Passes one number down like Path Sum, but it is the maximum so far, and every node is judged, not only leaves.",
+  "tests": "Reducing 'nothing larger on the path from the root' to a single carried value.",
+  "trap": "Using > instead of >=: a node equal to the maximum so far is good, so [3, 3] has 2 good nodes."
+ },
+ "maximum-difference-between-node-and-ancestor": {
+  "relates": "Carries the path maximum of Count Good Nodes in Binary Tree plus the path minimum, and the largest max - min is the answer.",
+  "tests": "Seeing that the two path extremes always form an ancestor pair, so no pair needs to be compared directly.",
+  "trap": "Using the whole tree's extremes: in [2, 1, 3] the 1 and 3 are siblings, so the answer is 1, not 2."
+ },
+ "binary-tree-paths": {
+  "relates": "Same append, recurse and pop as Path Sum II, without the sum test: every leaf outputs its path.",
+  "tests": "Whether the leaf condition and the undo step are right when there is no target to hide an error.",
+  "trap": "Emitting a path at null nodes: a leaf has two null children, so a tree with one node would output '1' twice."
+ },
+ "smallest-string-starting-from-leaf": {
+  "relates": "Visits every root-to-leaf path like Binary Tree Paths, but reads each one from the leaf up and keeps the smallest string.",
+  "tests": "Noticing that the best choice in a subtree is not always best for its parent, so complete strings must be compared.",
+  "trap": "Passing up only the smaller child string: 'a' beats 'ab', but under a parent 'c' the string 'abc' beats 'ac'."
+ },
+ "pseudo-palindromic-paths-in-a-binary-tree": {
+  "relates": "Passes state to the leaves like Path Sum, but the state is a 9-bit mask whose bits flip as each digit appears.",
+  "tests": "Reducing 'some rearrangement is a palindrome' to 'at most one digit has an odd count', checked with mask & (mask - 1).",
+  "trap": "Requiring a zero mask at the leaf: path 2, 3, 3 has one odd digit and still forms 3, 2, 3."
+ },
+ "insufficient-nodes-in-root-to-leaf-paths": {
+  "relates": "Carries the running sum down like Path Sum, but also returns whether the node survives, so it needs postorder as well.",
+  "tests": "Combining both directions: a leaf decides from the sum above it, an inner node from whether any child survived.",
+  "trap": "Judging an inner node by its own running sum: with [5, -6, -6] and limit 0 the root is at 5, yet everything is deleted."
+ },
+ "path-sum-iii": {
+  "relates": "Keeps the undo step of Path Sum II, but the state is a map of ancestor prefix sums, so paths may start and end anywhere.",
+  "tests": "Recognising subarray-sum-equals-k on a root-to-node path, which gives O(n) instead of starting a search at every node.",
+  "trap": "Leaving a node's prefix sum in the map after returning: its sibling's subtree then counts paths that cross branches."
+ }
+}

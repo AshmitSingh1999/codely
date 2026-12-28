@@ -1,0 +1,161 @@
+=== meta
+{"entry": "maxEvents", "sample": [[[1, 3], [1, 1], [1, 2], [2, 2]]]}
+=== summary
+Each event runs from a start day to an end day, inclusive. You can attend one event per day, and one day is enough to count an event as attended. Return the most events you can attend.
+=== spot
+Each day you pick one item from a changing pool: events join when they start and leave when they expire. "Always take the most urgent available item" means a sweep over time with a min-heap of deadlines.
+=== hints
+- Think day by day instead of event by event. On a given day, which events could you attend?
+- If several are open today, one of them will run out of chances first. What do you lose by choosing that one?
+- Sort by start day and sweep forward in time. Each day, add the events that have started to a min-heap keyed by end day, attend the one that ends soonest, then discard those that have expired. If nothing is open, jump straight to the next start day.
+=== mistakes
+- Using the sort-by-end greedy from Non-overlapping Intervals. Here an event takes up one day, not its whole range, so overlapping events can both be attended.
+- Attending events in order of start day. With [1, 3], [1, 1] that uses day 1 on the long event and loses the one that ends today.
+- Not discarding expired events, and so counting one whose last day has passed.
+- Stepping through every calendar day when there are long gaps. Jumping to the next start keeps the cost independent of the size of the dates.
+=== followups
+- Events must be attended in full, have values, and at most k may be chosen (LC 1751): sort and use DP with binary search.
+- Two events per day: pop up to two from the heap each day.
+- Each event needs several days before its deadline, and must be completed to count: this becomes deadline scheduling, where you drop the longest job when you run out of time (LC 630).
+=== cases
+[[[1, 2], [2, 3], [3, 4]]] => 3
+[[[1, 2], [2, 3], [3, 4], [1, 2]]] => 4
+[[[1, 4], [4, 4], [2, 2], [3, 4], [1, 1]]] => 4
+[[[1, 1], [1, 1], [1, 1]]] => 1
+[[[5, 5]]] => 1
+[[[1, 1], [6, 7], [6, 6]]] => 3
+[[[1, 3], [1, 1], [1, 2], [2, 2]]] => 3
+=== gen
+```python
+def gen(rng):
+    out = []
+    for _ in range(rng.randint(1, 5)):
+        start = rng.randint(1, 6)
+        out.append([start, start + rng.choice([0, 0, 1, 2, 3])])
+    return [out]
+```
+=== approach | Brute force: skip it or try every day | O((D+1)ⁿ) | O(n)
+For each event, either skip it or attend it on any free day in its range, where D is the length of the longest event. It tries every valid schedule.
+```python
+def maxEvents(events):
+    used = set()  #@a
+
+    def most_from(i):  #@b
+        if i == len(events):  #@c
+            return 0  #@d
+        best = most_from(i + 1)  #@e
+        start, end = events[i]  #@f
+        for day in range(start, end + 1):  #@g
+            if day not in used:  #@h
+                used.add(day)  #@i
+                best = max(best, 1 + most_from(i + 1))  #@j
+                used.remove(day)  #@k
+        return best  #@l
+
+    return most_from(0)  #@m
+```
+```cpp
+class Solution {
+    unordered_set<int> used;  //@a
+
+    int mostFrom(int i, const vector<vector<int>>& events) {  //@b
+        if (i == (int)events.size())  //@c
+            return 0;  //@d
+        int best = mostFrom(i + 1, events);  //@e
+        int start = events[i][0], end = events[i][1];  //@f
+        for (int day = start; day <= end; day++) {  //@g
+            if (!used.count(day)) {  //@h
+                used.insert(day);  //@i
+                best = max(best, 1 + mostFrom(i + 1, events));  //@j
+                used.erase(day);  //@k
+            }
+        }
+        return best;  //@l
+    }
+
+public:
+    int maxEvents(vector<vector<int>>& events) {
+        return mostFrom(0, events);  //@m
+    }
+};
+```
+=== approach | Sort by end, take the first free day | O(n log n + n·D) | O(n)
+Handle the most urgent events first and give each the earliest free day in its range. The answer is right, but when many long events overlap, each one steps over the same occupied days again. That scan is what the heap removes.
+```python
+def maxEvents(events):
+    events.sort(key=lambda event: event[1])  #@a
+    used = set()  #@b
+    for start, end in events:  #@c
+        for day in range(start, end + 1):  #@d
+            if day not in used:  #@e
+                used.add(day)  #@f
+                break  #@g
+    return len(used)  #@h
+```
+```cpp
+class Solution {
+public:
+    int maxEvents(vector<vector<int>>& events) {
+        sort(events.begin(), events.end(),  //@a
+             [](const vector<int>& a, const vector<int>& b) { return a[1] < b[1]; });  //@a
+        unordered_set<int> used;  //@b
+        for (const auto& event : events) {  //@c
+            for (int day = event[0]; day <= event[1]; day++) {  //@d
+                if (!used.count(day)) {  //@e
+                    used.insert(day);  //@f
+                    break;  //@g
+                }
+            }
+        }
+        return used.size();  //@h
+    }
+};
+```
+=== approach | Sweep the days with a min-heap of end days | O(n log n) | O(n)
+`open_ends` holds the end days of events that have started and not expired. Each day, attend the one that ends soonest. **Why this is safe:** let E be the open event that ends soonest, and suppose a best schedule attends X today instead. If the schedule never attends E, replace X with E. If it attends E on a later day, swap the two: that later day is within E's range, and X ends no earlier than E, so X can take it. If the schedule does nothing today, E can be attended today at no cost. The count never drops.
+```python
+def maxEvents(events):
+    events.sort()  #@a
+    open_ends = []  #@b
+    i = 0  #@c
+    day = 0  #@d
+    attended = 0  #@e
+    while i < len(events) or open_ends:  #@f
+        if not open_ends:  #@g
+            day = events[i][0]  #@h
+        while i < len(events) and events[i][0] <= day:  #@i
+            heappush(open_ends, events[i][1])  #@j
+            i += 1  #@k
+        heappop(open_ends)  #@l
+        attended += 1  #@m
+        day += 1  #@n
+        while open_ends and open_ends[0] < day:  #@o
+            heappop(open_ends)  #@p
+    return attended  #@q
+```
+```cpp
+class Solution {
+public:
+    int maxEvents(vector<vector<int>>& events) {
+        sort(events.begin(), events.end());  //@a
+        priority_queue<int, vector<int>, greater<int>> openEnds;  //@b
+        int i = 0;  //@c
+        int day = 0;  //@d
+        int attended = 0;  //@e
+        while (i < (int)events.size() || !openEnds.empty()) {  //@f
+            if (openEnds.empty())  //@g
+                day = events[i][0];  //@h
+            while (i < (int)events.size() && events[i][0] <= day) {  //@i
+                openEnds.push(events[i][1]);  //@j
+                i++;  //@k
+            }
+            openEnds.pop();  //@l
+            attended++;  //@m
+            day++;  //@n
+            while (!openEnds.empty() && openEnds.top() < day)  //@o
+                openEnds.pop();  //@p
+        }
+        return attended;  //@q
+    }
+};
+```

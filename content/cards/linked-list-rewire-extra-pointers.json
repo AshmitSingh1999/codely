@@ -1,0 +1,12 @@
+{
+  "copy-list-with-random-pointer": {
+    "relates": "It is the plainest form: create all copies first, then translate next and random through a map from old node to new node.",
+    "tests": "Whether you see that random can point forward, so creating nodes and connecting them must be separate steps.",
+    "trap": "Using values as map keys: two nodes that both hold 7 then share one copy and the random links are wrong."
+  },
+  "flatten-a-multilevel-doubly-linked-list": {
+    "relates": "It rewires an extra pointer as in Copy List with Random Pointer, but creates nothing: each child list is spliced after its parent.",
+    "tests": "Whether you find that splicing in place lets the same loop meet deeper children, without recursion or a stack.",
+    "trap": "Fixing next but not prev, or leaving child set: the values print correctly, yet the doubly linked list is invalid."
+  }
+}

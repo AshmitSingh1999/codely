@@ -1,0 +1,22 @@
+{
+ "valid-parentheses": {
+  "relates": "The plainest form: push every opener, and each closer must match the type of the opener on top.",
+  "tests": "Seeing why counters fail with several bracket types: '([)]' has equal counts but the wrong nesting order.",
+  "trap": "Returning true at the end without checking the stack: '((' never fails inside the loop but is invalid."
+ },
+ "minimum-remove-to-make-valid-parentheses": {
+  "relates": "Matches as in Valid Parentheses but pushes indexes, so a failure is not the end: every index left without a partner gets deleted.",
+  "tests": "Moving from a yes/no check to locating the exact bad positions, both extra closers and openers that were never closed.",
+  "trap": "Deleting while scanning shifts all later indexes; mark them, then rebuild once, so that '))((' correctly becomes ''."
+ },
+ "longest-valid-parentheses": {
+  "relates": "Keeps the unmatched indexes of Minimum Remove to Make Valid Parentheses, but treats them as walls and measures the widest gap between them.",
+  "tests": "Seeing that a valid run is measured from the last unmatched position, so neighbouring runs join by themselves.",
+  "trap": "Measuring from the opener just popped: '()()' then gives 2; use the new top, with -1 as the first wall."
+ },
+ "score-of-parentheses": {
+  "relates": "Pushes and pops on the same events as Valid Parentheses, but each entry is the outer score so far; closing doubles the inner score.",
+  "tests": "Whether you can suspend an outer result, start the inner one at 0, and combine the two on close.",
+  "trap": "Doubling an empty inside: '()' scores 1, not 0, so add max(2 * inner, 1) to the outer score."
+ }
+}

@@ -1,0 +1,37 @@
+{
+  "find-the-index-of-the-first-occurrence-in-a-string": {
+    "relates": "It is plain KMP: one pattern, one text, build the prefix function of the needle and stop at the first full match.",
+    "tests": "Whether you can explain what the prefix function stores and why the text pointer never has to move back.",
+    "trap": "Setting the matched length to 0 on a mismatch: finding 'aaab' in 'aaaab' then misses the match that starts at index 1."
+  },
+  "repeated-substring-pattern": {
+    "relates": "It uses only the preprocessing step of Find the Index of the First Occurrence: the prefix function of s gives its shortest period, n - fail[n-1].",
+    "tests": "Whether you can link a border to a period: a string that overlaps itself after a shift of p repeats every p characters.",
+    "trap": "Forgetting to require a border: for 'a', fail is 0 and n % n is 0, so the bare divisibility test wrongly returns true."
+  },
+  "shortest-palindrome": {
+    "relates": "Like Repeated Substring Pattern it reads the last prefix value, but of s#reverse(s), where a border is a palindrome at the start of s.",
+    "tests": "Whether you can restate the task as finding the longest palindromic prefix, and then turn that into a border question.",
+    "trap": "Leaving out the separator: for 'aa' the joined string 'aaaa' has a border of 3, which is longer than s itself."
+  },
+  "repeated-string-match": {
+    "relates": "It is the same search as Find the Index of the First Occurrence, with b as the needle and enough copies of a as the text.",
+    "tests": "Whether you can bound the number of copies: ceil(len(b) / len(a)), or one more when the match starts in the middle of a.",
+    "trap": "Stopping at the first length that fits: for a = 'abcd' and b = 'cdabcdab', two copies have enough characters but three are needed."
+  },
+  "find-beautiful-indices-in-the-given-array-i": {
+    "relates": "It runs the search of Find the Index of the First Occurrence for two patterns, collects all matches, and then pairs the two sorted lists by distance.",
+    "tests": "Whether you separate matching from pairing, and use the sorted order of the match lists instead of comparing all pairs.",
+    "trap": "Looking only at b's next match to the right: an earlier j also counts, as long as i - j is at most k."
+  },
+  "repeated-dna-sequences": {
+    "relates": "It replaces the single needle of Find the Index of the First Occurrence with every window of length 10, looked up in a set as the window rolls.",
+    "tests": "Whether you notice that four letters need two bits each, so a window fits exactly in 20 bits and collisions cannot happen.",
+    "trap": "Adding a sequence at every repeat: twelve A's contain the same window three times, but it must appear once in the output."
+  },
+  "longest-duplicate-substring": {
+    "relates": "It keeps the rolling window check of Repeated DNA Sequences, but the length is unknown, so it adds a binary search over lengths.",
+    "tests": "Whether you see that the lengths are monotonic: a duplicate of length L always contains a duplicate of length L - 1.",
+    "trap": "Assuming the copies cannot overlap: in 'banana' the answer is 'ana', and its two copies share the middle 'a'."
+  }
+}

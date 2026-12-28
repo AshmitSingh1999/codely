@@ -1,0 +1,115 @@
+=== meta
+{"entry": "networkDelayTime", "sample": [[[1, 2, 4], [1, 3, 1], [3, 2, 2], [2, 4, 1]], 4, 1], "view": {"dist": ["u", "v", "node", "nb"]}}
+=== summary
+A signal starts at node k of a directed graph whose edges carry travel times. Return the time at which the last of the n nodes receives it, or -1 if some node never does.
+=== spot
+One source, positive edge costs, and "how long until everyone is reached" means the longest of the shortest paths from k. Shortest path with unequal, non-negative weights is Dijkstra; plain BFS is only right when every edge costs the same.
+=== hints
+- Each node hears the signal along its fastest route from k. In terms of those fastest times, what is the answer?
+- Think of the signal spreading in real time. Of all the arrivals currently on their way, the earliest one is final, because every other route takes at least that long already. Which structure hands you the earliest arrival?
+- Keep the best known time per node and a min-heap of (time, node) starting with (0, k). Pop the smallest, skip it if a better time for that node is already known, and otherwise try to improve each neighbour, pushing whenever you do. The answer is the largest final time, or -1 if any node was never reached.
+=== mistakes
+- Not skipping stale heap entries. A node can be pushed several times, and re-expanding the old copies wastes work.
+- Marking a node as done when it is pushed. A cheaper route may still be found before it is popped.
+- Including index 0 of a 1-based `dist` array in the final maximum, which makes every answer look unreachable.
+=== followups
+- Every edge takes the same time: BFS is enough and drops the log factor.
+- Some weights are negative: Dijkstra's "earliest is final" argument fails, so use Bellman-Ford.
+- The number of edges on the route is limited (LC 787, Cheapest Flights Within K Stops): use Bellman-Ford rounds.
+- Dense graph with E near n²: Dijkstra with a plain array scan is O(n²), better than the heap's O(E log n).
+=== cases
+[[[2, 1, 1], [2, 3, 1], [3, 4, 1]], 4, 2] => 2
+[[[1, 2, 1]], 2, 1] => 1
+[[[1, 2, 1]], 2, 2] => -1
+[[[1, 2, 10], [1, 3, 1], [3, 2, 1], [2, 1, 5]], 3, 1] => 2
+[[[1, 2, 5]], 3, 1] => -1
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(2, 7)
+    pairs = [(a, b) for a in range(1, n + 1) for b in range(1, n + 1) if a != b]
+    chosen = rng.sample(pairs, rng.randint(1, min(len(pairs), 3 * n)))
+    return [[[a, b, rng.randint(0, 12)] for a, b in chosen], n, rng.randint(1, n)]
+```
+=== approach | Bellman-Ford: relax everything repeatedly | O(n · E) | O(n)
+Try to improve each node through every edge, in any order, and repeat. A shortest path has at most n - 1 edges, so n - 1 rounds are enough. Simple and it tolerates negative weights, but most of the checks improve nothing.
+```python
+def networkDelayTime(times, n, k):
+    dist = [inf] * (n + 1)  #@a
+    dist[k] = 0  #@b
+    for _ in range(n - 1):  #@c
+        for u, v, w in times:  #@d
+            if dist[u] + w < dist[v]:  #@e
+                dist[v] = dist[u] + w  #@f
+    slowest = max(dist[1:])  #@g
+    return slowest if slowest < inf else -1  #@h
+```
+```cpp
+class Solution {
+public:
+    int networkDelayTime(vector<vector<int>>& times, int n, int k) {
+        const int INF = 1e9;
+        vector<int> dist(n + 1, INF);  //@a
+        dist[k] = 0;  //@b
+        for (int round = 0; round < n - 1; round++) {  //@c
+            for (auto& edge : times) {  //@d
+                int u = edge[0], v = edge[1], w = edge[2];  //@d
+                if (dist[u] < INF && dist[u] + w < dist[v])  //@e
+                    dist[v] = dist[u] + w;  //@f
+            }
+        }
+        int slowest = *max_element(dist.begin() + 1, dist.end());  //@g
+        return slowest < INF ? slowest : -1;  //@h
+    }
+};
+```
+=== approach | Dijkstra with a min-heap | O(E log E) | O(n + E)
+Settle nodes in order of arrival time, so each node's edges are used once, when its time is final. Instead of changing entries inside the heap, push a new one and ignore the outdated copy when it surfaces. In the sample, node 2 is pushed at time 4 and again at time 3; watch the first copy get skipped.
+```python
+def networkDelayTime(times, n, k):
+    graph = defaultdict(list)  #@a
+    for u, v, w in times:  #@b
+        graph[u].append((v, w))  #@c
+    dist = [inf] * (n + 1)  #@d
+    dist[k] = 0  #@e
+    heap = [(0, k)]  #@f
+    while heap:  #@g
+        time, node = heappop(heap)  #@h
+        if time > dist[node]:  #@i
+            continue  #@j
+        for nb, w in graph[node]:  #@k
+            if time + w < dist[nb]:  #@l
+                dist[nb] = time + w  #@m
+                heappush(heap, (dist[nb], nb))  #@n
+    slowest = max(dist[1:])  #@o
+    return slowest if slowest < inf else -1  #@p
+```
+```cpp
+class Solution {
+public:
+    int networkDelayTime(vector<vector<int>>& times, int n, int k) {
+        const int INF = 1e9;
+        vector<vector<pair<int, int>>> graph(n + 1);  //@a
+        for (auto& edge : times)  //@b
+            graph[edge[0]].push_back({edge[1], edge[2]});  //@c
+        vector<int> dist(n + 1, INF);  //@d
+        dist[k] = 0;  //@e
+        priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> heap;  //@f
+        heap.push({0, k});  //@f
+        while (!heap.empty()) {  //@g
+            auto [time, node] = heap.top();  //@h
+            heap.pop();  //@h
+            if (time > dist[node])  //@i
+                continue;  //@j
+            for (auto [nb, w] : graph[node]) {  //@k
+                if (time + w < dist[nb]) {  //@l
+                    dist[nb] = time + w;  //@m
+                    heap.push({dist[nb], nb});  //@n
+                }
+            }
+        }
+        int slowest = *max_element(dist.begin() + 1, dist.end());  //@o
+        return slowest < INF ? slowest : -1;  //@p
+    }
+};
+```

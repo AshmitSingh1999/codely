@@ -1,0 +1,39 @@
+{
+  "id": "arrays-hashing-reverse-and-swap-in-place",
+  "idea": "A reversal needs only swaps from both ends, so it costs no memory, and reversals can be combined into larger moves. Reversing the whole array brings the last k items to the front but backwards; reversing each part puts it right again, and that is a rotation. Next permutation uses the same tool: the longest falling tail is already its largest arrangement, so the item just before it must grow by as little as possible. After that swap the tail still falls, and one reversal makes it the smallest.",
+  "signals": [
+    "Rotate or shift an array by k with O(1) extra space",
+    "The next larger (or previous) arrangement of the same items",
+    "The result is the same items in another order, and a copy is not allowed",
+    "The array has two blocks that must change places"
+  ],
+  "not_when": [
+    "Items are removed or filtered, not only moved: use read and write pointers.",
+    "You need all arrangements: use backtracking.",
+    "The order comes from comparing items: sort, or partition with three pointers."
+  ],
+  "template": {
+    "python": "def reverse(a, i, j):                      # both ends included\n    while i < j:\n        a[i], a[j] = a[j], a[i]\n        i += 1\n        j -= 1\n\ndef rotate_right(a, k):\n    n = len(a)\n    k %= n\n    reverse(a, 0, n - 1)                   # both blocks in place, but backwards\n    reverse(a, 0, k - 1)\n    reverse(a, k, n - 1)\n\ndef next_permutation(a):\n    i = len(a) - 2\n    while i >= 0 and a[i] >= a[i + 1]:     # skip the falling tail\n        i -= 1\n    if i >= 0:                             # a[i] is the item that must grow\n        j = len(a) - 1\n        while a[j] <= a[i]:                # last larger item is the smallest larger one\n            j -= 1\n        a[i], a[j] = a[j], a[i]\n    reverse(a, i + 1, len(a) - 1)          # largest tail becomes the smallest\n",
+    "cpp": "void reverseRange(vector<int>& a, int i, int j) {  // both ends included\n    while (i < j) {\n        swap(a[i], a[j]);\n        i++;\n        j--;\n    }\n}\n\nvoid rotateRight(vector<int>& a, int k) {\n    int n = a.size();\n    k %= n;\n    reverseRange(a, 0, n - 1);             // both blocks in place, but backwards\n    reverseRange(a, 0, k - 1);\n    reverseRange(a, k, n - 1);\n}\n\nvoid nextPermutation(vector<int>& a) {\n    int i = (int)a.size() - 2;\n    while (i >= 0 && a[i] >= a[i + 1])     // skip the falling tail\n        i--;\n    if (i >= 0) {                          // a[i] is the item that must grow\n        int j = (int)a.size() - 1;\n        while (a[j] <= a[i])               // last larger item is the smallest larger one\n            j--;\n        swap(a[i], a[j]);\n    }\n    reverseRange(a, i + 1, (int)a.size() - 1);  // largest tail becomes the smallest\n}\n"
+  },
+  "template_notes": "What varies is where the reversed parts begin: at k for a rotation, just after the pivot for the next permutation. What never varies is that reverse() is the only thing that moves long stretches. For the previous permutation, flip both comparisons. The comparisons matter with duplicates: the pivot must be strictly smaller than its right neighbour, and the partner strictly larger than the pivot. Wiggle Sort II is the odd one out: it partitions around the median through an index map.",
+  "pitfalls": [
+    "Not taking k modulo n: k may be larger than the array.",
+    "Using > instead of >= when skipping the falling tail: [1, 5, 5] then picks the wrong pivot.",
+    "Sorting the tail after the swap. It works, but costs O(n log n) and misses the point: it is already in falling order.",
+    "The last permutation has no pivot. Skip the swap and reverse everything to get the first one."
+  ],
+  "base": "rotate-array",
+  "relations": [
+    {
+      "from": "rotate-array",
+      "to": "next-permutation",
+      "change": "reverse only the tail, after one swap"
+    },
+    {
+      "from": "rotate-array",
+      "to": "wiggle-sort-ii",
+      "change": "median partition through index map; no reversal"
+    }
+  ]
+}

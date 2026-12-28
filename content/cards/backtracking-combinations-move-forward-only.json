@@ -1,0 +1,27 @@
+{
+  "combinations": {
+    "relates": "The plainest start-index loop: choose k numbers, always moving to larger ones, with no sums and no repeated values.",
+    "tests": "Whether you use a start index to fix one order per combination and stop when too few numbers remain.",
+    "trap": "Recursing with start + 1 instead of x + 1: for n = 3 and k = 2 this produces [2,2]."
+  },
+  "combination-sum": {
+    "relates": "Keeps the forward-only loop of Combinations, but stops when the sum is reached and passes i, so a number can repeat.",
+    "tests": "Whether you can explain why passing i allows reuse without listing the same multiset in several orders.",
+    "trap": "Looping from 0 in every call: candidates [2,3] with target 5 give both [2,3] and [3,2]."
+  },
+  "combination-sum-ii": {
+    "relates": "Changes Combination Sum to pass i + 1, because each number is used once, and skips equal values within one loop.",
+    "tests": "Whether you distinguish equal values at the same level, which repeat results, from equal values deeper down, which are valid.",
+    "trap": "Skipping duplicates when i > 0 instead of i > start: [1,1,6] for target 8 is then never found."
+  },
+  "combination-sum-iii": {
+    "relates": "Combinations with n fixed at 9 and an added sum condition, so a path must match both the size and the total.",
+    "tests": "Whether you combine two stopping conditions and prune on both numbers left and sum left.",
+    "trap": "Accepting a path on sum alone: for k = 3 and total 7, [1,6] is not valid; only [1,2,4] is."
+  },
+  "letter-combinations-of-a-phone-number": {
+    "relates": "Unlike Combinations it needs no start index: each digit is a separate group, so this is closer to filling fixed slots.",
+    "tests": "Whether you see a product of independent choices and state the cost as up to 4^n strings of length n.",
+    "trap": "Returning one empty string for empty input: the base case fires at once, but the expected result is an empty list."
+  }
+}

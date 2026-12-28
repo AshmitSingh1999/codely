@@ -1,0 +1,27 @@
+{
+  "same-tree": {
+    "relates": "It is the plainest form: one function on two nodes, with null checks first, then the values, then left with left and right with right.",
+    "tests": "Whether you order the base cases so that one empty side is handled before any value is read.",
+    "trap": "Comparing preorder lists without null markers: [1,2] and [1,null,2] both give 1,2 but have different shapes."
+  },
+  "symmetric-tree": {
+    "relates": "It is Same Tree applied to the root's two children, with the pairs crossed: outer with outer and inner with inner.",
+    "tests": "Whether you see that symmetry is a relation between two subtrees, so the helper needs two parameters.",
+    "trap": "Comparing each node's own two children: on the symmetric tree [1,2,2,3,4,4,3] it compares 3 with 4 and answers false."
+  },
+  "invert-binary-tree": {
+    "relates": "It creates the mirror that Symmetric Tree only tests for: one tree is walked and each node's children are swapped, with nothing compared.",
+    "tests": "Whether you trust the recursion, swapping at one node and leaving everything below to the two calls.",
+    "trap": "Assigning left and then right without a temporary: [1,2,3] ends with 3 on both sides."
+  },
+  "subtree-of-another-tree": {
+    "relates": "It runs Same Tree from every node of the big tree and succeeds if any start matches completely.",
+    "tests": "Whether you keep two recursions apart, one that picks the start and one that compares, and can give the O(m * n) cost.",
+    "trap": "Accepting a match when only the small tree has ended: a node 4 with children 1 and 2 fails if 2 has a child."
+  },
+  "flip-equivalent-binary-trees": {
+    "relates": "It allows both pairings at every node: the crossed pairs of Symmetric Tree or the straight pairs of Same Tree.",
+    "tests": "Whether you see that unique values stop a wrong pairing at once, so trying both does not become exponential.",
+    "trap": "Choosing straight or crossed once for the whole tree, although each node may be flipped independently of its parent."
+  }
+}

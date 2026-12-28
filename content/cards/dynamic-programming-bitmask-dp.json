@@ -1,0 +1,17 @@
+{
+  "minimum-xor-sum-of-two-arrays": {
+    "relates": "It is the plainest form: a bit marks a used number of nums2, and the number of set bits gives the next index of nums1.",
+    "tests": "Whether you recognise an assignment problem with a tiny n, and drop the second index because the mask implies it.",
+    "trap": "Sorting both arrays and pairing in order: for [1, 0, 3] and [5, 3, 4] this gives 14, but the best is 8."
+  },
+  "minimum-number-of-work-sessions-to-finish-the-tasks": {
+    "relates": "It keeps the mask of used items from Minimum XOR Sum, but a cell holds a pair: sessions, and time used in the last one.",
+    "tests": "Whether you can argue that comparing pairs, sessions first and then time, never discards a better plan.",
+    "trap": "Packing the longest tasks first: 4, 4, 3, 3, 3, 3 with limit 10 then takes 3 sessions, but 4 + 3 + 3 twice takes 2."
+  },
+  "stickers-to-spell-word": {
+    "relates": "Like the Work Sessions question it counts containers, but bits are target letters already covered, and each sticker may be reused.",
+    "tests": "Whether you put the mask on the short target word and not on the list of stickers.",
+    "trap": "Trying stickers in every order: use only stickers that contain the first uncovered letter, or the search repeats the same sets."
+  }
+}

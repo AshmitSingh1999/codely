@@ -1,0 +1,27 @@
+{
+  "jump-game": {
+    "relates": "It is the plainest form: one number, the furthest reachable index, and a failure when the current index lies beyond it.",
+    "tests": "Whether you replace a search over jumps by the fact that reachable positions have no holes.",
+    "trap": "Treating a zero as a dead end: [2,0,0] is reachable, because the first jump passes over the zero."
+  },
+  "jump-game-ii": {
+    "relates": "It keeps far from Jump Game and adds the end of the current jump; when i arrives there, one more jump is counted.",
+    "tests": "Whether you recognise BFS layers in an array and count them without a queue.",
+    "trap": "Looping through the last index: on [2,3,1,1,4], i = 4 equals end and a third jump is counted; the answer is 2."
+  },
+  "jump-game-vii": {
+    "relates": "It asks for reachability like Jump Game, but a minimum jump leaves holes, so a sliding window of reachable positions replaces the single number.",
+    "tests": "Whether you notice that the no-holes assumption is broken and switch to a running count or prefix sums.",
+    "trap": "Treating everything up to the furthest index as reachable: on '000' with both jump limits 2, index 1 is not."
+  },
+  "video-stitching": {
+    "relates": "It is Jump Game II after one preparation step: for each start time store the furthest clip end, then count layers up to the target.",
+    "tests": "Whether you can translate a covering problem into jumps instead of inventing a new greedy.",
+    "trap": "Not guarding the array size: a clip that starts at 7 when time is 5 writes past the reach array."
+  },
+  "minimum-number-of-taps-to-open-to-water-a-garden": {
+    "relates": "It is Video Stitching once tap i becomes the clip from i - r to i + r, with the left end cut at 0.",
+    "tests": "Whether you see through the story and reuse the covering solution without change.",
+    "trap": "Checking only whole points: with n = 3 and all ranges 0, every tap wets its own point, yet the garden stays dry."
+  }
+}

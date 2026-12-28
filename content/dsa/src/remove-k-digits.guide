@@ -1,0 +1,99 @@
+=== meta
+{"entry": "removeKdigits", "sample": ["5302871", 3]}
+=== summary
+Delete exactly `k` digits from a number given as a string, keeping the rest in order, so that the result is as small as possible. Drop leading zeros, and return "0" if nothing is left.
+=== spot
+You keep a subsequence of fixed length and want it as small as possible. Earlier digits matter most, so a digit should go as soon as a smaller one arrives behind it. "Drop the previous elements that are larger than the new one" is a monotonic stack.
+=== hints
+- Every result has the same length before leading zeros are dropped, so the leftmost digit that differs decides. Which single deletion lowers the number most?
+- Deleting a digit helps when the digit right after it is smaller, because the smaller one takes its place. Do this as far to the left as possible.
+- Build the result from left to right as a stack. Before adding a digit, remove larger digits from the end while deletions remain. If deletions are left over at the end, remove from the end, then strip leading zeros.
+=== mistakes
+- Forgetting leftover deletions. In "12345" nothing is ever removed during the scan, so the `k` largest digits at the end must go.
+- Returning an empty string instead of "0" when everything is deleted or only zeros remain.
+- Stripping zeros during the scan and counting them as deletions. Leading zeros are dropped for free.
+- Removing equal digits as well (`>=`). In "112" with one deletion, that keeps "12" instead of "11".
+=== followups
+- Make the largest number instead (compare LC 321, Create Maximum Number): remove smaller digits from the end.
+- Remove duplicate letters for the smallest result (LC 316): the same stack, but a letter may be removed only if it appears again later.
+- Keep exactly `m` digits: the same problem with `k = n - m`.
+=== cases
+["1432219", 3] => "1219"
+["10200", 1] => "200"
+["12345", 2] => "123"
+["112", 1] => "11"
+["10001", 1] => "1"
+["10", 2] => "0"
+["9", 1] => "0"
+=== gen
+```python
+def gen(rng):
+    top = rng.choice([2, 9])
+    num = str(rng.randint(1, top)) + "".join(str(rng.randint(0, top)) for _ in range(rng.randint(0, 7)))
+    return [num, rng.randint(1, len(num))]
+```
+=== approach | Brute force: try every set of kept digits | O(C(n, k) · n) | O(n)
+Generate every way to keep `n - k` digits in order. The candidates have equal length, so the smallest string is also the smallest number.
+```python
+def removeKdigits(num, k):
+    best = "9" * (len(num) - k)  #@a
+    for kept in itertools.combinations(num, len(num) - k):  #@b
+        candidate = "".join(kept)  #@c
+        best = min(best, candidate)  #@d
+    best = best.lstrip("0")  #@e
+    return best or "0"  #@f
+```
+```cpp
+class Solution {
+public:
+    string removeKdigits(string num, int k) {
+        string best(num.size() - k, '9');  //@a
+        string keep = string(num.size() - k, '1') + string(k, '0');  //@b
+        do {  //@b
+            string candidate;  //@c
+            for (size_t i = 0; i < num.size(); i++)  //@c
+                if (keep[i] == '1') candidate += num[i];  //@c
+            best = min(best, candidate);  //@d
+        } while (prev_permutation(keep.begin(), keep.end()));  //@b
+        best.erase(0, best.find_first_not_of('0'));  //@e
+        return best.empty() ? "0" : best;  //@f
+    }
+};
+```
+=== approach | Greedy with a monotonic stack | O(n) | O(n)
+Making the "delete the first digit that is larger than its successor" step `k` times costs O(n·k) if you restart the scan each time. A stack remembers where you were: after a removal, the next digit to question is the one now on top. Each digit is added once and removed at most once.
+```python
+def removeKdigits(num, k):
+    stack = []  #@a
+    for digit in num:  #@b
+        while k > 0 and stack and stack[-1] > digit:  #@c
+            stack.pop()  #@d
+            k -= 1  #@e
+        stack.append(digit)  #@f
+    while k > 0:  #@g
+        stack.pop()  #@h
+        k -= 1  #@i
+    answer = "".join(stack).lstrip("0")  #@j
+    return answer or "0"  #@k
+```
+```cpp
+class Solution {
+public:
+    string removeKdigits(string num, int k) {
+        string stack;  //@a
+        for (char digit : num) {  //@b
+            while (k > 0 && !stack.empty() && stack.back() > digit) {  //@c
+                stack.pop_back();  //@d
+                k--;  //@e
+            }
+            stack.push_back(digit);  //@f
+        }
+        while (k > 0) {  //@g
+            stack.pop_back();  //@h
+            k--;  //@i
+        }
+        stack.erase(0, stack.find_first_not_of('0'));  //@j
+        return stack.empty() ? "0" : stack;  //@k
+    }
+};
+```

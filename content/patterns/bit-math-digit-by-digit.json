@@ -1,0 +1,64 @@
+{
+  "id": "bit-math-digit-by-digit",
+  "idea": "A number in base b is d0 + d1*b + d2*b^2 and so on, so n % b gives the last digit and n // b removes it. Repeating this reads a number from right to left, and result * b + d builds one from left to right. Written arithmetic works the same way: at each position add the digits and the carry, keep total % b, and pass total // b on. This is exact because b units of one position are worth one unit of the next. Each step uses only small numbers, so you can handle values far too large for an int.",
+  "signals": [
+    "Reverse a number, or check it, without turning it into a string",
+    "Add or multiply numbers given as strings or arrays of digits",
+    "Convert between number systems, such as Roman numerals or spreadsheet columns",
+    "The question forbids big integers or 64-bit integers"
+  ],
+  "not_when": [
+    "You raise to a huge power: use fast exponentiation, which reads the bits of the exponent.",
+    "You count numbers up to n with some property of their digits: use digit DP.",
+    "The digits are nodes of a linked list: the carry loop is the same, but the work is in the pointers."
+  ],
+  "template": {
+    "python": "LIMIT = 2**31 - 1\n\ndef reverse_number(n):                     # n >= 0; returns 0 if the result is too big\n    result = 0\n    while n > 0:\n        d = n % 10                         # read the last digit\n        n //= 10                           # remove it\n        if result > (LIMIT - d) // 10:     # check before it overflows\n            return 0\n        result = result * 10 + d           # add it on the right\n    return result\n\ndef add_strings(a, b, base):               # digits 0-9, base 2 to 10\n    i, j, carry = len(a) - 1, len(b) - 1, 0\n    digits = []\n    while i >= 0 or j >= 0 or carry:       # a last carry needs its own step\n        total = carry\n        if i >= 0:\n            total += int(a[i])\n            i -= 1\n        if j >= 0:\n            total += int(b[j])\n            j -= 1\n        digits.append(str(total % base))\n        carry = total // base\n    return \"\".join(reversed(digits))\n\ndef column_title(n):                       # 1 -> A, 26 -> Z, 27 -> AA\n    letters = []\n    while n > 0:\n        n -= 1                             # digits are 1..26: shift them to 0..25\n        letters.append(chr(ord(\"A\") + n % 26))\n        n //= 26\n    return \"\".join(reversed(letters))\n",
+    "cpp": "const int LIMIT = INT_MAX;\n\nint reverseNumber(int n) {                 // n >= 0; returns 0 if the result is too big\n    int result = 0;\n    while (n > 0) {\n        int d = n % 10;                    // read the last digit\n        n /= 10;                           // remove it\n        if (result > (LIMIT - d) / 10)     // check before it overflows\n            return 0;\n        result = result * 10 + d;          // add it on the right\n    }\n    return result;\n}\n\nstring addStrings(const string& a, const string& b, int base) {   // digits 0-9, base 2 to 10\n    int i = (int)a.size() - 1, j = (int)b.size() - 1, carry = 0;\n    string digits;\n    while (i >= 0 || j >= 0 || carry) {    // a last carry needs its own step\n        int total = carry;\n        if (i >= 0) total += a[i--] - '0';\n        if (j >= 0) total += b[j--] - '0';\n        digits += char('0' + total % base);\n        carry = total / base;\n    }\n    reverse(digits.begin(), digits.end());\n    return digits;\n}\n\nstring columnTitle(int n) {                // 1 -> A, 26 -> Z, 27 -> AA\n    string letters;\n    while (n > 0) {\n        n--;                               // digits are 1..26: shift them to 0..25\n        letters += char('A' + n % 26);\n        n /= 26;\n    }\n    reverse(letters.begin(), letters.end());\n    return letters;\n}\n"
+  },
+  "template_notes": "Worked example: 57 + 68, from the right. 7 + 8 = 15: write 5, carry 1. 5 + 6 + 1 = 12: write 2, carry 1. No digits are left but the carry is 1: write 1. Reversed, this is 125. What varies: the base (2, 10, 26), and what a position is worth. For multiplication, digit i times digit j belongs to position i + j, so add all products first and carry afterwards. Spreadsheet columns use 1..26 with no zero, so subtract 1 before % and //. Roman numerals have no positions at all: work from a table of values, taking the largest that fits. What never varies: loop while digits or a carry are left, and reverse at the end if you produced the last digit first.",
+  "pitfalls": [
+    "Stopping when the digits run out and losing the last carry: 99 + 1 must give 100.",
+    "Checking for overflow after it has happened. Test result > (LIMIT - d) // 10 before you multiply.",
+    "Negative numbers: -7 // 10 and -7 % 10 give -1 and 3 in Python, but -7 / 10 and -7 % 10 give 0 and -7 in C++. Handle the sign separately.",
+    "The input 0: a loop that runs while n > 0 gives no digits at all."
+  ],
+  "base": "palindrome-number",
+  "relations": [
+    {
+      "from": "palindrome-number",
+      "to": "reverse-integer",
+      "change": "reverse every digit; check sign and overflow"
+    },
+    {
+      "from": "palindrome-number",
+      "to": "plus-one",
+      "change": "digits in an array; only a carry moves"
+    },
+    {
+      "from": "plus-one",
+      "to": "add-binary",
+      "change": "two inputs, base 2, same carry loop"
+    },
+    {
+      "from": "add-binary",
+      "to": "multiply-strings",
+      "change": "each digit pair adds into position i+j+1"
+    },
+    {
+      "from": "palindrome-number",
+      "to": "excel-sheet-column-title",
+      "change": "base 26 without zero: subtract 1 first"
+    },
+    {
+      "from": "excel-sheet-column-title",
+      "to": "integer-to-roman",
+      "change": "divide by values from a table, largest first"
+    },
+    {
+      "from": "integer-to-roman",
+      "to": "roman-to-integer",
+      "change": "reverse direction: add, subtract if next is larger"
+    }
+  ]
+}

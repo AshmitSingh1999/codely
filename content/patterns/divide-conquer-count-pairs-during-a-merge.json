@@ -1,0 +1,50 @@
+{
+  "id": "divide-conquer-count-pairs-during-a-merge",
+  "idea": "Split the array in half. Every pair i < j is inside the left half, inside the right half, or has one item in each, so the three counts add up to the answer. When both halves are already sorted, the pairs across the middle are easy to count: as the left value grows, the set of right values it beats only grows, so one pointer moves forward and never goes back. Sorting a half is safe, because it changes the order inside the half but not which half comes first, and pairs inside it have already been counted. The counting is O(n) for each of the log n levels.",
+  "signals": [
+    "Count pairs i < j where one value is larger than the other",
+    "For each item, count smaller or larger items to its right",
+    "The condition uses both the position and the value, and n is up to 100,000",
+    "Count subarrays whose sum lies in a range (pairs of prefix sums)"
+  ],
+  "not_when": [
+    "Position does not matter: sort once and use two pointers.",
+    "The condition is equality, such as sum equals k: use a hash map.",
+    "You need only the nearest larger item, not a count: use a monotonic stack.",
+    "Items arrive one at a time, or values are updated: use a Fenwick tree."
+  ],
+  "template": {
+    "python": "def count_pairs(nums, factor=1):           # pairs i < j with nums[i] > factor * nums[j]\n    def sort(lo, hi):                      # sorts nums[lo:hi] and returns its pairs\n        if hi - lo < 2:\n            return 0\n        mid = (lo + hi) // 2\n        total = sort(lo, mid) + sort(mid, hi)\n        j = mid\n        for i in range(lo, mid):           # count across the middle; j never goes back\n            while j < hi and nums[i] > factor * nums[j]:\n                j += 1\n            total += j - mid\n        merged = []                        # an ordinary merge, separate from the counting\n        a, b = lo, mid\n        while a < mid or b < hi:\n            if b == hi or (a < mid and nums[a] <= nums[b]):\n                merged.append(nums[a])\n                a += 1\n            else:\n                merged.append(nums[b])\n                b += 1\n        nums[lo:hi] = merged\n        return total\n\n    nums = nums[:]                         # work on a copy\n    return sort(0, len(nums))\n\ndef smaller_after(nums):                   # one count for each item: sort the indexes\n    counts = [0] * len(nums)\n\n    def sort(order):                       # returns the indexes sorted by value\n        if len(order) < 2:\n            return order\n        mid = len(order) // 2\n        left, right = sort(order[:mid]), sort(order[mid:])\n        merged = []\n        b = 0\n        for i in left:\n            while b < len(right) and nums[right[b]] < nums[i]:\n                merged.append(right[b])\n                b += 1\n            counts[i] += b                 # b items from the right half are smaller\n            merged.append(i)\n        return merged + right[b:]\n\n    sort(list(range(len(nums))))\n    return counts\n",
+    "cpp": "long long sortCount(vector<int>& nums, int lo, int hi, long long factor) {  // sorts [lo, hi) and returns its pairs\n    if (hi - lo < 2) return 0;\n    int mid = (lo + hi) / 2;\n    long long total = sortCount(nums, lo, mid, factor) + sortCount(nums, mid, hi, factor);\n    int j = mid;\n    for (int i = lo; i < mid; i++) {       // count across the middle; j never goes back\n        while (j < hi && nums[i] > factor * nums[j])\n            j++;\n        total += j - mid;\n    }\n    vector<int> merged;                    // an ordinary merge, separate from the counting\n    int a = lo, b = mid;\n    while (a < mid || b < hi) {\n        if (b == hi || (a < mid && nums[a] <= nums[b]))\n            merged.push_back(nums[a++]);\n        else\n            merged.push_back(nums[b++]);\n    }\n    copy(merged.begin(), merged.end(), nums.begin() + lo);\n    return total;\n}\n\nlong long countPairs(vector<int> nums, long long factor = 1) {  // pairs i < j with nums[i] > factor * nums[j]\n    return sortCount(nums, 0, nums.size(), factor);             // nums is a copy\n}\n\nvector<int> sortIndexes(vector<int>& nums, vector<int> order, vector<int>& counts) {  // indexes sorted by value\n    if (order.size() < 2) return order;\n    size_t mid = order.size() / 2;\n    vector<int> left = sortIndexes(nums, vector<int>(order.begin(), order.begin() + mid), counts);\n    vector<int> right = sortIndexes(nums, vector<int>(order.begin() + mid, order.end()), counts);\n    vector<int> merged;\n    size_t b = 0;\n    for (int i : left) {\n        while (b < right.size() && nums[right[b]] < nums[i])\n            merged.push_back(right[b++]);\n        counts[i] += b;                    // b items from the right half are smaller\n        merged.push_back(i);\n    }\n    merged.insert(merged.end(), right.begin() + b, right.end());\n    return merged;\n}\n\nvector<int> smallerAfter(vector<int>& nums) {   // one count for each item: sort the indexes\n    vector<int> counts(nums.size(), 0), order(nums.size());\n    iota(order.begin(), order.end(), 0);\n    sortIndexes(nums, order, counts);\n    return counts;\n}\n"
+  },
+  "template_notes": "Small example: count inversions in [2, 4, 1, 3, 5]. The halves are [2, 4] and [1, 3, 5], and neither has an inversion inside. Across the middle, 2 beats only 1, so add 1. Then 4 beats 1 and 3: the pointer continues from where it was and stops at 5, so add 2. The total is 3. What varies: the condition, and what you add up. When the condition is the same as the merge order, as with plain inversions, you can count during the merge itself. With nums[i] > 2 * nums[j] the two comparisons differ, so count first and merge after. For one count per item, sort indexes instead of values, because the values move. For Count of Range Sum, first build prefix sums. A subarray sum is a difference of two of them, so each left item needs the right items inside a window, with two pointers. What never varies: count both halves first, count across while both are sorted, then merge.",
+  "pitfalls": [
+    "Mixing the counting into the merge when the condition is not the merge order, as in Reverse Pairs. The pointer then moves by the wrong rule.",
+    "Handling ties wrongly: equal values are not an inversion, so the count must use a strict comparison.",
+    "Overflow in C++: 2 * nums[j] can pass the int limit, and the number of pairs can reach n * n / 2.",
+    "Merging before counting. Once the halves are mixed, you no longer know which item came first."
+  ],
+  "base": "count-inversions",
+  "relations": [
+    {
+      "from": "count-inversions",
+      "to": "count-of-smaller-numbers-after-self",
+      "change": "one count per item: sort indexes"
+    },
+    {
+      "from": "count-inversions",
+      "to": "reverse-pairs",
+      "change": "beat double the value: separate counting pass"
+    },
+    {
+      "from": "reverse-pairs",
+      "to": "count-of-range-sum",
+      "change": "on prefix sums; two pointers mark a window"
+    },
+    {
+      "from": "count-inversions",
+      "to": "global-and-local-inversions",
+      "change": "no merge: each item moves at most one"
+    }
+  ]
+}

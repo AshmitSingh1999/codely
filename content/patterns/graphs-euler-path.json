@@ -1,0 +1,28 @@
+{
+  "id": "graphs-euler-path",
+  "idea": "The task is to use every edge exactly once, not to visit every node once. Walk along unused edges until you are stuck. If a valid path exists, the first place you can get stuck is its last node, because at every other node there is always an unused way out for each way in. So a node that has run out of edges can safely be written down as the end of the path. Then step back: any node with edges left starts a detour, which is written down before that node and so lands in the right place. Reading the list backwards gives the full path. This is Hierholzer's algorithm.",
+  "signals": [
+    "Use every ticket, road or edge exactly once",
+    "Rebuild a full trip from a set of single steps",
+    "Draw a figure without lifting the pen or repeating a line",
+    "Put pairs in order so that each one starts where the previous one ended"
+  ],
+  "not_when": [
+    "Visit every node once, not every edge: that is a Hamiltonian path. It is hard in general, so use bitmask DP for small n.",
+    "Edges may be reused and you want the shortest way: use BFS or Dijkstra.",
+    "You need an order that respects dependencies: use topological sort."
+  ],
+  "template": {
+    "python": "from collections import defaultdict\n\ndef euler_path(edges, start):              # directed edges [a, b]; smallest order first\n    graph = defaultdict(list)\n    for a, b in sorted(edges, reverse=True):\n        graph[a].append(b)                 # largest first, so pop() takes the smallest\n    route = []\n    stack = [start]\n    while stack:\n        node = stack[-1]\n        if graph[node]:\n            stack.append(graph[node].pop())   # use this edge up and walk on\n        else:\n            route.append(stack.pop())      # no edges left: this node is finished\n    route.reverse()                        # nodes finish from last to first\n    return route                           # assumes that a full path from start exists\n",
+    "cpp": "vector<string> eulerPath(vector<vector<string>> edges, const string& start) {  // directed edges {a, b}; smallest order first\n    unordered_map<string, vector<string>> graph;\n    sort(edges.rbegin(), edges.rend());\n    for (auto& edge : edges)\n        graph[edge[0]].push_back(edge[1]); // largest first, so pop_back() takes the smallest\n    vector<string> route;\n    vector<string> stack = {start};\n    while (!stack.empty()) {\n        string node = stack.back();\n        if (!graph[node].empty()) {\n            stack.push_back(graph[node].back());   // use this edge up and walk on\n            graph[node].pop_back();\n        } else {\n            route.push_back(node);         // no edges left: this node is finished\n            stack.pop_back();\n        }\n    }\n    reverse(route.begin(), route.end());   // nodes finish from last to first\n    return route;                          // assumes that a full path from start exists\n}\n"
+  },
+  "template_notes": "Small example: the edges are A->B, A->C and C->A, starting at A. The smallest first step is B, and B has no way out, so B is written down first. Back at A there is still the edge to C. Walk A, C, A. This A has no edges left, so write A, then C, then the first A. The list is B, A, C, A, and reversed it is A, C, A, B, which uses all three edges. A simple greedy walk would have stopped at B with two edges unused. What varies: the start node, the order of the edges, and the direction. In a directed graph, a path exists when all edges are reachable from the start and every node has as many ways out as in, except that the start may have one extra out and the end one extra in. In an undirected graph, at most two nodes may have an odd number of edges, and you must mark each edge as used in both directions. What never varies: remove an edge when you use it, write a node down only when its edges run out, and reverse at the end. For the smallest order, take the smallest edge first; a dead end taken early still ends up last after the reversal.",
+  "pitfalls": [
+    "Writing a node down on arrival instead of when it runs out of edges. This is the greedy walk, and it fails on dead ends.",
+    "Marking nodes as visited. A node may appear many times; only edges are used up.",
+    "Removing from the front of a Python list, which costs O(n) each time. Sort in reverse and pop from the end, or use a heap.",
+    "Forgetting that the same edge can appear more than once. Keep a list, not a set."
+  ],
+  "base": "reconstruct-itinerary",
+  "relations": []
+}

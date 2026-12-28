@@ -1,0 +1,76 @@
+{
+  "id": "greedy-sort-then-take-greedily",
+  "idea": "Sorting puts the choices in an order where the best next move is obvious and never has to be undone. The work is to find the key: size, cost difference, or end time. To check a key, use an exchange argument: take any best solution, find the first place where it differs from the greedy one, swap in the greedy choice, and show that the result is still valid and no worse. For cookies: if the smallest usable cookie for the least greedy child is given to someone else, swap the two cookies and nobody loses. If you cannot do that swap argument, look for a counterexample before you code.",
+  "signals": [
+    "Pair or assign two groups to satisfy the most, or at the lowest cost",
+    "The input order does not matter",
+    "The smallest difference, or a condition on neighbours in value",
+    "The largest or smallest few values decide the answer",
+    "Each item has a deadline or a cost under two options"
+  ],
+  "not_when": [
+    "A choice changes the value of later choices, as with a budget and different weights: DP (knapsack).",
+    "Options become available over time and you always want the best open one: add a heap to the sort. Maximum Number of Events is already this case.",
+    "The original order or positions matter: monotonic stack, window or DP.",
+    "A counterexample breaks the swap argument: DP or backtracking."
+  ],
+  "template": {
+    "python": "def assign_cookies(need, size):         # match sorted lists with two pointers\n    need, size = sorted(need), sorted(size)\n    child = 0\n    for s in size:                      # smallest cookie first\n        if child < len(need) and s >= need[child]:\n            child += 1                  # no smaller cookie could do this\n    return child\n\ndef two_city(costs):                    # sort by what a choice saves\n    order = sorted(costs, key=lambda c: c[0] - c[1])\n    half = len(costs) // 2\n    total = 0\n    for i, (a, b) in enumerate(order):\n        total += a if i < half else b   # A is relatively cheapest for the first half\n    return total\n\ndef max_events(events):                 # options open and expire: sort plus heap\n    order = sorted(events)\n    heap = []                           # end days of open events\n    day = i = count = 0\n    while i < len(order) or heap:\n        if not heap:\n            day = max(day, order[i][0]) # nothing is open: jump ahead\n        while i < len(order) and order[i][0] <= day:\n            heapq.heappush(heap, order[i][1])\n            i += 1\n        while heap and heap[0] < day:\n            heapq.heappop(heap)         # expired\n        if heap:\n            heapq.heappop(heap)         # attend the one that ends first\n            count += 1\n            day += 1\n    return count\n",
+    "cpp": "int assignCookies(vector<int> need, vector<int> size) {  // match sorted lists with two pointers\n    sort(need.begin(), need.end());\n    sort(size.begin(), size.end());\n    int child = 0;\n    for (int s : size) {                // smallest cookie first\n        if (child < (int)need.size() && s >= need[child])\n            child++;                    // no smaller cookie could do this\n    }\n    return child;\n}\n\nint twoCity(vector<vector<int>> costs) {  // sort by what a choice saves\n    sort(costs.begin(), costs.end(), [](const vector<int>& x, const vector<int>& y) {\n        return x[0] - x[1] < y[0] - y[1];\n    });\n    int half = costs.size() / 2;\n    int total = 0;\n    for (int i = 0; i < (int)costs.size(); i++)\n        total += i < half ? costs[i][0] : costs[i][1];  // A is relatively cheapest for the first half\n    return total;\n}\n\nint maxEvents(vector<vector<int>> events) {  // options open and expire: sort plus heap\n    sort(events.begin(), events.end());\n    priority_queue<int, vector<int>, greater<int>> heap;  // end days of open events\n    int day = 0, i = 0, count = 0, n = events.size();\n    while (i < n || !heap.empty()) {\n        if (heap.empty())\n            day = max(day, events[i][0]);  // nothing is open: jump ahead\n        while (i < n && events[i][0] <= day)\n            heap.push(events[i++][1]);\n        while (!heap.empty() && heap.top() < day)\n            heap.pop();                 // expired\n        if (!heap.empty()) {\n            heap.pop();                 // attend the one that ends first\n            count++;\n            day++;\n        }\n    }\n    return count;\n}\n"
+  },
+  "template_notes": "What varies: the key and what you do after the sort: two pointers, take the first half, compare neighbours, or feed a heap. What never varies: say the key aloud and defend it with a swap. Two City: if someone in the A half saves less by going to A than someone in the B half would, swapping them lowers the total. Events: if two events are open today, the one that ends first has fewer chances later, so attending it now is never worse. Some questions listed here are only 'sort, then read the answer': the smallest difference is always between neighbours in sorted order, and the largest product uses the ends of the sorted list. No commitment is made there, so there is no greedy choice to prove.",
+  "pitfalls": [
+    "Sorting by a natural key without a proof. Two City fails when sorted by cost for A alone.",
+    "For events, sorting by end and taking the first free day needs a search for that day. Going day by day with a heap avoids it.",
+    "Forgetting that two negatives give a positive product in Maximum Product of Three Numbers.",
+    "Losing the original positions in Advantage Shuffle. Sort indices when the answer must follow the input order."
+  ],
+  "base": "assign-cookies",
+  "relations": [
+    {
+      "from": "assign-cookies",
+      "to": "advantage-shuffle",
+      "change": "cannot win: sacrifice to the strongest rival"
+    },
+    {
+      "from": "assign-cookies",
+      "to": "maximum-number-of-events-that-can-be-attended",
+      "change": "options expire: heap gives the earliest end"
+    },
+    {
+      "from": "assign-cookies",
+      "to": "two-city-scheduling",
+      "change": "sort by cost difference; first half takes A"
+    },
+    {
+      "from": "two-city-scheduling",
+      "to": "queue-reconstruction-by-height",
+      "change": "sort tallest first; insert at index k"
+    },
+    {
+      "from": "assign-cookies",
+      "to": "array-partition",
+      "change": "one list: pair neighbours, add each minimum"
+    },
+    {
+      "from": "array-partition",
+      "to": "minimum-absolute-difference",
+      "change": "no pairing: scan neighbours for the smallest gap"
+    },
+    {
+      "from": "minimum-absolute-difference",
+      "to": "minimum-difference-between-highest-and-lowest-of-k-scores",
+      "change": "compare values k-1 apart, not neighbours"
+    },
+    {
+      "from": "minimum-difference-between-highest-and-lowest-of-k-scores",
+      "to": "largest-perimeter-triangle",
+      "change": "windows of three, largest first; need a+b>c"
+    },
+    {
+      "from": "largest-perimeter-triangle",
+      "to": "maximum-product-of-three-numbers",
+      "change": "top three, or two lowest times largest"
+    }
+  ]
+}

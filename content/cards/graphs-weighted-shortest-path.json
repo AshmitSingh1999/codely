@@ -1,0 +1,52 @@
+{
+  "network-delay-time": {
+    "relates": "It is plain Dijkstra from one node, and the answer is the largest of the final distances.",
+    "tests": "Whether you can write Dijkstra with a heap from memory, including the check that skips outdated entries.",
+    "trap": "Taking the maximum over reached nodes only: if one node still has infinite distance, the answer is -1."
+  },
+  "path-with-maximum-probability": {
+    "relates": "It is Network Delay Time with multiplication instead of addition and the largest value popped first.",
+    "tests": "Whether you can say why Dijkstra still works: factors of at most 1 never make a path better.",
+    "trap": "Starting the source at 0 out of habit: every product stays 0. It must start at probability 1."
+  },
+  "number-of-ways-to-arrive-at-destination": {
+    "relates": "It adds one array to Network Delay Time: ways[v] is replaced on a shorter distance and increased on an equal one.",
+    "tests": "Whether you can carry a count through Dijkstra, and know that a node's count is final when it is popped.",
+    "trap": "Taking the distance modulo 10^9 + 7 too: comparisons then break. Only the count is reduced, and distances need 64 bits in C++."
+  },
+  "path-with-minimum-effort": {
+    "relates": "It keeps the loop of Network Delay Time, but the cost of a path is max(so far, height difference) instead of a sum.",
+    "tests": "Whether you see that Dijkstra needs only a cost that never falls along a path, not necessarily a sum.",
+    "trap": "Writing d + diff out of habit: the heights 1, 2, 3 in one row need effort 1, not 2."
+  },
+  "swim-in-rising-water": {
+    "relates": "It is Path With Minimum Effort with the cell's own height as cost, so the answer is the highest cell on the best path.",
+    "tests": "Whether you translate 'water rises with time' into a minimax path, and can offer binary search or Union-Find as alternatives.",
+    "trap": "Starting the heap with cost 0: [[3,2],[0,1]] then gives 1, but you must wait for the start cell, so 3."
+  },
+  "minimum-cost-to-make-at-least-one-valid-path-in-a-grid": {
+    "relates": "It is Network Delay Time with costs 0 (follow the arrow) and 1 (change it), so a deque can replace the heap.",
+    "tests": "Whether you model 'changing a sign' as an edge cost, and know why 0-cost moves go to the front of the deque.",
+    "trap": "Marking cells when they are pushed, as in BFS: a cell queued with cost 1 may be reached with cost 0 later."
+  },
+  "cheapest-flights-within-k-stops": {
+    "relates": "It adds a stop limit to Network Delay Time, so one best cost per city is not enough: use k + 1 Bellman-Ford rounds.",
+    "tests": "Whether you can explain why Dijkstra's greedy choice fails when a dearer route with fewer flights must stay alive.",
+    "trap": "Discarding the dearer arrival: with 0-1 and 1-2 costing 1, 0-2 costing 5, 2-3 costing 1 and k = 1, the answer is 6."
+  },
+  "minimum-cost-to-reach-destination-in-time": {
+    "relates": "It limits total time instead of the stops of Cheapest Flights, so the state is (city, time used), and city fees replace flight prices.",
+    "tests": "Whether you put the limited resource into the state, and keep a costlier arrival if it is faster.",
+    "trap": "Forgetting the starting city's fee: fees belong to cities, and both the first and the last city are charged."
+  },
+  "find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance": {
+    "relates": "It needs Network Delay Time from every city, so with at most 100 cities Floyd-Warshall is the shortest solution.",
+    "tests": "Whether you choose an all-pairs algorithm from the small limit, and can explain what the middle node means.",
+    "trap": "Breaking ties wrongly: the city with the greatest number wins, so compare with <= while going through cities in ascending order."
+  },
+  "minimum-cost-to-convert-string-i": {
+    "relates": "It uses the all-pairs step of Find the City on 26 letters, and then adds one table lookup per position of the string.",
+    "tests": "Whether you see that the graph has only 26 nodes, although the string can have 100,000 characters.",
+    "trap": "Overwriting repeated rules: the same letter pair may appear with several costs, and only the cheapest should be kept."
+  }
+}

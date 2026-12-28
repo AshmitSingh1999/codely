@@ -3,11 +3,11 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useLang } from "@/components/shell";
-import { Code, Diff, Load, Md, Note } from "@/components/ui";
-import { call, Q, slug, useApi } from "@/lib/api";
+import { Code, Diff, Load, Md, Note, Points } from "@/components/ui";
+import { call, Card, Q, slug, useApi } from "@/lib/api";
 
 type Lesson = { idea: string; signals: string[]; not_when: string[]; template: { python: string; cpp: string }; template_notes: string; pitfalls: string[]; base: string; relations: { from: string; to: string; change: string }[] };
-type P = { id: string; topic: string; name: string; spot: string | null; action: string | null; cost: string | null; tier: string; in_sheet: number; lesson: Lesson | null; questions: Q[]; note: string; done: boolean };
+type P = { id: string; topic: string; name: string; spot: string | null; action: string | null; cost: string | null; tier: string; in_sheet: number; lesson: Lesson | null; questions: Q[]; cards: Record<string, Card>; note: string; done: boolean };
 const ROLE: Record<string, string> = { basic: "Must-do", hard: "Hard", stretch: "Stretch" };
 export const STATUS = { new: "Not tried", shaky: "Shaky", learning: "Learning", solid: "Solid" };
 
@@ -21,7 +21,7 @@ export default function PatternPage() {
   const act = (x: Promise<unknown>) => x.then(() => call<P>(`/patterns/${id}`)).then((d) => { setData(d); setErr(""); }, (e) => setErr(e.message));
   return (
     <>
-      <header className="head"><p className="dim"><Link href="/patterns">Patterns</Link> / <Link href={`/canvas/topic/${slug(p.topic)}`}>{p.topic}</Link></p><h1>{p.name}</h1>
+      <header className="head"><p className="eyebrow"><Link href="/patterns">Patterns</Link> / <Link href={`/canvas/topic/${slug(p.topic)}`}>{p.topic}</Link></p><h1>{p.name}</h1>
         <div className="row"><Link className="btn primary" href={`/canvas/pattern/${p.id}`}>Open the question map</Link>
           <button onClick={() => act(call("/items/complete", "POST", { kind: "lesson", ref: p.id, done: !p.done }))}>{p.done ? "Lesson done ✓ (undo)" : "Mark lesson done"}</button>
           {!!p.in_sheet && <label className="inline">Tier <select value={p.tier} onChange={(e) => act(call(`/patterns/${id}/tier`, "PUT", { tier: e.target.value }))}><option>A</option><option>B</option><option>C</option></select></label>}</div>
@@ -33,9 +33,11 @@ export default function PatternPage() {
         <h2>Template</h2><Code code={l.template[lang]} lang={lang} /><Md>{l.template_notes}</Md>
         <h2>Pitfalls</h2><ul>{l.pitfalls.map((x) => <li key={x}>{x}</li>)}</ul></> : <p className="dim">The full lesson for this pattern has not been written yet. The guidance above comes from your tracker.</p>}
       <h2>Questions for this pattern</h2>
-      <div className="scroll"><table><thead><tr><th>Question</th><th>Level</th><th>What changes</th><th>Role</th><th>You</th><th>Guide</th></tr></thead><tbody>
-        {p.questions.map((q) => <tr key={q.id}><td><Link href={`/questions/${q.id}`}>{q.title}</Link></td><td><Diff d={q.difficulty} /></td><td>{l?.base === q.id ? "Starting point" : change[q.id] ?? q.note ?? ""}</td><td>{q.role ? ROLE[q.role] : q.section === "Not in plan" ? <span className="dim">Extra</span> : <span className="dim">{q.section}</span>}</td><td><span className={`st ${q.status}`}>{STATUS[q.status]}</span></td><td className="dim">{q.guide === "ready" ? "Tested" : q.guide === "flagged" ? "Flagged" : ""}</td></tr>)}
-      </tbody></table></div>
+      <div className="qcards">
+        {p.questions.map((q) => <article key={q.id} className="tile"><div className="row between"><Link href={`/questions/${q.id}`}><strong>{q.title}</strong></Link><Diff d={q.difficulty} /></div>
+          <p className="meta"><span className={`st ${q.status}`}>{STATUS[q.status]}</span>{q.role && <span className="pill">{ROLE[q.role]}</span>}{!q.role && q.section === "Not in plan" && <span>Extra</span>}{q.guide === "ready" && <span>Tested guide</span>}</p>
+          {p.cards[q.id] ? <Points card={p.cards[q.id]} /> : <p className="dim">{l?.base === q.id ? "Starting point" : change[q.id] ?? q.note ?? ""}</p>}</article>)}
+      </div>
       <Note key={p.id} kind="pattern" id={p.id} initial={p.note} label="My understanding" placeholder="Explain this pattern in your own words." />
     </>
   );

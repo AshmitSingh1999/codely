@@ -1,0 +1,47 @@
+{
+  "range-sum-query-immutable": {
+    "relates": "It is the plainest form: build the totals once, then answer every range with one subtraction.",
+    "tests": "Whether you move the work into the constructor because there are many queries and no updates.",
+    "trap": "Returning pre[r] - pre[l]: this drops a[r], so the sum of [1,2,3] over 0..2 becomes 3 instead of 6."
+  },
+  "range-sum-query-2d-immutable": {
+    "relates": "It extends Range Sum Query to rectangles from the origin, combined from four corners.",
+    "tests": "Whether you can derive the formula with a sketch: take away two strips and add back their overlap.",
+    "trap": "Forgetting to add back the top-left part: it was removed once with the rows above and once with the columns to the left."
+  },
+  "count-vowels-in-substrings": {
+    "relates": "It is Range Sum Query on an array you never write down: 1 for a vowel, 0 for any other letter.",
+    "tests": "Whether you see that any yes/no property of a character can be counted with prefix totals.",
+    "trap": "Treating the right end as excluded: in 'prefixsum' the query [0,2] contains the 'e' at index 2, so the answer is 1."
+  },
+  "xor-queries-of-a-subarray": {
+    "relates": "It is Range Sum Query with xor in the place of plus, where the undo step is xor again.",
+    "tests": "Whether you know what prefix totals really need: an operation that can be undone.",
+    "trap": "Subtracting the prefixes: for [1,3] the prefixes are 0, 1, 2, so index 1 gives 2 ^ 1 = 3, not 2 - 1 = 1."
+  },
+  "find-the-original-array-of-prefix-xor": {
+    "relates": "It reverses XOR Queries: the prefixes are given, and two neighbours xor to the original item.",
+    "tests": "Whether you can go from the totals back to the items with x ^ x = 0, in O(n) and without searching.",
+    "trap": "Overwriting the input from left to right: pref[i-1] is already changed when you need it. Go from right to left."
+  },
+  "count-triplets-that-can-form-two-arrays-of-equal-xor": {
+    "relates": "It uses the prefixes of XOR Queries: both halves are equal exactly when the whole range has xor 0, so two prefixes match.",
+    "tests": "Whether you see that the middle index j is free, which removes a whole loop.",
+    "trap": "Counting 1 per matching pair: [2,3,1] has xor 0 and allows two values of j, so it gives 2 triplets."
+  },
+  "find-pivot-index": {
+    "relates": "It needs no array of totals as in Range Sum Query: a running left sum and the grand total give the right side.",
+    "tests": "Whether you reduce the space to O(1) by writing the right sum as total - left - a[i].",
+    "trap": "Adding a[i] to the left sum before the check: the pivot belongs to neither side."
+  },
+  "number-of-ways-to-split-array": {
+    "relates": "It is the running left sum of Find Pivot Index, but every item belongs to a side, the test is >=, and all splits count.",
+    "tests": "Whether you get the boundary right between 'left includes i' and 'right starts at i + 1'.",
+    "trap": "Testing the last index too: the right part would be empty, and a positive total then adds one split too many."
+  },
+  "product-of-array-except-self": {
+    "relates": "It combines left and right like Find Pivot Index, but division is forbidden, so the right side needs its own pass.",
+    "tests": "Whether you replace 'undo by dividing' with two passes and store the first one in the output array.",
+    "trap": "Dividing the total product by a[i]: a zero in the input breaks it, and [-1,1,0,-3,3] must give 9 at the zero."
+  }
+}

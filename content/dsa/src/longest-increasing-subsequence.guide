@@ -1,0 +1,137 @@
+=== meta
+{"entry": "lengthOfLIS", "sample": [[5, 8, 6, 2, 7]], "view": {"nums": ["i", "j", "last"], "dp": ["i", "j"], "tails": ["lo", "mid", "hi"]}}
+=== summary
+Remove any elements you like from an array, keeping the order of the rest. Find the greatest length of a strictly increasing sequence you can be left with.
+=== spot
+"Longest", "keep the order", "gaps allowed" and a rule that compares each chosen element only with the one chosen before it. Many chain questions (boxes, envelopes, words) turn into this one after sorting. If n can be 10⁵, the expected answer is O(n log n).
+=== hints
+- When you decide whether the next element can extend a sequence, which single fact about that sequence matters?
+- Only its last element. Among all increasing sequences of the same length, which one is the most useful to keep: one that ends in a large value or one that ends in a small value?
+- For each length, remember the smallest value that an increasing sequence of that length can end in. These values are themselves sorted. For each new element, use binary search to find the first remembered value that is not smaller, and replace it; if there is none, the element starts a new longest length.
+=== mistakes
+- Returning `tails` as the sequence. Its length is right, but its contents can come from different sequences. In the sample it ends as [2, 6, 7], although the 2 comes after the 6.
+- Searching for the first value greater than the element instead of not smaller. Equal elements would then be appended, which allows repeats.
+- Returning `dp[n - 1]` in the quadratic version. That is the best sequence ending at the last element; the answer is the maximum over all ends.
+- Extending the first sequence that fits. After 5, 8 the sample looks stuck at length 2, but 5, 6, 7 is better.
+=== followups
+- Return one such sequence: store in `tails` indices instead of values, and for each element a link to the index before it in `tails`. Follow the links back from the last tail.
+- Repeats are allowed (non-decreasing): search for the first value greater than the element.
+- Count the longest sequences (LC 673): in the quadratic version, keep a count next to each length.
+- Nest envelopes in two dimensions (LC 354): sort by one side, then run this on the other.
+=== cases
+[[10, 9, 2, 5, 3, 7, 101, 18]] => 4
+[[0, 1, 0, 3, 2, 3]] => 4
+[[7, 7, 7]] => 1
+[[5, 8, 6, 2, 7]] => 3
+[[3]] => 1
+[[5, 4, 3]] => 1
+[[-2, -1, 4, 9]] => 4
+=== gen
+```python
+def gen(rng):
+    top = rng.choice([4, 12, 40])
+    return [[rng.randint(-top, top) for _ in range(rng.randint(1, 10))]]
+```
+=== approach | Plain recursion: skip or take each element | O(2ⁿ) | O(n)
+`longest(i, last)` is the most elements you can still pick from position `i` onwards when the previous pick was at index `last` (-1 for none). Every element may be skipped, and it may be taken if it is larger than the previous pick.
+```python
+def lengthOfLIS(nums):
+    def longest(i, last):  #@a
+        if i == len(nums):  #@b
+            return 0  #@c
+        best = longest(i + 1, last)  #@d
+        if last == -1 or nums[last] < nums[i]:  #@e
+            best = max(best, 1 + longest(i + 1, i))  #@f
+        return best  #@g
+
+    return longest(0, -1)  #@h
+```
+```cpp
+class Solution {
+    int longest(int i, int last, const vector<int>& nums) {  //@a
+        if (i == (int)nums.size())  //@b
+            return 0;  //@c
+        int best = longest(i + 1, last, nums);  //@d
+        if (last == -1 || nums[last] < nums[i])  //@e
+            best = max(best, 1 + longest(i + 1, i, nums));  //@f
+        return best;  //@g
+    }
+
+public:
+    int lengthOfLIS(vector<int>& nums) {
+        return longest(0, -1, nums);  //@h
+    }
+};
+```
+=== approach | Table: best sequence ending at each position | O(n²) | O(n)
+`dp[i]` is the length of the longest increasing sequence whose last element is `nums[i]`. Fixing the last element is what makes the state small. To fill it, look at every earlier position `j` with a smaller value and extend the best one. The dry run marks the cell being filled (`i`) and the one being read (`j`). The answer is the largest cell, not the last.
+```python
+def lengthOfLIS(nums):
+    dp = [1] * len(nums)  #@a
+    for i in range(len(nums)):  #@b
+        for j in range(i):  #@c
+            if nums[j] < nums[i]:  #@d
+                dp[i] = max(dp[i], dp[j] + 1)  #@e
+    return max(dp)  #@f
+```
+```cpp
+class Solution {
+public:
+    int lengthOfLIS(vector<int>& nums) {
+        vector<int> dp(nums.size(), 1);  //@a
+        for (int i = 0; i < (int)nums.size(); i++) {  //@b
+            for (int j = 0; j < i; j++) {  //@c
+                if (nums[j] < nums[i])  //@d
+                    dp[i] = max(dp[i], dp[j] + 1);  //@e
+            }
+        }
+        return *max_element(dp.begin(), dp.end());  //@f
+    }
+};
+```
+=== approach | Smallest tails with binary search | O(n log n) | O(n)
+`tails[k]` is the smallest value that any increasing sequence of length `k + 1` seen so far can end in. `tails` is always strictly increasing: cut the last element off a sequence of length `k + 2` and you have one of length `k + 1` with a smaller end.
+
+For a new element `x`, find the first tail that is not smaller than `x`. All tails before that place are smaller, so `x` can extend the sequence just before it, and it becomes the new smallest end for this length. If every tail is smaller, the longest length grows by one.
+
+Why is the length correct even though `tails` need not be a real subsequence? Each entry makes its own separate statement: "some sequence of this length ends in this value". Replacing one entry does not change what the others claim, and it destroys no sequence that already exists. The number of entries is therefore exactly the longest length found so far. Taken together, the entries may come from different sequences. In the sample, the late 2 overwrites the 5 and leaves [2, 6, 7]; the 6 still stands for the real sequence 5, 6.
+```python
+def lengthOfLIS(nums):
+    tails = []  #@a
+    for i in range(len(nums)):  #@b
+        lo, hi = 0, len(tails)  #@c
+        while lo < hi:  #@d
+            mid = (lo + hi) // 2  #@e
+            if tails[mid] < nums[i]:  #@f
+                lo = mid + 1  #@g
+            else:
+                hi = mid  #@h
+        if lo == len(tails):  #@i
+            tails.append(nums[i])  #@j
+        else:
+            tails[lo] = nums[i]  #@k
+    return len(tails)  #@l
+```
+```cpp
+class Solution {
+public:
+    int lengthOfLIS(vector<int>& nums) {
+        vector<int> tails;  //@a
+        for (int i = 0; i < (int)nums.size(); i++) {  //@b
+            int lo = 0, hi = tails.size();  //@c
+            while (lo < hi) {  //@d
+                int mid = lo + (hi - lo) / 2;  //@e
+                if (tails[mid] < nums[i])  //@f
+                    lo = mid + 1;  //@g
+                else
+                    hi = mid;  //@h
+            }
+            if (lo == (int)tails.size())  //@i
+                tails.push_back(nums[i]);  //@j
+            else
+                tails[lo] = nums[i];  //@k
+        }
+        return tails.size();  //@l
+    }
+};
+```

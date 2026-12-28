@@ -1,0 +1,142 @@
+=== meta
+{"entry": "shortestPathBinaryMatrix", "sample": [[[0, 0, 0], [1, 1, 0], [1, 1, 0]]], "view": {"grid": [["r", "c"], ["nr", "nc"]]}}
+=== summary
+In a square grid, cells with 0 are open and cells with 1 are blocked. From an open cell you can move to any of the eight cells around it, if it is open. Return the number of cells on the shortest route from the top-left to the bottom-right corner, counting both ends, or -1 if there is no route.
+=== spot
+A shortest route where every move costs the same is BFS. The eight directions and the counting of cells instead of moves change details, not the method.
+=== hints
+- Every move costs one, whatever its direction. If you visited cells in order of distance from the start, what would be true the first time you reached the goal?
+- Explore in rings: first everything one move away, then two moves, and so on. A cell never needs to be visited again later, because a later visit cannot be shorter.
+- Check that the start is open. Put it in a queue with length 1 and block it. Take a cell out: if it is the goal, return its length. Otherwise add each open neighbour in the eight directions with length plus one, blocking it at once. An empty queue means there is no route.
+=== mistakes
+- Not testing the start cell. If it is blocked, the answer is -1, even in a 1 by 1 grid.
+- Counting moves instead of cells. The start counts, so a 1 by 1 open grid gives 1.
+- Moving only right and down, or using DP over rows. The shortest route may have to go up or left around a wall.
+- Using DFS and returning the first route found. That route need not be the shortest.
+=== followups
+- Return the route itself: store the previous cell for each visited one and walk back from the goal.
+- Up to k walls may be removed (LC 1293): the state becomes (row, column, removals left).
+- Moves have different costs (LC 1631 or 778): use Dijkstra; for costs of only 0 and 1, a deque is enough.
+- Very large open grids: search from both ends, or use A* with the larger of the row and column differences as the estimate.
+=== cases
+[[[0, 0, 0], [1, 1, 0], [1, 1, 0]]] => 4
+[[[0, 1], [1, 0]]] => 2
+[[[0]]] => 1
+[[[1]]] => -1
+[[[1, 0], [0, 0]]] => -1
+[[[0, 0], [0, 1]]] => -1
+[[[0, 0, 0], [0, 0, 0], [0, 0, 0]]] => 3
+[[[0, 1, 1], [1, 1, 1], [1, 1, 0]]] => -1
+[[[0, 1, 0, 0], [0, 1, 0, 1], [0, 1, 0, 1], [1, 0, 1, 0]]] => 6
+[[[0, 1, 0, 0, 0], [0, 1, 0, 1, 0], [0, 1, 0, 1, 0], [0, 1, 0, 1, 0], [1, 0, 1, 1, 0]]] => 13
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(1, 4)
+    p = rng.choice([0.45, 0.6]) if n == 4 else rng.choice([0.0, 0.2, 0.4])
+    grid = [[1 if rng.random() < p else 0 for _ in range(n)] for _ in range(n)]
+    if rng.random() < 0.85:
+        grid[0][0] = grid[-1][-1] = 0
+    return [grid]
+```
+=== approach | Try every route (backtracking) | O(8^(n²)) | O(n²)
+`walk(r, c)` returns the shortest route from a cell to the goal that avoids cells already on the current route. A cell is opened again when the function leaves it, because another route may need it. The bound is loose, but the number of routes really does explode: an open 4 by 4 grid already has tens of thousands.
+```python
+def shortestPathBinaryMatrix(grid):
+    n = len(grid)  #@a
+
+    def walk(r, c):  #@b
+        if r < 0 or r == n or c < 0 or c == n or grid[r][c] != 0:  #@c
+            return inf  #@d
+        if r == n - 1 and c == n - 1:  #@e
+            return 1  #@f
+        grid[r][c] = 2  #@g
+        shortest = inf  #@h
+        for dr in (-1, 0, 1):  #@i
+            for dc in (-1, 0, 1):  #@j
+                shortest = min(shortest, 1 + walk(r + dr, c + dc))  #@k
+        grid[r][c] = 0  #@l
+        return shortest  #@m
+
+    answer = walk(0, 0)  #@n
+    return -1 if answer == inf else answer  #@o
+```
+```cpp
+class Solution {
+    static constexpr int INF = 1e9;
+
+    int walk(vector<vector<int>>& grid, int r, int c) {  //@b
+        int n = grid.size();  //@a
+        if (r < 0 || r == n || c < 0 || c == n || grid[r][c] != 0)  //@c
+            return INF;  //@d
+        if (r == n - 1 && c == n - 1)  //@e
+            return 1;  //@f
+        grid[r][c] = 2;  //@g
+        int shortest = INF;  //@h
+        for (int dr = -1; dr <= 1; dr++) {  //@i
+            for (int dc = -1; dc <= 1; dc++) {  //@j
+                shortest = min(shortest, 1 + walk(grid, r + dr, c + dc));  //@k
+            }
+        }
+        grid[r][c] = 0;  //@l
+        return shortest;  //@m
+    }
+
+public:
+    int shortestPathBinaryMatrix(vector<vector<int>>& grid) {
+        int answer = walk(grid, 0, 0);  //@n
+        return answer == INF ? -1 : answer;  //@o
+    }
+};
+```
+=== approach | BFS over eight directions | O(n²) | O(n²)
+The queue releases cells in order of route length, so the first time the goal comes out, its length is the shortest. A cell is changed to 1 as soon as it is added, which stops it from being added again. Each of the n² cells enters once and checks eight neighbours.
+```python
+DIRS = [(1, 1), (0, 1), (1, 0), (-1, 1), (1, -1), (0, -1), (-1, 0), (-1, -1)]  #@a
+
+def shortestPathBinaryMatrix(grid):
+    n = len(grid)  #@b
+    if grid[0][0] == 1:  #@c
+        return -1  #@d
+    grid[0][0] = 1  #@e
+    queue = deque([(0, 0, 1)])  #@f
+    while queue:  #@g
+        r, c, length = queue.popleft()  #@h
+        if r == n - 1 and c == n - 1:  #@i
+            return length  #@j
+        for dr, dc in DIRS:  #@k
+            nr, nc = r + dr, c + dc  #@l
+            if 0 <= nr < n and 0 <= nc < n and grid[nr][nc] == 0:  #@m
+                grid[nr][nc] = 1  #@n
+                queue.append((nr, nc, length + 1))  #@o
+    return -1  #@p
+```
+```cpp
+class Solution {
+    static constexpr int DIRS[8][2] = {{1, 1}, {0, 1}, {1, 0}, {-1, 1}, {1, -1}, {0, -1}, {-1, 0}, {-1, -1}};  //@a
+
+public:
+    int shortestPathBinaryMatrix(vector<vector<int>>& grid) {
+        int n = grid.size();  //@b
+        if (grid[0][0] == 1)  //@c
+            return -1;  //@d
+        grid[0][0] = 1;  //@e
+        queue<array<int, 3>> q;  //@f
+        q.push({0, 0, 1});  //@f
+        while (!q.empty()) {  //@g
+            auto [r, c, length] = q.front();  //@h
+            q.pop();  //@h
+            if (r == n - 1 && c == n - 1)  //@i
+                return length;  //@j
+            for (auto [dr, dc] : DIRS) {  //@k
+                int nr = r + dr, nc = c + dc;  //@l
+                if (nr >= 0 && nr < n && nc >= 0 && nc < n && grid[nr][nc] == 0) {  //@m
+                    grid[nr][nc] = 1;  //@n
+                    q.push({nr, nc, length + 1});  //@o
+                }
+            }
+        }
+        return -1;  //@p
+    }
+};
+```

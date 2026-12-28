@@ -1,0 +1,158 @@
+=== meta
+{"entry": "minDistance", "sample": ["tea", "eat"], "view": {"word1": ["a"], "word2": ["b"], "dp": [["i", "j"], ["a", "b"], ["a", "j"], ["i", "b"], "j", "b"]}}
+=== summary
+Turn `word1` into `word2` with as few edits as possible. One edit inserts a letter, deletes a letter, or replaces one letter by another.
+=== spot
+A minimum cost to transform one string into another, one letter at a time. Like the longest common subsequence, it aligns two strings from their ends, so the state is a pair of prefixes. The three edits are the three neighbours in the table.
+=== hints
+- Look at the last letters of both words. If they are the same, does this position cost anything? If not, list the ways the last letter of the target could come to be there.
+- Every edit leaves a smaller version of the same question. Deleting shortens the first word, inserting takes care of the last target letter and shortens the second, and replacing shortens both.
+- Make a table over prefix lengths. Turning a prefix into the empty word, or the empty word into a prefix, costs its length. Equal last letters copy the diagonal cell. Otherwise take the smallest of the diagonal, upper and left cells and add one.
+=== mistakes
+- Leaving the first row and column at 0. An empty word still needs one insertion per target letter.
+- Mixing up insert and delete. Rows are prefixes of `word1`: the cell above is a deletion, the cell on the left an insertion. With equal prices the total still comes out right, so the error shows up only when prices differ or when you list the edits.
+- Overwriting the diagonal in the one-row version. Save the old value of a cell before updating it, because the next column needs it.
+- Comparing position by position. "tea" and "eat" differ everywhere, yet two edits are enough.
+=== followups
+- List the edits: keep the full table and walk back from the last cell to the neighbour that explains its value.
+- Only insertions and deletions are allowed (LC 583): drop the diagonal option when letters differ.
+- Different prices per edit: replace each "+ 1" by the matching price.
+- Is the distance at most k? Fill only a diagonal band of width 2k + 1, which takes O(k·n).
+=== cases
+["horse", "ros"] => 3
+["tea", "eat"] => 2
+["", "abc"] => 3
+["abc", ""] => 3
+["", ""] => 0
+["same", "same"] => 0
+["abc", "xyz"] => 3
+["a", "ba"] => 1
+=== gen
+```python
+def gen(rng):
+    return ["".join(rng.choice("abc") for _ in range(rng.randint(0, 6))) for _ in range(2)]
+```
+=== approach | Plain recursion: try all three edits | O(3ᵐ⁺ⁿ) | O(m + n)
+`dist(i, j)` is the fewest edits that turn the first `i` letters of `word1` into the first `j` letters of `word2`. If one prefix is empty, the other's length is the cost. `a = i - 1` and `b = j - 1` are the positions of the last letters, and also the prefix lengths without them.
+```python
+def minDistance(word1, word2):
+    def dist(i, j):  #@a
+        if i == 0:  #@b
+            return j  #@c
+        if j == 0:  #@d
+            return i  #@e
+        a, b = i - 1, j - 1  #@f
+        if word1[a] == word2[b]:  #@g
+            return dist(a, b)  #@h
+        remove = dist(a, j)  #@i
+        insert = dist(i, b)  #@j
+        replace = dist(a, b)  #@k
+        return 1 + min(remove, insert, replace)  #@l
+
+    return dist(len(word1), len(word2))  #@m
+```
+```cpp
+class Solution {
+    int dist(int i, int j, const string& word1, const string& word2) {  //@a
+        if (i == 0)  //@b
+            return j;  //@c
+        if (j == 0)  //@d
+            return i;  //@e
+        int a = i - 1, b = j - 1;  //@f
+        if (word1[a] == word2[b])  //@g
+            return dist(a, b, word1, word2);  //@h
+        int remove = dist(a, j, word1, word2);  //@i
+        int insert = dist(i, b, word1, word2);  //@j
+        int replace = dist(a, b, word1, word2);  //@k
+        return 1 + min({remove, insert, replace});  //@l
+    }
+
+public:
+    int minDistance(string word1, string word2) {
+        return dist(word1.size(), word2.size(), word1, word2);  //@m
+    }
+};
+```
+=== approach | Table: prefix by prefix | O(m·n) | O(m·n)
+`dp[i][j]` is the fewest edits that turn the first `i` letters of `word1` into the first `j` letters of `word2`. The dry run highlights the cell being filled and the three it may read. Diagonal `(a, b)`: keep or replace the last letter. Above `(a, j)`: delete it. Left `(i, b)`: insert the last target letter.
+```python
+def minDistance(word1, word2):
+    m, n = len(word1), len(word2)  #@a
+    dp = [[0] * (n + 1) for _ in range(m + 1)]  #@b
+    for j in range(n + 1):  #@c
+        dp[0][j] = j  #@d
+    for i in range(1, m + 1):  #@e
+        dp[i][0] = i  #@f
+        for j in range(1, n + 1):  #@g
+            a, b = i - 1, j - 1  #@h
+            if word1[a] == word2[b]:  #@i
+                dp[i][j] = dp[a][b]  #@j
+            else:
+                dp[i][j] = 1 + min(dp[a][b], dp[a][j], dp[i][b])  #@k
+    return dp[m][n]  #@l
+```
+```cpp
+class Solution {
+public:
+    int minDistance(string word1, string word2) {
+        int m = word1.size(), n = word2.size();  //@a
+        vector<vector<int>> dp(m + 1, vector<int>(n + 1, 0));  //@b
+        for (int j = 0; j <= n; j++)  //@c
+            dp[0][j] = j;  //@d
+        for (int i = 1; i <= m; i++) {  //@e
+            dp[i][0] = i;  //@f
+            for (int j = 1; j <= n; j++) {  //@g
+                int a = i - 1, b = j - 1;  //@h
+                if (word1[a] == word2[b])  //@i
+                    dp[i][j] = dp[a][b];  //@j
+                else
+                    dp[i][j] = 1 + min({dp[a][b], dp[a][j], dp[i][b]});  //@k
+            }
+        }
+        return dp[m][n];  //@l
+    }
+};
+```
+=== approach | One row and a saved diagonal | O(m·n) | O(n)
+One row holds the current answers. When column `j` is reached, `dp[b]` is already new (left), `dp[j]` is still old (above), and the diagonal value has been overwritten, so it is carried along in `diag`. `above` saves the old cell before the update and becomes the next column's diagonal.
+```python
+def minDistance(word1, word2):
+    n = len(word2)  #@a
+    dp = list(range(n + 1))  #@b
+    for a in range(len(word1)):  #@c
+        diag = dp[0]  #@d
+        dp[0] = a + 1  #@e
+        for j in range(1, n + 1):  #@f
+            b = j - 1  #@g
+            above = dp[j]  #@h
+            if word1[a] == word2[b]:  #@i
+                dp[j] = diag  #@j
+            else:
+                dp[j] = 1 + min(diag, above, dp[b])  #@k
+            diag = above  #@l
+    return dp[n]  #@m
+```
+```cpp
+class Solution {
+public:
+    int minDistance(string word1, string word2) {
+        int n = word2.size();  //@a
+        vector<int> dp(n + 1);  //@b
+        iota(dp.begin(), dp.end(), 0);  //@b
+        for (int a = 0; a < (int)word1.size(); a++) {  //@c
+            int diag = dp[0];  //@d
+            dp[0] = a + 1;  //@e
+            for (int j = 1; j <= n; j++) {  //@f
+                int b = j - 1;  //@g
+                int above = dp[j];  //@h
+                if (word1[a] == word2[b])  //@i
+                    dp[j] = diag;  //@j
+                else
+                    dp[j] = 1 + min({diag, above, dp[b]});  //@k
+                diag = above;  //@l
+            }
+        }
+        return dp[n];  //@m
+    }
+};
+```

@@ -1,0 +1,101 @@
+=== meta
+{"entry": "largestNumber", "sample": [[8, 30, 3, 89, 34]]}
+=== summary
+Place the given non-negative integers side by side in whatever order gives the largest possible number, and return it as a string.
+=== spot
+You are choosing an order, and any two neighbours can be judged on their own: swapping them changes nothing outside the pair. When "who goes first?" can be settled pair by pair, the answer is a sort with a custom comparison.
+=== hints
+- Every ordering produces the same number of digits, so the winner is decided at the first digit that differs. Neither the numeric value nor plain alphabetical order ranks 3 against 30 correctly.
+- For just two numbers `a` and `b` there are only two results: `a` followed by `b`, or `b` followed by `a`. Let that comparison decide which one goes first.
+- Turn the numbers into strings and sort them so that `a` precedes `b` when `a` joined with `b` is larger than `b` joined with `a`. Join the sorted strings, and return a single zero if the first string is zero.
+=== mistakes
+- Sorting the strings in plain descending order. "30" sorts ahead of "3", which gives 303 instead of 330.
+- Returning "000" when every number is zero.
+- Returning true for ties in the C++ comparator (`>=`). `std::sort` needs a strict order, and breaking that rule is undefined behaviour.
+- Turning the joined result back into an integer, which overflows quickly.
+=== followups
+- Justify the sort: the comparison must be transitive. For a string `a` of length `p`, joining it before `b` wins exactly when value(a) / (10^p - 1) is larger than the same score for `b`. Each string has one fixed score, so the order is consistent.
+- Build the smallest number instead: reverse the comparison. If a leading zero is not allowed, try each nonzero number at the front with the rest sorted behind it; just moving the first nonzero one forward fails for [0, 12, 121].
+- Avoid building strings in the comparison: compare the characters of the two joined orders in place.
+=== cases
+[[10, 2]] => "210"
+[[3, 30, 34, 5, 9]] => "9534330"
+[[0, 0]] => "0"
+[[12, 121]] => "12121"
+[[432, 43243]] => "43243432"
+[[7]] => "7"
+[[0, 5, 0]] => "500"
+=== gen
+```python
+def gen(rng):
+    top = rng.choice([3, 40, 1300])
+    return [[rng.randint(0, top) for _ in range(rng.randint(1, 5))]]
+```
+=== approach | Brute force: try every order | O(n! · L) | O(L)
+Build the number for each ordering and keep the largest. `L` is the total number of digits. All results have the same length, so comparing them as strings is the same as comparing them as numbers.
+```python
+def largestNumber(nums):
+    words = [str(x) for x in nums]  #@a
+    best = ""  #@b
+    for order in itertools.permutations(words):  #@c
+        candidate = "".join(order)  #@d
+        best = max(best, candidate)  #@e
+    if best[0] == "0":  #@f
+        return "0"  #@g
+    return best  #@h
+```
+```cpp
+class Solution {
+public:
+    string largestNumber(vector<int>& nums) {
+        vector<string> words;  //@a
+        for (int x : nums) words.push_back(to_string(x));  //@a
+        sort(words.begin(), words.end());
+        string best;  //@b
+        do {  //@c
+            string candidate;  //@d
+            for (const string& word : words) candidate += word;  //@d
+            best = max(best, candidate);  //@e
+        } while (next_permutation(words.begin(), words.end()));  //@c
+        if (best[0] == '0')  //@f
+            return "0";  //@g
+        return best;  //@h
+    }
+};
+```
+=== approach | Sort by which joining order wins | O(n log n · d) | O(n · d)
+If two neighbours read larger when swapped, swapping them improves the whole number, so the best order has no such pair. Sorting with that comparison gives exactly this order. `d` is the most digits in one number, the cost of a single comparison.
+```python
+def largestNumber(nums):
+    words = [str(x) for x in nums]  #@a
+
+    def compare(left, right):  #@b
+        as_is, swapped = left + right, right + left  #@c
+        if as_is > swapped:  #@d
+            return -1  #@d
+        return 1 if as_is < swapped else 0  #@d
+
+    ordered = sorted(words, key=cmp_to_key(compare))  #@e
+    if ordered[0] == "0":  #@f
+        return "0"  #@g
+    return "".join(ordered)  #@h
+```
+```cpp
+class Solution {
+public:
+    string largestNumber(vector<int>& nums) {
+        vector<string> words;  //@a
+        for (int x : nums) words.push_back(to_string(x));  //@a
+        auto compare = [](const string& left, const string& right) {  //@b
+            string asIs = left + right, swapped = right + left;  //@c
+            return asIs > swapped;  //@d
+        };
+        sort(words.begin(), words.end(), compare);  //@e
+        if (words[0] == "0")  //@f
+            return "0";  //@g
+        string answer;  //@h
+        for (const string& word : words) answer += word;  //@h
+        return answer;  //@h
+    }
+};
+```

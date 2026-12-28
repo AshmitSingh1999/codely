@@ -1,0 +1,52 @@
+{
+ "binary-tree-level-order-traversal": {
+  "relates": "The plainest form: read the queue's size, take exactly that many nodes as one row, and queue their children.",
+  "tests": "Knowing that the size read before the inner loop is what separates one level from the next.",
+  "trap": "Using q.size() as the live loop condition in C++: it grows as children are pushed, and the levels merge."
+ },
+ "binary-tree-right-side-view": {
+  "relates": "Same row loop as Binary Tree Level Order Traversal, but only the last node taken from each row is kept.",
+  "tests": "Understanding 'visible' as the last node of each level, wherever in the tree that node hangs.",
+  "trap": "Following right pointers only: in [1, 2, 3, 4] the 4 is under the left child, yet the view is [1, 3, 4]."
+ },
+ "binary-tree-zigzag-level-order-traversal": {
+  "relates": "Keeps the queue of Binary Tree Level Order Traversal untouched, and reverses every second row just before it is stored.",
+  "tests": "Separating traversal order from output order, instead of making the traversal itself change direction.",
+  "trap": "Queuing children right to left on alternate rows: that also changes the order of the level after, so rows come out scrambled."
+ },
+ "binary-tree-level-order-traversal-ii": {
+  "relates": "Exactly Binary Tree Level Order Traversal, followed by one reversal of the list of rows.",
+  "tests": "Whether you see that a bottom-up output does not require a bottom-up traversal.",
+  "trap": "Reversing the values as well: for [3,9,20,null,null,15,7] the first row must be [15, 7], not [7, 15]."
+ },
+ "level-order-sum": {
+  "relates": "Same loop as Binary Tree Level Order Traversal, but each row is reduced to one total instead of a list.",
+  "tests": "Using the level boundary to aggregate, so nothing beyond the queue and one number per level is stored.",
+  "trap": "Setting the total to 0 outside the outer loop: [1, 2, 3] then gives [1, 6] instead of [1, 5]."
+ },
+ "deepest-leaves-sum": {
+  "relates": "Computes the row totals of Level Order Sum but keeps only the latest one, so the last level's total is what remains.",
+  "tests": "Noticing that you need not know the depth in advance: overwriting at each level is enough.",
+  "trap": "Adding every leaf: in [1, 2, 3, 4] the 3 is a leaf but not a deepest one, so the answer is 4."
+ },
+ "maximum-width-of-binary-tree": {
+  "relates": "Adds a position to each queue entry of Binary Tree Level Order Traversal; a row's width is last position - first + 1.",
+  "tests": "Using heap-style numbering, 2i and 2i + 1, to measure gaps without storing the missing nodes.",
+  "trap": "Counting the nodes in a row: in [1,3,2,5,null,null,9] the last row has 2 nodes but width 4."
+ },
+ "populating-next-right-pointers-in-each-node-ii": {
+  "relates": "Visits rows as in Binary Tree Level Order Traversal, but walks the finished row through its next links, so no queue is needed.",
+  "tests": "Using the links you have just built as the queue, with a dummy head to start each new row in O(1) space.",
+  "trap": "Looking only at the immediate neighbour's left child: in [1,2,3,4,5,null,7] node 5 must link to 7, a right child."
+ },
+ "reverse-odd-levels-of-binary-tree": {
+  "relates": "Reverses alternate rows like Binary Tree Zigzag Level Order Traversal, but writes the values back into the nodes of a perfect tree.",
+  "tests": "Seeing that a perfect tree gives mirror pairs, so you can swap values from both ends of a row.",
+  "trap": "Swapping nodes instead of values: in [2,3,5,8,13,21,34] moving 3 and 5 also drags their children along."
+ },
+ "even-odd-tree": {
+  "relates": "Tracks level parity like Binary Tree Zigzag Level Order Traversal, but parity picks which rule the row must satisfy, and nothing is reordered.",
+  "tests": "Applying two conditions per level, value parity and strict order, and stopping at the first violation.",
+  "trap": "Allowing equal neighbours: a level 2 row of 3, 3, 7 is all odd but not strictly increasing, so it fails."
+ }
+}

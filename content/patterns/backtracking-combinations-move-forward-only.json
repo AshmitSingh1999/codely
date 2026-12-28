@@ -1,0 +1,50 @@
+{
+  "id": "backtracking-combinations-move-forward-only",
+  "idea": "When order does not matter, [1, 2] and [2, 1] are the same choice, so build each combination in only one order. Pass a start index: after picking item i, later picks come only from i onwards. Each combination then has exactly one path that builds it, so there are no repeats to filter out, and no combination is missed because any set can be written in index order. If the candidates are sorted and positive, stop the loop as soon as one is too large, because all the later ones are larger too.",
+  "signals": [
+    "Choose k items out of n, where order does not matter",
+    "All combinations that add up to a target",
+    "Items may be reused, but the same multiset must be listed only once",
+    "Pick one option from each of several groups"
+  ],
+  "not_when": [
+    "Order matters: use permutations with a used set, and loop from 0 each time.",
+    "Only the number of combinations is needed: use knapsack, unbounded if reuse is allowed.",
+    "You need every subset with no size or sum limit: take or skip is simpler.",
+    "Exactly two or three numbers must reach a sum: sort and use two pointers."
+  ],
+  "template": {
+    "python": "def combinations(n, k):                    # k numbers out of 1..n\n    result, path = [], []\n\n    def go(start):\n        if len(path) == k:\n            result.append(path[:])\n            return\n        need = k - len(path)\n        for x in range(start, n - need + 2):     # stop when too few numbers are left\n            path.append(x)\n            go(x + 1)                            # later picks are larger, so one order only\n            path.pop()\n\n    go(1)\n    return result\n\ndef combination_sum(candidates, target):   # positive, distinct, may be reused\n    candidates = sorted(candidates)\n    result, path = [], []\n\n    def go(start, left):\n        if left == 0:\n            result.append(path[:])\n            return\n        for i in range(start, len(candidates)):\n            if candidates[i] > left:\n                break                            # sorted: the rest are too large as well\n            # each used once, with duplicates: if i > start and candidates[i] == candidates[i - 1]: continue\n            path.append(candidates[i])\n            go(i, left - candidates[i])          # i allows reuse; i + 1 means use once\n            path.pop()\n\n    go(0, target)\n    return result\n",
+    "cpp": "vector<vector<int>> combinations(int n, int k) {  // k numbers out of 1..n\n    vector<vector<int>> result;\n    vector<int> path;\n\n    function<void(int)> go = [&](int start) {\n        if ((int)path.size() == k) {\n            result.push_back(path);\n            return;\n        }\n        int need = k - path.size();\n        for (int x = start; x <= n - need + 1; x++) {  // stop when too few numbers are left\n            path.push_back(x);\n            go(x + 1);                           // later picks are larger, so one order only\n            path.pop_back();\n        }\n    };\n\n    go(1);\n    return result;\n}\n\nvector<vector<int>> combinationSum(vector<int> candidates, int target) {  // positive, distinct, may be reused\n    sort(candidates.begin(), candidates.end());\n    vector<vector<int>> result;\n    vector<int> path;\n\n    function<void(int, int)> go = [&](int start, int left) {\n        if (left == 0) {\n            result.push_back(path);\n            return;\n        }\n        for (int i = start; i < (int)candidates.size(); i++) {\n            if (candidates[i] > left) break;     // sorted: the rest are too large as well\n            // each used once, with duplicates: if (i > start && candidates[i] == candidates[i - 1]) continue;\n            path.push_back(candidates[i]);\n            go(i, left - candidates[i]);         // i allows reuse; i + 1 means use once\n            path.pop_back();\n        }\n    };\n\n    go(0, target);\n    return result;\n}\n"
+  },
+  "template_notes": "What varies: when a path is complete (size k, sum reached, or both), whether the next call gets i (reuse) or i + 1 (use once), and the pruning test. What never varies: loop from start, add, recurse, remove. With duplicate values, sort and skip a value that equals the one before it in the same loop (i > start): one call then tries each value once, while deeper calls may still use the next copy. When you pick one item from each group, as with phone letters, the group index takes the place of start and the loop covers the whole group.",
+  "pitfalls": [
+    "Calling go(start + 1) instead of go(i + 1): earlier items come back and combinations repeat.",
+    "Writing i > 0 instead of i > start in the duplicate check: it also blocks valid answers such as [1, 1, 6].",
+    "Stopping with break when the candidates are not sorted, which drops valid answers.",
+    "Letter Combinations with empty input: the answer is an empty list, not a list with one empty string."
+  ],
+  "base": "combinations",
+  "relations": [
+    {
+      "from": "combinations",
+      "to": "combination-sum",
+      "change": "stop on sum; pass i to allow reuse"
+    },
+    {
+      "from": "combination-sum",
+      "to": "combination-sum-ii",
+      "change": "use once; skip equal values per level"
+    },
+    {
+      "from": "combinations",
+      "to": "combination-sum-iii",
+      "change": "only digits 1-9; also track remaining sum"
+    },
+    {
+      "from": "combinations",
+      "to": "letter-combinations-of-a-phone-number",
+      "change": "group index replaces start; one letter per digit"
+    }
+  ]
+}

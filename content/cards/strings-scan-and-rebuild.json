@@ -1,0 +1,42 @@
+{
+  "reverse-words-in-a-string": {
+    "relates": "It is the plainest form: find each word with two indexes, collect the words, and join them in reverse order.",
+    "tests": "Whether you handle extra spaces cleanly, and know the O(1)-space version for mutable strings: reverse everything, then each word.",
+    "trap": "Splitting on a single space: '  hello  world ' yields empty words, so the output keeps stray spaces."
+  },
+  "string-compression": {
+    "relates": "It scans groups like Reverse Words in a String, but a group is a run of equal letters, written back with a write index.",
+    "tests": "Whether you can prove that the write index never overtakes the read index, which makes the in-place version safe.",
+    "trap": "Writing the count as one character: twelve b's must become 'b', '1', '2', and a run of one gets no digit."
+  },
+  "count-and-say": {
+    "relates": "It reuses the run scan of String Compression, but writes the count first, even when it is 1, and repeats on its own output.",
+    "tests": "Whether you separate one run-length step from the loop that applies it n - 1 times.",
+    "trap": "Dropping the last group: from '21', a compare-with-previous loop writes '12' and forgets '11', so 1211 is incomplete."
+  },
+  "decrypt-string-from-alphabet-to-integer-mapping": {
+    "relates": "Groups have a marker instead of the spaces of Reverse Words in a String: two digits followed by '#' form one letter.",
+    "tests": "Whether you resolve an ambiguous token by looking two characters ahead, or by scanning from the right.",
+    "trap": "Decoding a digit before looking for '#': '10#11#12' must give 'jkab', but its first digit alone would give 'a'."
+  },
+  "zigzag-conversion": {
+    "relates": "It collects pieces and joins them like Reverse Words in a String, but a bouncing row number chooses the buffer for each letter.",
+    "tests": "Whether you simulate the path with a direction flag instead of deriving fragile index formulas.",
+    "trap": "Forgetting numRows = 1: row 0 is also the last row, so after the first letter the row number leaves the range."
+  },
+  "longest-common-prefix": {
+    "relates": "Nothing is rebuilt as in Reverse Words in a String: the scan compares one column across all strings and stops at the first mismatch.",
+    "tests": "Whether you stop at the first differing column, so the work depends on the shared prefix and not on the total input.",
+    "trap": "Reading past the shortest string: for 'ab' and 'abc', column 2 does not exist in the first word."
+  },
+  "remove-palindromic-subsequences": {
+    "relates": "Misfiled: like Longest Common Prefix it only compares letters, first against last, and the answer is 0, 1 or 2.",
+    "tests": "Whether you notice that with only the letters a and b, all a's form one palindrome and all b's another.",
+    "trap": "Planning an interval DP over contiguous palindromes: a subsequence may skip letters, so 'aabbab' needs only 2 steps."
+  },
+  "number-of-ways-to-split-a-string": {
+    "relates": "Misfiled: it scans once like Reverse Words in a String, but rebuilds nothing and is really counting with prefix sums.",
+    "tests": "Whether you see that the two cuts are independent choices inside gaps of zeros, so their counts multiply.",
+    "trap": "Forgetting the all-zero case: '0000' has no ones to divide, so any two cuts work and the answer is C(3, 2) = 3."
+  }
+}

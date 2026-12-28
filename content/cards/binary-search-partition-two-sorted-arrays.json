@@ -1,0 +1,7 @@
+{
+  "median-of-two-sorted-arrays": {
+    "relates": "It is the pattern itself: search for how many items the shorter array gives to the left half, and the other array's share follows.",
+    "tests": "Whether you search for a cut instead of a value, and can state the two comparisons that prove the cut is right.",
+    "trap": "Reading past the ends when one side of a cut is empty: for [] and [1], every read of the first array must give plus or minus infinity."
+  }
+}

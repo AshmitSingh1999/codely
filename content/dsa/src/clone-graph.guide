@@ -1,0 +1,219 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [[[2, 3], [1, 3], [1, 2]]]}
+=== summary
+You get one node of a connected undirected graph. Each node has a number and a list of its neighbours. Build a complete copy made only of new nodes, joined in the same way, and return the copy of the given node. An empty graph gives null.
+=== spot
+Copying a structure made of references, where the same object can be reached by several routes and routes can form loops. You need one traversal, plus a map from each original to its single copy.
+=== hints
+- In a triangle, you can reach the third node in two ways. What must happen the second time you get there, so that you do not make a second copy or run for ever?
+- Keep a map from each original node to its copy. It answers two questions at once: "have I been here?" and "which new node should I link to?".
+- To copy a node: if the map already has its copy, return that one. Otherwise create a new node, put it in the map immediately, and then fill its neighbour list with the copies of the original's neighbours, found by the same procedure.
+=== mistakes
+- Storing the copy in the map only after its neighbours are done. A loop comes back before that, and the recursion never ends.
+- Linking a new node to an original neighbour. The result looks right when printed, but it shares nodes with the input.
+- Forgetting the null input, for a graph with no nodes.
+- Treating the neighbour lists as a tree and passing only the parent to avoid going back. That fails for loops longer than two nodes.
+=== followups
+- Node numbers may repeat: use the node itself, or its address, as the map key instead of its number.
+- Copy a linked list with random pointers (LC 138): the same map idea, or interleave the copies to save the extra space.
+- The graph is not connected: run the copy from every node in a list, sharing one map.
+- Very deep graphs: use a queue or an explicit stack in place of recursion.
+=== cases
+[[[2, 3], [1, 3], [1, 2]]] => [[2, 3], [1, 3], [1, 2]]
+[[[2, 4], [1, 3], [2, 4], [1, 3]]] => [[2, 4], [1, 3], [2, 4], [1, 3]]
+[[[]]] => [[]]
+[[]] => []
+[[[2], [1]]] => [[2], [1]]
+[[[4, 2, 3], [1], [1], [1]]] => [[4, 2, 3], [1], [1], [1]]
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(0, 7)
+    edges = {(rng.randint(1, i - 1), i) for i in range(2, n + 1)}
+    for _ in range(rng.randint(0, n) if n > 1 else 0):
+        edges.add(tuple(sorted(rng.sample(range(1, n + 1), 2))))
+    adj = [[] for _ in range(n)]
+    for a, b in sorted(edges):
+        adj[a - 1].append(b)
+        adj[b - 1].append(a)
+    for row in adj:
+        rng.shuffle(row)
+    return [adj]
+```
+=== driver
+```python
+class Node:
+    def __init__(self, val=0, neighbors=None):
+        self.val = val
+        self.neighbors = neighbors if neighbors is not None else []
+
+
+def run(adj):
+    nodes = [Node(i + 1) for i in range(len(adj))]
+    for node, row in zip(nodes, adj):
+        for x in row:
+            node.neighbors.append(nodes[x - 1])
+    copy = cloneGraph(nodes[0] if nodes else None)
+    if copy is None:
+        return []
+    if [[nb.val for nb in node.neighbors] for node in nodes] != adj:
+        raise ValueError("the original graph was changed")
+    originals = {id(node) for node in nodes}
+    found, todo = {}, [copy]
+    while todo:
+        node = todo.pop()
+        if id(node) in originals:
+            raise ValueError("the copy shares a node with the original")
+        if node.val in found:
+            if found[node.val] is not node:
+                raise ValueError("a node was copied twice")
+            continue
+        found[node.val] = node
+        todo.extend(node.neighbors)
+    if copy.val != 1:
+        raise ValueError("returned the copy of a different node")
+    return [[nb.val for nb in found[v].neighbors] for v in sorted(found)]
+```
+```cpp
+class Driver {
+public:
+    vector<vector<int>> run(vector<vector<int>> adj) {
+        vector<Node*> nodes;
+        for (size_t i = 0; i < adj.size(); i++)
+            nodes.push_back(new Node(i + 1));
+        for (size_t i = 0; i < adj.size(); i++)
+            for (int x : adj[i])
+                nodes[i]->neighbors.push_back(nodes[x - 1]);
+        Node* copy = Solution().cloneGraph(nodes.empty() ? nullptr : nodes[0]);
+        if (!copy) return {};
+        for (size_t i = 0; i < adj.size(); i++) {
+            vector<int> row;
+            for (Node* nb : nodes[i]->neighbors) row.push_back(nb->val);
+            if (row != adj[i] || nodes[i]->val != (int)i + 1) fail("the original graph was changed");
+        }
+        set<Node*> originals(nodes.begin(), nodes.end());
+        map<int, Node*> found;
+        vector<Node*> todo = {copy};
+        while (!todo.empty()) {
+            Node* node = todo.back();
+            todo.pop_back();
+            if (originals.count(node)) fail("the copy shares a node with the original");
+            if (found.count(node->val)) {
+                if (found[node->val] != node) fail("a node was copied twice");
+                continue;
+            }
+            found[node->val] = node;
+            for (Node* nb : node->neighbors) todo.push_back(nb);
+        }
+        if (copy->val != 1) fail("returned the copy of a different node");
+        vector<vector<int>> out;
+        for (auto& [val, node] : found) {
+            out.push_back({});
+            for (Node* nb : node->neighbors) out.back().push_back(nb->val);
+        }
+        return out;
+    }
+
+private:
+    void fail(const char* why) {
+        cerr << why;
+        exit(4);
+    }
+};
+```
+=== approach | Two passes: nodes first, then links | O(V + E) | O(V)
+There is no slower version worth learning, so this is a different valid approach first. The first pass is a BFS that finds all nodes and makes an unlinked copy of each. The second pass fills in the neighbour lists. Because all copies exist by then, loops need no special care. The site supplies the `Node` class with `val` and `neighbors`; numbers are unique, so they serve as map keys.
+```python
+def cloneGraph(node):
+    if node is None:  #@a
+        return None  #@b
+    copies = {node.val: Node(node.val)}  #@c
+    originals = [node]  #@d
+    for original in originals:  #@e
+        for nb in original.neighbors:  #@f
+            if nb.val not in copies:  #@g
+                copies[nb.val] = Node(nb.val)  #@h
+                originals.append(nb)  #@i
+    for original in originals:  #@j
+        for nb in original.neighbors:  #@k
+            copies[original.val].neighbors.append(copies[nb.val])  #@l
+    return copies[node.val]  #@m
+```
+```cpp
+// Supplied by the site.
+class Node {
+public:
+    int val;
+    vector<Node*> neighbors;
+    Node(int v = 0) : val(v) {}
+};
+
+class Solution {
+public:
+    Node* cloneGraph(Node* node) {
+        if (!node)  //@a
+            return nullptr;  //@b
+        unordered_map<int, Node*> copies = {{node->val, new Node(node->val)}};  //@c
+        vector<Node*> originals = {node};  //@d
+        for (size_t i = 0; i < originals.size(); i++) {  //@e
+            Node* original = originals[i];  //@e
+            for (Node* nb : original->neighbors) {  //@f
+                if (!copies.count(nb->val)) {  //@g
+                    copies[nb->val] = new Node(nb->val);  //@h
+                    originals.push_back(nb);  //@i
+                }
+            }
+        }
+        for (Node* original : originals) {  //@j
+            for (Node* nb : original->neighbors)  //@k
+                copies[original->val]->neighbors.push_back(copies[nb->val]);  //@l
+        }
+        return copies[node->val];  //@m
+    }
+};
+```
+=== approach | DFS with a map of copies | O(V + E) | O(V)
+`copy_of(original)` always returns the one copy of a node and creates it only when needed. The new node goes into the map before its neighbours are visited, so a loop finds it there, even though its list is not complete yet. Every node is created once, and every link is followed once from each side.
+```python
+def cloneGraph(node):
+    copies = {}  #@a
+
+    def copy_of(original):  #@b
+        if original.val in copies:  #@c
+            return copies[original.val]  #@d
+        clone = Node(original.val)  #@e
+        copies[original.val] = clone  #@f
+        for nb in original.neighbors:  #@g
+            clone.neighbors.append(copy_of(nb))  #@h
+        return clone  #@i
+
+    return copy_of(node) if node else None  #@j
+```
+```cpp
+// Supplied by the site.
+class Node {
+public:
+    int val;
+    vector<Node*> neighbors;
+    Node(int v = 0) : val(v) {}
+};
+
+class Solution {
+    unordered_map<int, Node*> copies;  //@a
+
+    Node* copyOf(Node* original) {  //@b
+        if (copies.count(original->val))  //@c
+            return copies[original->val];  //@d
+        Node* clone = new Node(original->val);  //@e
+        copies[original->val] = clone;  //@f
+        for (Node* nb : original->neighbors)  //@g
+            clone->neighbors.push_back(copyOf(nb));  //@h
+        return clone;  //@i
+    }
+
+public:
+    Node* cloneGraph(Node* node) {
+        return node ? copyOf(node) : nullptr;  //@j
+    }
+};
+```

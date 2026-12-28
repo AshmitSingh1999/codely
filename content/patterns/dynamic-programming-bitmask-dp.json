@@ -1,0 +1,40 @@
+{
+  "id": "dynamic-programming-bitmask-dp",
+  "idea": "There are n! orders in which to use n items, but what remains to be done depends only on which items are used, not on their order. That leaves 2^n states. Write the set as the bits of an integer, where bit i means item i is used, and store the best result for each set. From a mask, try each unused item i and move to mask | (1 << i). Adding a bit always makes the number larger, so a simple loop from 0 upwards visits every state after all the states that lead to it.",
+  "signals": [
+    "n is at most about 20 (often 12 to 16), which is a strong hint in the constraints",
+    "Match every item with a different partner at the lowest total cost",
+    "Put a few items into groups with a limit on each group",
+    "The next step depends on which items are already used"
+  ],
+  "not_when": [
+    "n is large but the items fit a small capacity: use knapsack.",
+    "n is about 30 to 40: 2^n is too many, so try meet in the middle.",
+    "The items must be handled in a fixed order: use linear DP, where one index is enough.",
+    "Every step costs 1 and you want the fewest steps: BFS over masks can stop early."
+  ],
+  "template": {
+    "python": "from math import inf\n\ndef assign(cost):                          # person r gets a different column; lowest total\n    n = len(cost)\n    dp = [inf] * (1 << n)                  # dp[mask]: best cost when these columns are used\n    dp[0] = 0\n    for mask in range(1 << n):\n        r = bin(mask).count(\"1\")           # as many people served as columns used\n        for c in range(n):\n            if not mask & (1 << c):\n                nxt = mask | (1 << c)\n                dp[nxt] = min(dp[nxt], dp[mask] + cost[r][c])\n    return dp[-1]\n\ndef fewest_sessions(tasks, limit):         # group tasks; each group sums to at most limit\n    n = len(tasks)\n    dp = [(inf, 0)] * (1 << n)             # (sessions, time used in the last one)\n    dp[0] = (0, limit)                     # no session open: the first task must open one\n    for mask in range(1 << n):\n        sessions, used = dp[mask]\n        for i in range(n):\n            if not mask & (1 << i):\n                if used + tasks[i] <= limit:\n                    option = (sessions, used + tasks[i])\n                else:\n                    option = (sessions + 1, tasks[i])\n                nxt = mask | (1 << i)\n                dp[nxt] = min(dp[nxt], option)   # fewer sessions first, then less time used\n    return dp[-1][0]\n",
+    "cpp": "int assign(vector<vector<int>>& cost) {    // person r gets a different column; lowest total\n    int n = cost.size();\n    vector<int> dp(1 << n, INT_MAX);       // dp[mask]: best cost when these columns are used\n    dp[0] = 0;\n    for (int mask = 0; mask < (1 << n); mask++) {\n        int r = __builtin_popcount(mask);  // as many people served as columns used\n        for (int c = 0; c < n; c++) {\n            if (!(mask & (1 << c))) {\n                int nxt = mask | (1 << c);\n                dp[nxt] = min(dp[nxt], dp[mask] + cost[r][c]);\n            }\n        }\n    }\n    return dp.back();\n}\n\nint fewestSessions(vector<int>& tasks, int limit) {  // group tasks; each group sums to at most limit\n    int n = tasks.size();\n    vector<pair<int, int>> dp(1 << n, {INT_MAX, 0});  // {sessions, time used in the last one}\n    dp[0] = {0, limit};                    // no session open: the first task must open one\n    for (int mask = 0; mask < (1 << n); mask++) {\n        auto [sessions, used] = dp[mask];\n        for (int i = 0; i < n; i++) {\n            if (!(mask & (1 << i))) {\n                pair<int, int> option;\n                if (used + tasks[i] <= limit)\n                    option = {sessions, used + tasks[i]};\n                else\n                    option = {sessions + 1, tasks[i]};\n                int nxt = mask | (1 << i);\n                dp[nxt] = min(dp[nxt], option);   // fewer sessions first, then less time used\n            }\n        }\n    }\n    return dp.back().first;\n}\n"
+  },
+  "template_notes": "Small example: the tasks take 1, 2 and 3 hours and a session lasts 3 hours. Write masks with the first task as the lowest bit. dp[001] = (1, 1), dp[010] = (1, 2) and dp[100] = (1, 3). From 001, adding the second task gives dp[011] = (1, 3). From 011, the third task does not fit, so dp[111] = (2, 3). The answer is 2 sessions. Keeping only the smallest pair is safe. A plan with fewer sessions can always open a new one and be no worse than a plan with one more, and with equal sessions, less time used leaves more room. What varies: the meaning of a bit, and what a cell stores. When everything is matched one to one, the number of set bits tells you whose turn it is, so you need no second index. In Stickers to Spell Word the bits are the target letters already covered, and a sticker may be used again. What never varies: start from mask 0, move only from smaller to larger masks, and answer at the full mask. For the cost, count 2^n states times the work for each, usually O(n * 2^n).",
+  "pitfalls": [
+    "Using the approach for n = 30: a billion states are too many for memory and time.",
+    "Missing brackets in C++: mask & 1 << i == 0 does not mean what it seems to. Write (mask & (1 << i)) == 0.",
+    "Adding a separate index for the row or the person when the number of set bits already gives it. This multiplies the states by n.",
+    "In Stickers, trying every sticker for every missing letter. Always fill the first missing letter, since the order of stickers does not matter."
+  ],
+  "base": "minimum-xor-sum-of-two-arrays",
+  "relations": [
+    {
+      "from": "minimum-xor-sum-of-two-arrays",
+      "to": "minimum-number-of-work-sessions-to-finish-the-tasks",
+      "change": "store a pair: sessions, then time used"
+    },
+    {
+      "from": "minimum-number-of-work-sessions-to-finish-the-tasks",
+      "to": "stickers-to-spell-word",
+      "change": "bits are covered letters; stickers are reusable"
+    }
+  ]
+}

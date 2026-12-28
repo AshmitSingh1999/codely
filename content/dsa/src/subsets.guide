@@ -1,0 +1,97 @@
+=== meta
+{"entry": "subsets", "compare": "sorted2", "sample": [[4, 7, 9]], "view": {"nums": ["i", "start"]}}
+=== summary
+Return every subset of a list of distinct numbers, including the empty one and the full list. Any order is fine, but no subset may appear twice.
+=== spot
+"All subsets" with n around 10 to 20 means the output itself is exponential, so you must enumerate. Order inside a subset does not matter, so fix one order, always picking from left to right, and backtrack. This is the base form of the combination questions.
+=== hints
+- Each number is either in a subset or not. How many subsets are there, and what does that say about the best possible running time?
+- [4, 7] and [7, 4] are the same subset. What rule about the next pick makes sure you build only one of them?
+- Keep one shared list. On every call, save a copy of it, because every partial selection is already a subset. Then, for each position from `start` on, add that number, recurse with the position after it, and remove the number again.
+=== mistakes
+- Saving the shared list itself instead of a copy. All saved subsets then refer to one list, which is empty at the end.
+- Recursing with `start + 1` instead of `i + 1`. Numbers are then picked again or out of order, which gives repeats.
+- Saving only when the end of the list is reached. In this version every call is an answer, not just the deepest ones.
+- Forgetting the removal after the recursive call, so earlier picks leak into later subsets.
+=== followups
+- The list contains duplicates (LC 90): sort, and skip equal values at the same level.
+- Only subsets of size k (LC 77): save at length k, and stop when too few numbers remain.
+- Too many subsets to hold in memory: produce them one by one, with a generator or by counting through the masks.
+- Only count subsets with a given sum: no enumeration needed, use the knapsack table.
+=== cases
+[[1, 2, 3]] => [[], [1], [2], [3], [1, 2], [1, 3], [2, 3], [1, 2, 3]]
+[[0]] => [[], [0]]
+[[5, -5]] => [[], [5], [-5], [5, -5]]
+[[]] => [[]]
+=== gen
+```python
+def gen(rng):
+    return [rng.sample(range(-10, 11), rng.randint(1, 6))]
+```
+=== approach | Count through all bit masks | O(n·2^n) | O(n) besides the output
+Number the subsets from 0 to 2^n - 1 and read bit i as "take nums[i]". This is already as fast as possible in big-O terms, because the output has that size. Its limit is that it cannot skip hopeless selections, which matters as soon as the question adds a condition.
+```python
+def subsets(nums):
+    found = []  #@a
+    for mask in range(1 << len(nums)):  #@b
+        subset = []  #@c
+        for i in range(len(nums)):  #@d
+            if mask >> i & 1:  #@e
+                subset.append(nums[i])  #@f
+        found.append(subset)  #@g
+    return found  #@h
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> subsets(vector<int>& nums) {
+        vector<vector<int>> found;  //@a
+        for (int mask = 0; mask < (1 << nums.size()); mask++) {  //@b
+            vector<int> subset;  //@c
+            for (int i = 0; i < (int)nums.size(); i++) {  //@d
+                if (mask >> i & 1)  //@e
+                    subset.push_back(nums[i]);  //@f
+            }
+            found.push_back(subset);  //@g
+        }
+        return found;  //@h
+    }
+};
+```
+=== approach | Backtracking with a start index | O(n·2^n) | O(n) besides the output
+Every call stands for one subset, the current path, and extends it only with numbers further right. There are 2^n calls, and each copies a path of up to n numbers. The big-O matches the masks, but this skeleton can be pruned, so the related questions build on it.
+```python
+def subsets(nums):
+    found = []  #@a
+    path = []  #@b
+
+    def extend(start):  #@c
+        found.append(path[:])  #@d
+        for i in range(start, len(nums)):  #@e
+            path.append(nums[i])  #@f
+            extend(i + 1)  #@g
+            path.pop()  #@h
+
+    extend(0)  #@i
+    return found  #@j
+```
+```cpp
+class Solution {
+    vector<vector<int>> found;  //@a
+    vector<int> path;  //@b
+
+    void extend(vector<int>& nums, int start) {  //@c
+        found.push_back(path);  //@d
+        for (int i = start; i < (int)nums.size(); i++) {  //@e
+            path.push_back(nums[i]);  //@f
+            extend(nums, i + 1);  //@g
+            path.pop_back();  //@h
+        }
+    }
+public:
+    vector<vector<int>> subsets(vector<int>& nums) {
+        extend(nums, 0);  //@i
+        return found;  //@j
+    }
+};
+```

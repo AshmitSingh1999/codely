@@ -1,0 +1,44 @@
+{
+  "id": "dynamic-programming-game-dp-minimax",
+  "idea": "Both players face the same kind of position, so one function is enough: the best score lead that the player to move can get from here. If you take a gain and leave a new position, your opponent becomes the player to move and will lead by dp[next], which counts against you. So dp = max over moves of gain - dp[next]. The minus sign does the work of switching players, and it is correct because the opponent maximising their lead is the same as minimising yours. The player to move at the start wins if the lead is above 0 and draws if it is 0.",
+  "signals": [
+    "Two players take turns and both play perfectly",
+    "Take a number from either end, or a few from the front",
+    "Will the first player win, or what score does the first player get?",
+    "The scores add up, so one player's gain is the other's loss"
+  ],
+  "not_when": [
+    "There are no scores and only the last move matters, as in Nim: look for losing positions or a XOR pattern first.",
+    "Only one person makes choices: it is ordinary DP, with no minus sign.",
+    "A random step takes the place of the opponent: use expected values, an average instead of a maximum."
+  ],
+  "template": {
+    "python": "def lead_from_ends(nums):                  # a move takes the first or the last number\n    n = len(nums)\n    dp = nums[:]                           # dp[j]: lead on nums[i..j]; one number left: take it\n    for i in range(n - 2, -1, -1):\n        for j in range(i + 1, n):\n            take_first = nums[i] - dp[j]        # dp[j] still means the range i+1..j\n            take_last = nums[j] - dp[j - 1]     # dp[j - 1] already means i..j-1\n            dp[j] = max(take_first, take_last)\n    return dp[n - 1]                       # the first player's score is (total + lead) / 2\n\ndef lead_from_front(nums, limit):          # a move takes 1 to limit numbers from the front\n    n = len(nums)\n    dp = [0] * (n + 1)                     # dp[i]: lead on nums[i:]; nothing left: 0\n    for i in range(n - 1, -1, -1):\n        gain = nums[i]\n        dp[i] = gain - dp[i + 1]           # take one\n        for t in range(2, min(limit, n - i) + 1):\n            gain += nums[i + t - 1]        # take t\n            dp[i] = max(dp[i], gain - dp[i + t])\n    return dp[0]\n",
+    "cpp": "int leadFromEnds(vector<int>& nums) {      // a move takes the first or the last number\n    int n = nums.size();\n    vector<int> dp = nums;                 // dp[j]: lead on nums[i..j]; one number left: take it\n    for (int i = n - 2; i >= 0; i--) {\n        for (int j = i + 1; j < n; j++) {\n            int takeFirst = nums[i] - dp[j];        // dp[j] still means the range i+1..j\n            int takeLast = nums[j] - dp[j - 1];     // dp[j - 1] already means i..j-1\n            dp[j] = max(takeFirst, takeLast);\n        }\n    }\n    return dp[n - 1];                      // the first player's score is (total + lead) / 2\n}\n\nint leadFromFront(vector<int>& nums, int limit) {  // a move takes 1 to limit numbers from the front\n    int n = nums.size();\n    vector<int> dp(n + 1, 0);              // dp[i]: lead on nums from i on; nothing left: 0\n    for (int i = n - 1; i >= 0; i--) {\n        int gain = nums[i];\n        dp[i] = gain - dp[i + 1];          // take one\n        for (int t = 2; t <= min(limit, n - i); t++) {\n            gain += nums[i + t - 1];       // take t\n            dp[i] = max(dp[i], gain - dp[i + t]);\n        }\n    }\n    return dp[0];\n}\n"
+  },
+  "template_notes": "Small example: [1, 5, 2], taking from the ends. The range [1, 5] has lead max(1 - 5, 5 - 1) = 4, and [5, 2] has lead max(5 - 2, 2 - 5) = 3. For the full array, taking 1 gives 1 - 3 = -2, and taking 2 gives 2 - 4 = -2. The lead is -2, so the first player loses 3 to 5. The large 5 goes to the opponent whatever the first move is. What varies: the moves, and what describes a position. Taking from both ends needs (i, j). Taking from the front needs only i. In Stone Game II the allowed number grows with earlier moves, so the position is (i, M). What never varies: the value belongs to the player to move, and it is gain minus the value of the next position. To get the first player's own score, use (total + lead) / 2. Stone Game has a shortcut: with an even number of piles and an odd total, the first player can always take all the even-numbered piles or all the odd-numbered ones, and one of the two groups is larger.",
+  "pitfalls": [
+    "Storing the first player's score and then maximising on every turn. The opponent does not play for you.",
+    "Keeping an extra 'whose turn' flag with separate max and min branches. It works, but it doubles the code and the chances for mistakes.",
+    "Playing greedily by taking the larger end. In [3, 9, 1, 2] that takes 3 and uncovers the 9; taking 2 first wins.",
+    "Starting the best value at 0. A lead can be negative, so start from the first legal move."
+  ],
+  "base": "predict-the-winner",
+  "relations": [
+    {
+      "from": "predict-the-winner",
+      "to": "stone-game",
+      "change": "even piles, odd total: first player always wins"
+    },
+    {
+      "from": "predict-the-winner",
+      "to": "stone-game-iii",
+      "change": "take 1 to 3 from the front only"
+    },
+    {
+      "from": "stone-game-iii",
+      "to": "stone-game-ii",
+      "change": "limit grows with moves: state (i, M)"
+    }
+  ]
+}

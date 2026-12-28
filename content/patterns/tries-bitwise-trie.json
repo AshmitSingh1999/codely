@@ -1,0 +1,32 @@
+{
+  "id": "tries-bitwise-trie",
+  "idea": "To make x XOR y large, the highest bit matters most: a 1 there is worth more than all the lower bits together. So for a fixed x, decide from the top bit down, and each time prefer a y whose bit is the opposite of x's bit. This greedy is safe only if you know that some stored number really has the chosen prefix. A binary trie gives exactly that: each path from the root is a prefix of a stored number, so one look at the child says whether the opposite bit is available. Each number then takes about 31 steps instead of n comparisons.",
+  "signals": [
+    "Maximum XOR of two numbers, or of a number with a set",
+    "XOR of a subarray should be as large as possible (use prefix XORs as the stored numbers)",
+    "Count pairs whose XOR is below a limit"
+  ],
+  "not_when": [
+    "You need pairs with XOR exactly k: look up x ^ k in a hash map.",
+    "You may XOR any number of elements, not just two: use a linear basis.",
+    "The operation is AND or OR: the opposite branch is no longer always better, so this greedy does not apply."
+  ],
+  "template": {
+    "python": "HIGH = 30                                  # top bit of a 32-bit positive int\n\nclass BitTrie:\n    def __init__(self):\n        self.child = [[0, 0]]              # child[node][bit], 0 = no child\n\n    def insert(self, x):\n        node = 0\n        for i in range(HIGH, -1, -1):\n            bit = x >> i & 1\n            if self.child[node][bit] == 0:\n                self.child[node][bit] = len(self.child)\n                self.child.append([0, 0])\n            node = self.child[node][bit]\n\n    def best_xor(self, x):                 # the trie must not be empty\n        node, best = 0, 0\n        for i in range(HIGH, -1, -1):\n            bit = x >> i & 1\n            if self.child[node][1 - bit]:  # the opposite bit exists: gain 2^i\n                best |= 1 << i\n                node = self.child[node][1 - bit]\n            else:\n                node = self.child[node][bit]\n        return best\n\ndef max_xor_pair(nums):\n    trie = BitTrie()\n    best = 0\n    for x in nums:\n        trie.insert(x)\n        best = max(best, trie.best_xor(x))\n    return best\n",
+    "cpp": "const int HIGH = 30;                       // top bit of a 32-bit positive int\n\nclass BitTrie {\n    vector<array<int, 2>> child = {{0, 0}};    // child[node][bit], 0 = no child\n\npublic:\n    void insert(int x) {\n        int node = 0;\n        for (int i = HIGH; i >= 0; i--) {\n            int bit = x >> i & 1;\n            if (child[node][bit] == 0) {\n                child[node][bit] = child.size();\n                child.push_back({0, 0});\n            }\n            node = child[node][bit];\n        }\n    }\n\n    int bestXor(int x) {                   // the trie must not be empty\n        int node = 0, best = 0;\n        for (int i = HIGH; i >= 0; i--) {\n            int bit = x >> i & 1;\n            if (child[node][1 - bit]) {    // the opposite bit exists: gain 2^i\n                best |= 1 << i;\n                node = child[node][1 - bit];\n            } else {\n                node = child[node][bit];\n            }\n        }\n        return best;\n    }\n};\n\nint maxXorPair(vector<int>& nums) {\n    BitTrie trie;\n    int best = 0;\n    for (int x : nums) {\n        trie.insert(x);\n        best = max(best, trie.bestXor(x));\n    }\n    return best;\n}\n"
+  },
+  "template_notes": "Worked example with 3 bits: stored numbers 2 = 010 and 5 = 101, and x = 3 = 011. Top bit 0: want 1, it exists, so go there and gain 4. Next bit 1: want 0, it exists, gain 2. Last bit 1: want 0, but only 1 is there, so follow it and gain nothing. The best is 6, which is 3 ^ 5. What never varies: the same fixed number of bits for every number, inserted from the top. What varies is what a node stores in addition: a count (to delete numbers or count pairs) or the smallest value below it (to respect a limit). If each query has its own limit, sort the queries by limit and insert numbers only when they are allowed.",
+  "pitfalls": [
+    "Inserting numbers without leading zeros: then the levels of two numbers do not line up. Always use the same HIGH bit.",
+    "Querying an empty trie: neither child exists. Insert first, or return -1 as Maximum XOR With an Element From Array requires.",
+    "Using too few bits. Values up to 10^9 need bits 29 to 0, and any 32-bit positive int needs bits 30 to 0."
+  ],
+  "base": "maximum-xor-of-two-numbers-in-an-array",
+  "relations": [
+    {
+      "from": "maximum-xor-of-two-numbers-in-an-array",
+      "to": "maximum-xor-with-an-element-from-array",
+      "change": "sort queries by limit; insert numbers as allowed"
+    }
+  ]
+}

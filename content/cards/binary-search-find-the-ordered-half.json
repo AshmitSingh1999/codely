@@ -1,0 +1,52 @@
+{
+ "find-minimum-in-rotated-sorted-array": {
+  "relates": "Plainest form: one comparison, a[mid] against a[hi], tells you which side holds the drop, and there is no target to track.",
+  "tests": "Whether you can say what one comparison proves about each half when the array is not fully sorted.",
+  "trap": "Comparing a[mid] with a[lo]: in the unrotated [1, 2, 3], 2 > 1 sends you right, away from the minimum at index 0."
+ },
+ "find-rotation-count": {
+  "relates": "Runs exactly the search of Find Minimum in Rotated Sorted Array and returns the index lo instead of a[lo].",
+  "tests": "Whether you see that the number of right rotations is simply the index where the minimum ended up.",
+  "trap": "Returning the index of the maximum: for [15, 18, 2, 3, 6, 12] that is 1, but the array was rotated 2 times."
+ },
+ "find-minimum-in-rotated-sorted-array-ii": {
+  "relates": "Keeps the a[mid] against a[hi] test of Find Minimum in Rotated Sorted Array, and adds one case: when they are equal, drop only hi.",
+  "tests": "Whether you notice that duplicates remove the proof, and admit that the worst case becomes O(n).",
+  "trap": "Treating a tie as \"right half sorted\" and setting hi = mid: in [3, 3, 1, 3] that throws away the 1."
+ },
+ "search-in-rotated-sorted-array": {
+  "relates": "Uses the same break as Find Minimum in Rotated Sorted Array, but picks the sorted half and checks whether the target lies inside its ends.",
+  "tests": "Whether you can decide in one pass, using the sorted half's two end values, instead of finding the break first.",
+  "trap": "Testing a[lo] < a[mid] instead of <=: in [3, 1] with target 1, lo equals mid, the wrong half is trusted and you return -1."
+ },
+ "search-in-rotated-sorted-array-ii": {
+  "relates": "Is Search in Rotated Sorted Array plus one case: when a[lo], a[mid] and a[hi] are all equal, move both ends in by one.",
+  "tests": "Whether you can say which step of the distinct-value version breaks with duplicates, and why no O(log n) worst case is possible.",
+  "trap": "Without the tie case, [1, 0, 1, 1, 1] with target 0 calls 1, 0, 1 a sorted half, goes right and misses the 0."
+ },
+ "peak-index-in-a-mountain-array": {
+  "relates": "Keeps the halving of Find Minimum in Rotated Sorted Array, but compares a[mid] with a[mid + 1]: rising means the peak is to the right.",
+  "tests": "Whether you can choose the comparison that fits the shape: the slope at mid, not the order against an end.",
+  "trap": "Copying the a[mid] > a[hi] test: in [0, 1, 0] it moves lo past the peak at index 1 and returns 2."
+ },
+ "find-peak-element": {
+  "relates": "Uses the slope test of Peak Index in a Mountain Array unchanged; with several peaks, the uphill side still must contain one.",
+  "tests": "Whether you can argue that binary search works on unsorted data, because walking uphill has to end at some peak.",
+  "trap": "Looping while lo <= hi with this test: on [1] it reads a[1], past the end; use lo < hi so mid + 1 always exists."
+ },
+ "find-local-minima": {
+  "relates": "Is Find Peak Element with the comparison flipped: move towards the smaller neighbour, since going downhill must end at a local minimum.",
+  "tests": "Whether you can mirror the peak argument, including the ends, where an element needs to beat only its one neighbour.",
+  "trap": "Searching only inner positions: in [1, 2, 3] the only local minimum is index 0, which has no left neighbour."
+ },
+ "find-a-peak-element-ii": {
+  "relates": "Lifts Find Peak Element to a grid: binary search the columns, take the middle column's largest cell and move towards its larger side neighbour.",
+  "tests": "Whether you can find what replaces a[mid] in 2D: a column maximum, so no uphill path can cross back over that column.",
+  "trap": "Halving rows and columns together from the centre cell: a neighbour being larger does not prove that quarter has a peak; use the column maximum."
+ },
+ "single-element-in-a-sorted-array": {
+  "relates": "Keeps the \"which half is intact\" halving of Find Minimum in Rotated Sorted Array, but tests pairs: before the single element they start at even indices.",
+  "tests": "Whether you can find a yes/no property that flips exactly once, here pair alignment, when order tells you nothing.",
+  "trap": "Not forcing mid to be even: in [1, 1, 2, 2, 3, 3, 4], mid = 3 compares 2 with 3, goes left and loses the 4."
+ }
+}

@@ -1,0 +1,39 @@
+{
+  "id": "divide-conquer-split-solve-both-sides-combine",
+  "idea": "Pick a place to split the range, solve the two sides separately, and build the answer from the two results. The sides can be solved separately because nothing inside one side depends on the other. When you do not know the right split, try all of them. Each full answer has exactly one outermost split, so trying every split misses nothing. The same ranges come up again and again, so store each range's result.",
+  "signals": [
+    "Put brackets into an expression in every possible way",
+    "The answer for a whole block is decided by its halves or quarters",
+    "A recursive definition: something is built by joining two smaller things of the same kind",
+    "Return all results that a range can produce"
+  ],
+  "not_when": [
+    "You need only the best cost of a range, not all results: use interval DP with loops.",
+    "The two sides interact across the middle, as when counting pairs: add a merge step that counts them.",
+    "The answer depends on choices made earlier in the sequence, not on ranges: use linear DP or backtracking."
+  ],
+  "template": {
+    "python": "from functools import lru_cache\n\ndef all_results(expression):               # try every split: \"2-1-1\" -> 0 and 2\n    @lru_cache(None)\n    def solve(text):                       # every value this part can produce\n        results = []\n        for k, ch in enumerate(text):\n            if ch in \"+-*\":                # ch is the operation done last\n                for a in solve(text[:k]):\n                    for b in solve(text[k + 1:]):\n                        results.append(a + b if ch == \"+\" else a - b if ch == \"-\" else a * b)\n        return results or [int(text)]      # no operator: a plain number\n\n    return solve(expression)\n\nclass QuadNode:\n    def __init__(self, val, is_leaf, children):\n        self.val, self.is_leaf, self.children = val, is_leaf, children\n\ndef build_quad(grid, r, c, size):          # the split is fixed: four quarters\n    if size == 1:\n        return QuadNode(grid[r][c], True, [])\n    h = size // 2\n    parts = []\n    for dr, dc in ((0, 0), (0, h), (h, 0), (h, h)):\n        parts.append(build_quad(grid, r + dr, c + dc, h))\n    if all(p.is_leaf and p.val == parts[0].val for p in parts):\n        return QuadNode(parts[0].val, True, [])   # combine: four equal leaves become one\n    return QuadNode(1, False, parts)\n",
+    "cpp": "unordered_map<string, vector<int>> memo;\n\nvector<int> allResults(const string& text) {   // try every split: \"2-1-1\" -> 0 and 2\n    if (memo.count(text)) return memo[text];\n    vector<int> results;                   // every value this part can produce\n    for (size_t k = 0; k < text.size(); k++) {\n        char ch = text[k];\n        if (ch == '+' || ch == '-' || ch == '*') {   // ch is the operation done last\n            vector<int> left = allResults(text.substr(0, k)), right = allResults(text.substr(k + 1));\n            for (int a : left)\n                for (int b : right)\n                    results.push_back(ch == '+' ? a + b : ch == '-' ? a - b : a * b);\n        }\n    }\n    if (results.empty()) results.push_back(stoi(text));   // no operator: a plain number\n    return memo[text] = results;\n}\n\nstruct QuadNode {\n    int val;\n    bool isLeaf;\n    vector<QuadNode*> children;\n};\n\nQuadNode* buildQuad(vector<vector<int>>& grid, int r, int c, int size) {  // the split is fixed: four quarters\n    if (size == 1) return new QuadNode{grid[r][c], true, {}};\n    int h = size / 2;\n    vector<QuadNode*> parts;\n    for (auto [dr, dc] : vector<pair<int, int>>{{0, 0}, {0, h}, {h, 0}, {h, h}})\n        parts.push_back(buildQuad(grid, r + dr, c + dc, h));\n    bool same = true;\n    for (QuadNode* p : parts)\n        same = same && p->isLeaf && p->val == parts[0]->val;\n    if (same) {                            // combine: four equal leaves become one\n        int val = parts[0]->val;\n        for (QuadNode* p : parts) delete p;\n        return new QuadNode{val, true, {}};\n    }\n    return new QuadNode{1, false, parts};\n}\n"
+  },
+  "template_notes": "Small example: '2-1-1' has two minus signs. If the first one is done last, the sides are '2' and '1-1', which gives 2 - 0 = 2. If the second one is done last, the sides are '2-1' and '1', which gives 1 - 1 = 0. The results are 2 and 0. What varies: how many splits you try, and how two results combine. Trying every split gives every combination of the two sides. A quad tree has one fixed split into four quarters, and the combine step merges four equal leaves into one. Scramble String tries every split of two strings at the same time, and also tries the swapped order, so left can match right. What never varies: a base case that cannot be split, independent sides, and a combine step that uses only the results. For the cost, count the ranges, then multiply by the splits and the combine work. With fixed splits and constant combine work, building the quad tree touches each of the n^2 cells once and adds fewer internal nodes than cells, so it is O(n^2).",
+  "pitfalls": [
+    "No memo when all splits are tried: the same part is solved many times.",
+    "Checking that a whole block is equal at every level of the quad tree, which adds a log factor. Build the children first and compare them.",
+    "Merging four quad-tree children because their values match while some of them are not leaves.",
+    "In Scramble String, using the wrong indexes for the swapped case: the first k letters of one string match the last k letters of the other."
+  ],
+  "base": "different-ways-to-add-parentheses",
+  "relations": [
+    {
+      "from": "different-ways-to-add-parentheses",
+      "to": "scramble-string",
+      "change": "split two strings together; also try swapped"
+    },
+    {
+      "from": "different-ways-to-add-parentheses",
+      "to": "construct-quad-tree",
+      "change": "one fixed split into quarters; merge equal"
+    }
+  ]
+}

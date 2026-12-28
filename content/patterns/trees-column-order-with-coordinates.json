@@ -1,0 +1,33 @@
+{
+  "id": "trees-column-order-with-coordinates",
+  "idea": "Give each node coordinates: the root is column 0, a left child is column - 1, a right child is column + 1, and each level adds one to the row. Once every node knows its column, the tree shape no longer matters and the task is a grouping problem. The only hard part is order inside a column. BFS meets nodes row by row and left to right, so appending to a list per column already gives top to bottom order. If ties in the same cell must be ordered by value, BFS order is not enough and you sort by (column, row, value).",
+  "signals": [
+    "The output is grouped by vertical column, or read from left to right",
+    "Top view or bottom view of a tree",
+    "The rules mention nodes 'in the same row and column'",
+    "Left child moves one step left, right child one step right"
+  ],
+  "not_when": [
+    "Groups are levels: plain level-order BFS, no columns needed.",
+    "Maximum width counts the gaps in a level: use heap positions 2i and 2i+1. Columns overlap, positions do not.",
+    "You want the left or right side view: that is the first or last node per row, not per column."
+  ],
+  "template": {
+    "python": "def vertical_order(root):               # ties: keep left-to-right order\n    if not root:\n        return []\n    cols = defaultdict(list)\n    lo = hi = 0\n    q = deque([(root, 0)])\n    while q:\n        node, c = q.popleft()\n        cols[c].append(node.val)        # BFS: rows arrive from the top down\n        lo, hi = min(lo, c), max(hi, c)\n        if node.left:\n            q.append((node.left, c - 1))\n        if node.right:\n            q.append((node.right, c + 1))\n    return [cols[c] for c in range(lo, hi + 1)]   # no column is skipped\n\ndef vertical_traversal(root):           # ties: smaller value first\n    cells = []\n    def dfs(node, r, c):\n        if not node:\n            return\n        cells.append((c, r, node.val))  # the sort order is in the tuple\n        dfs(node.left, r + 1, c - 1)\n        dfs(node.right, r + 1, c + 1)\n    dfs(root, 0, 0)\n    cells.sort()\n    out, last = [], None\n    for c, r, val in cells:\n        if c != last:                   # a new column starts\n            out.append([])\n            last = c\n        out[-1].append(val)\n    return out\n",
+    "cpp": "vector<vector<int>> verticalOrder(TreeNode* root) {  // ties: keep left-to-right order\n    if (!root)\n        return {};\n    unordered_map<int, vector<int>> cols;\n    int lo = 0, hi = 0;\n    queue<pair<TreeNode*, int>> q;\n    q.push({root, 0});\n    while (!q.empty()) {\n        auto [node, c] = q.front(); q.pop();\n        cols[c].push_back(node->val);   // BFS: rows arrive from the top down\n        lo = min(lo, c); hi = max(hi, c);\n        if (node->left)\n            q.push({node->left, c - 1});\n        if (node->right)\n            q.push({node->right, c + 1});\n    }\n    vector<vector<int>> out;\n    for (int c = lo; c <= hi; c++)      // no column is skipped\n        out.push_back(cols[c]);\n    return out;\n}\n\nvoid dfs(TreeNode* node, int r, int c, vector<array<int, 3>>& cells) {\n    if (!node)\n        return;\n    cells.push_back({c, r, node->val}); // the sort order is in the tuple\n    dfs(node->left, r + 1, c - 1, cells);\n    dfs(node->right, r + 1, c + 1, cells);\n}\n\nvector<vector<int>> verticalTraversal(TreeNode* root) {  // ties: smaller value first\n    vector<array<int, 3>> cells;\n    dfs(root, 0, 0, cells);\n    sort(cells.begin(), cells.end());\n    vector<vector<int>> out;\n    int last = INT_MIN;\n    for (auto& [c, r, val] : cells) {\n        if (c != last) {                // a new column starts\n            out.push_back({});\n            last = c;\n        }\n        out.back().push_back(val);\n    }\n    return out;\n}\n"
+  },
+  "template_notes": "What varies: the tie rule, and what you keep from each column: all values, only the first (top view) or only the last (bottom view). What never varies: the coordinates, with column - 1 on the left and column + 1 on the right. Ask about ties before you code, because that decides the algorithm. With left-to-right ties, BFS plus the smallest and largest column costs O(n) and needs no sort. With ties by value you sort, O(n log n). Used columns have no gaps, since a child is always one step from its parent, so you can loop from lo to hi.",
+  "pitfalls": [
+    "Grouping with plain DFS and no row number: a deep node on the left can be stored above a higher node from the right.",
+    "Sorting the finished column by value. Only nodes in the same row and column are tied; row comes first.",
+    "Sorting by (column, row, value) when the question wants left-to-right ties, as in LC 314."
+  ],
+  "base": "binary-tree-vertical-order-traversal",
+  "relations": [
+    {
+      "from": "binary-tree-vertical-order-traversal",
+      "to": "vertical-order-traversal-of-a-binary-tree",
+      "change": "same-cell ties by value: sort (column, row, value)"
+    }
+  ]
+}

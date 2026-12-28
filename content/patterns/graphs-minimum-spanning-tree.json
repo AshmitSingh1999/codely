@@ -1,0 +1,50 @@
+{
+  "id": "graphs-minimum-spanning-tree",
+  "idea": "To connect all points at the lowest cost you never need a cycle: removing one edge of a cycle keeps everything connected and saves money. The key fact is this: split the nodes into any two groups, with no chosen edge between them yet, and a cheapest edge between the groups is safe to take. If a best tree does not use that edge, adding it creates a cycle that crosses between the groups somewhere else too, and swapping the two edges costs no more. Kruskal uses this by taking edges from cheapest to most expensive and skipping those inside one group. Prim uses it by growing one group and always adding its cheapest outgoing edge.",
+  "signals": [
+    "Connect all cities, points or houses at the lowest total cost",
+    "Edges have costs, go both ways, and you choose which ones to build",
+    "The answer needs n - 1 edges and no cycles",
+    "Each node may also have its own setup cost, such as a well (add a virtual node)"
+  ],
+  "not_when": [
+    "You want the cheapest route between two nodes: use Dijkstra. An MST does not keep the shortest paths.",
+    "All edges cost the same: any spanning tree is minimal, so BFS, DFS or union-find is enough.",
+    "The edges have a direction: an MST does not apply. That is the harder minimum arborescence problem.",
+    "Only some of the nodes must be connected: that is the Steiner tree problem, which is hard in general."
+  ],
+  "template": {
+    "python": "from math import inf\n\ndef kruskal(n, edges):                     # edges: (cost, a, b); good when edges are given\n    parent = list(range(n))\n\n    def find(x):                           # the group that x belongs to\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]  # shorten the path as we go\n            x = parent[x]\n        return x\n\n    total = used = 0\n    for cost, a, b in sorted(edges):       # cheapest first\n        root_a, root_b = find(a), find(b)\n        if root_a != root_b:               # joins two groups; otherwise it closes a cycle\n            parent[root_a] = root_b\n            total += cost\n            used += 1\n    return total if used == n - 1 else -1  # too few edges: not connected\n\ndef prim_points(points):                   # every pair is an edge: O(n^2), no sorting\n    n = len(points)\n    best = [inf] * n                       # best[v]: cheapest edge from the tree to v\n    best[0] = 0\n    in_tree = [False] * n\n    total = 0\n    for _ in range(n):\n        u = -1\n        for v in range(n):                 # the closest node outside the tree\n            if not in_tree[v] and (u == -1 or best[v] < best[u]):\n                u = v\n        in_tree[u] = True\n        total += best[u]\n        for v in range(n):                 # u may offer a cheaper edge\n            dist = abs(points[u][0] - points[v][0]) + abs(points[u][1] - points[v][1])\n            if not in_tree[v]:\n                best[v] = min(best[v], dist)\n    return total\n",
+    "cpp": "int find(vector<int>& parent, int x) {     // the group that x belongs to\n    while (parent[x] != x) {\n        parent[x] = parent[parent[x]];     // shorten the path as we go\n        x = parent[x];\n    }\n    return x;\n}\n\nint kruskal(int n, vector<array<int, 3>> edges) {  // edges: {cost, a, b}; good when edges are given\n    vector<int> parent(n);\n    iota(parent.begin(), parent.end(), 0);\n    sort(edges.begin(), edges.end());      // cheapest first\n    int total = 0, used = 0;\n    for (auto [cost, a, b] : edges) {\n        int rootA = find(parent, a), rootB = find(parent, b);\n        if (rootA != rootB) {              // joins two groups; otherwise it closes a cycle\n            parent[rootA] = rootB;\n            total += cost;\n            used++;\n        }\n    }\n    return used == n - 1 ? total : -1;     // too few edges: not connected\n}\n\nint primPoints(vector<vector<int>>& points) {  // every pair is an edge: O(n^2), no sorting\n    int n = points.size();\n    vector<int> best(n, INT_MAX);          // best[v]: cheapest edge from the tree to v\n    best[0] = 0;\n    vector<bool> inTree(n, false);\n    int total = 0;\n    for (int round = 0; round < n; round++) {\n        int u = -1;\n        for (int v = 0; v < n; v++)        // the closest node outside the tree\n            if (!inTree[v] && (u == -1 || best[v] < best[u]))\n                u = v;\n        inTree[u] = true;\n        total += best[u];\n        for (int v = 0; v < n; v++) {      // u may offer a cheaper edge\n            int dist = abs(points[u][0] - points[v][0]) + abs(points[u][1] - points[v][1]);\n            if (!inTree[v])\n                best[v] = min(best[v], dist);\n        }\n    }\n    return total;\n}\n"
+  },
+  "template_notes": "Small example with four nodes. The edges (cost, a, b) are (1, 0, 1), (2, 1, 2), (3, 0, 2) and (4, 2, 3). Take cost 1, which joins 0 and 1. Take cost 2, which adds node 2. Cost 3 joins 0 and 2, but they are already in one group, so skip it. Take cost 4. The total is 7 with 3 edges, which is n - 1. What varies: where the edges come from. If they are given as a list, use Kruskal. If every pair of points is an edge, there are about n^2 / 2 of them, so Prim with an array avoids sorting them all. If a house may dig its own well, add a virtual node 0 with an edge to each house at the price of its well; every connected house then has water. To test whether an edge is critical, build the MST without it: if the total rises or the graph falls apart, it is critical. Otherwise, if the total stays the same when the edge is forced in first, it is in some MST but not all, so it is pseudo-critical. What never varies: n - 1 edges, and each edge joins two groups that were separate.",
+  "pitfalls": [
+    "Confusing Prim with Dijkstra. Prim compares the cost of one edge to the tree, not the total distance from the start.",
+    "Not checking that n - 1 edges were used. A disconnected graph would otherwise return a total that means nothing.",
+    "Building and sorting all n^2 edges for a dense set of points. It works for small n, but it needs much more memory than Prim with an array.",
+    "Comparing parent[a] with parent[b] instead of their roots. The parents may differ while the group is the same."
+  ],
+  "base": "minimum-spanning-tree",
+  "relations": [
+    {
+      "from": "minimum-spanning-tree",
+      "to": "connecting-cities-with-minimum-cost",
+      "change": "same; return -1 if cities stay separate"
+    },
+    {
+      "from": "minimum-spanning-tree",
+      "to": "min-cost-to-connect-all-points",
+      "change": "every pair is an edge: dense Prim"
+    },
+    {
+      "from": "connecting-cities-with-minimum-cost",
+      "to": "optimize-water-distribution-in-a-village",
+      "change": "wells become edges from a virtual node"
+    },
+    {
+      "from": "minimum-spanning-tree",
+      "to": "find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree",
+      "change": "rebuild with each edge banned, then forced"
+    }
+  ]
+}

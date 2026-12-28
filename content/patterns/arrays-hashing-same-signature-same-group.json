@@ -1,0 +1,74 @@
+{
+  "id": "arrays-hashing-same-signature-same-group",
+  "idea": "Decide what must be equal for two items to count as the same, and throw everything else away. For anagrams only the letter counts matter, so the counts are the item's signature. A signature is right when two items are equivalent exactly if their signatures are equal; then grouping is one dictionary insert per item, and no pair is ever compared. The work is choosing the signature, not writing the loop.",
+  "signals": [
+    "Group or match items regardless of order or naming",
+    "'Anagram', 'permutation of', 'can be built from the letters of'",
+    "Same shape under a one-to-one renaming of letters",
+    "The brute force compares every pair for a yes/no equivalence"
+  ],
+  "not_when": [
+    "Order inside the item matters: hash the item itself.",
+    "The anagram is a substring of a longer string: use a fixed-size window and update the counts as it slides.",
+    "The relation is 'overlaps' or 'is close to', which does not chain like equality: signatures cannot group it. Compare pairs or use Union-Find."
+  ],
+  "template": {
+    "python": "def count_key(word):                       # equal for anagrams (lowercase letters)\n    counts = [0] * 26\n    for ch in word:\n        counts[ord(ch) - ord(\"a\")] += 1\n    return tuple(counts)                   # hashable, unlike a list\n\ndef shape_key(word):                       # equal for isomorphic strings\n    first = {}\n    key = []\n    for ch in word:\n        if ch not in first:\n            first[ch] = len(first)         # number letters by first appearance\n        key.append(first[ch])\n    return tuple(key)\n\ndef group_by(words, signature):\n    groups = {}\n    for word in words:\n        key = signature(word)\n        if key not in groups:\n            groups[key] = []\n        groups[key].append(word)\n    return list(groups.values())\n",
+    "cpp": "vector<int> countKey(const string& word) {  // equal for anagrams (lowercase letters)\n    vector<int> counts(26);\n    for (char ch : word)\n        counts[ch - 'a']++;\n    return counts;                         // a vector can be a key of std::map\n}\n\nvector<int> shapeKey(const string& word) {  // equal for isomorphic strings\n    unordered_map<char, int> first;\n    vector<int> key;\n    for (char ch : word) {\n        if (!first.count(ch)) {\n            int next = first.size();       // number letters by first appearance\n            first[ch] = next;\n        }\n        key.push_back(first[ch]);\n    }\n    return key;\n}\n\nvector<vector<string>> groupBy(const vector<string>& words,\n                               const function<vector<int>(const string&)>& signature) {\n    map<vector<int>, vector<string>> groups;  // unordered_map needs a string key or a hash\n    for (const string& word : words)\n        groups[signature(word)].push_back(word);\n    vector<vector<string>> out;\n    for (auto& [key, group] : groups)\n        out.push_back(group);\n    return out;\n}\n"
+  },
+  "template_notes": "What varies is the signature: letter counts (anagrams), positions of first appearance (isomorphic strings, word pattern), a bitmask of letters (only presence matters). Questions about two strings skip the dictionary and compare the counts directly: equal, enough, or by how much they differ. What never varies: the key must be hashable and must not mix cases up. A count key costs O(L) per word, a sorted key O(L log L), and both are usually accepted.",
+  "pitfalls": [
+    "Using a list as a dictionary key in Python. Turn it into a tuple.",
+    "Joining counts without a separator: 1,11 and 11,1 both become '111'.",
+    "Isomorphic Strings with only one direction checked: 'ab' and 'cc' would pass. Map both ways, or compare first positions.",
+    "Checking set equality when counts matter: 'aab' and 'abb' use the same letters."
+  ],
+  "base": "valid-anagram",
+  "relations": [
+    {
+      "from": "valid-anagram",
+      "to": "group-anagrams",
+      "change": "counts become a dictionary key for many words"
+    },
+    {
+      "from": "valid-anagram",
+      "to": "ransom-note",
+      "change": "counts must cover the note, not match"
+    },
+    {
+      "from": "ransom-note",
+      "to": "jewels-and-stones",
+      "change": "only membership matters; count the matches"
+    },
+    {
+      "from": "valid-anagram",
+      "to": "minimum-number-of-steps-to-make-two-strings-anagram",
+      "change": "sum the surplus counts instead of requiring zero"
+    },
+    {
+      "from": "valid-anagram",
+      "to": "first-unique-character-in-a-string",
+      "change": "one string; second pass finds count 1"
+    },
+    {
+      "from": "first-unique-character-in-a-string",
+      "to": "longest-palindrome",
+      "change": "use pairs from counts, plus one odd centre"
+    },
+    {
+      "from": "group-anagrams",
+      "to": "isomorphic-strings",
+      "change": "signature is first-seen positions, not counts"
+    },
+    {
+      "from": "isomorphic-strings",
+      "to": "word-pattern",
+      "change": "second sequence is words instead of letters"
+    },
+    {
+      "from": "group-anagrams",
+      "to": "maximum-product-of-word-lengths",
+      "change": "signature is a bitmask; compare pairs for overlap"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "dynamic-programming-probability-dp",
+  "idea": "The number of random paths grows exponentially, but only the current state decides what happens next, so all paths that reach the same state can be added into one number. Keep the probability of being in each state, and at each step share it among the next states according to the chance of each move. Adding is correct because two different paths can never both happen, and multiplying along a path is correct because each step's chance depends only on the current state. The answer is the sum over the states the question asks about.",
+  "signals": [
+    "What is the probability that something is true after k random moves?",
+    "A random step repeats until a limit is reached",
+    "An expected value where each step has a few equally likely results",
+    "Count paths of a limited number of moves in a grid (the same DP without dividing)"
+  ],
+  "not_when": [
+    "You choose the moves and want the best result: use max or min, not a weighted sum.",
+    "The process can return to an earlier state with no step limit: the equations refer to each other, so solve them as a linear system.",
+    "All outcomes are equally likely and easy to count: divide two counts with combinations."
+  ],
+  "template": {
+    "python": "def stay_on_board(n, k, row, col):         # knight: chance to be on the board after k moves\n    moves = ((1, 2), (1, -2), (-1, 2), (-1, -2), (2, 1), (2, -1), (-2, 1), (-2, -1))\n    prob = [[0.0] * n for _ in range(n)]   # prob[r][c]: chance to be here now\n    prob[row][col] = 1.0\n    for _ in range(k):\n        nxt = [[0.0] * n for _ in range(n)]\n        for r in range(n):\n            for c in range(n):\n                for dr, dc in moves:\n                    nr, nc = r + dr, c + dc\n                    if 0 <= nr < n and 0 <= nc < n:      # outside: this share is lost\n                        nxt[nr][nc] += prob[r][c] / 8\n        prob = nxt\n    return sum(map(sum, prob))\n\ndef at_most(n, k, most):                   # draw 1..most until total >= k; chance total <= n\n    if k == 0:\n        return 1.0                         # no draw at all\n    prob = [0.0] * (n + 1)                 # prob[t]: chance that the total is ever t\n    prob[0] = 1.0\n    window = 1.0                           # sum of prob[s] that can still draw into t\n    answer = 0.0\n    for t in range(1, n + 1):\n        prob[t] = window / most\n        if t < k:\n            window += prob[t]              # below k: the drawing goes on\n        else:\n            answer += prob[t]              # at k or more: it stops here\n        if t >= most and t - most < k:\n            window -= prob[t - most]       # too far back for the next total\n    return answer\n",
+    "cpp": "double stayOnBoard(int n, int k, int row, int col) {  // knight: chance to be on the board after k moves\n    const int moves[8][2] = {{1, 2}, {1, -2}, {-1, 2}, {-1, -2}, {2, 1}, {2, -1}, {-2, 1}, {-2, -1}};\n    vector<vector<double>> prob(n, vector<double>(n, 0.0));  // prob[r][c]: chance to be here now\n    prob[row][col] = 1.0;\n    for (int step = 0; step < k; step++) {\n        vector<vector<double>> nxt(n, vector<double>(n, 0.0));\n        for (int r = 0; r < n; r++)\n            for (int c = 0; c < n; c++)\n                for (auto& m : moves) {\n                    int nr = r + m[0], nc = c + m[1];\n                    if (nr >= 0 && nr < n && nc >= 0 && nc < n)   // outside: this share is lost\n                        nxt[nr][nc] += prob[r][c] / 8;\n                }\n        prob = nxt;\n    }\n    double total = 0;\n    for (auto& line : prob)\n        for (double p : line) total += p;\n    return total;\n}\n\ndouble atMost(int n, int k, int most) {    // draw 1..most until total >= k; chance total <= n\n    if (k == 0) return 1.0;                // no draw at all\n    vector<double> prob(n + 1, 0.0);       // prob[t]: chance that the total is ever t\n    prob[0] = 1.0;\n    double window = 1.0;                   // sum of prob[s] that can still draw into t\n    double answer = 0.0;\n    for (int t = 1; t <= n; t++) {\n        prob[t] = window / most;\n        if (t < k)\n            window += prob[t];             // below k: the drawing goes on\n        else\n            answer += prob[t];             // at k or more: it stops here\n        if (t >= most && t - most < k)\n            window -= prob[t - most];      // too far back for the next total\n    }\n    return answer;\n}\n"
+  },
+  "template_notes": "Small example: a knight in the corner of a 3 x 3 board makes 2 moves. From the corner, 2 of the 8 moves stay on the board, so (1, 2) and (2, 1) each get 1/8. From each of those, again 2 of 8 moves stay on the board. The total is 2 * (1/8) * (2/8) = 1/16 = 0.0625. What varies: the state, and what is added up. The state may be a cell, two remaining amounts of soup, or one running total. If you count paths instead of probabilities, leave out the division. Paths that leave the grid are then what you add up, and not what you drop. If many states feed the next one evenly, as in New 21 Game, a running window sum replaces the inner loop. What never varies: each state shares out its probability by the chance of each move, and equal states are added together. You can also write it backwards with a memo: the chance from (state, steps left) is the average over the next states. Both directions give the same answer; the forward one needs only two layers.",
+  "pitfalls": [
+    "Updating the board in place. A move would then use probability that has already moved in this step. Use a new layer.",
+    "Forgetting that a finished state must stop spreading, such as a total that has reached k.",
+    "Dividing by the number of legal moves when the question says all 8 moves are equally likely, including those that leave the board.",
+    "Comparing floating-point results for exact equality. Allow a small error such as 1e-6."
+  ],
+  "base": "knight-probability-in-chessboard",
+  "relations": [
+    {
+      "from": "knight-probability-in-chessboard",
+      "to": "out-of-boundary-paths",
+      "change": "count the paths that leave; no division"
+    },
+    {
+      "from": "knight-probability-in-chessboard",
+      "to": "soup-servings",
+      "change": "state is two amounts; huge n returns 1"
+    },
+    {
+      "from": "knight-probability-in-chessboard",
+      "to": "new-21-game",
+      "change": "state is a total; window sum replaces moves"
+    },
+    {
+      "from": "knight-probability-in-chessboard",
+      "to": "probability-of-a-two-boxes-having-the-same-number-of-distinct-balls",
+      "change": "no walk: weight colour splits by combinations"
+    }
+  ]
+}

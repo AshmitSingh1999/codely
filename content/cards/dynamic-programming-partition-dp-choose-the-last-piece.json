@@ -1,0 +1,22 @@
+{
+  "word-break": {
+    "relates": "It is the plainest form: a piece is valid if it is in the dictionary, and dp stores only whether each prefix can be cut.",
+    "tests": "Whether you see that only the cut position matters, so exponential backtracking collapses into one boolean per prefix.",
+    "trap": "Taking the longest matching word greedily: with words 'a', 'ab', 'bc', the string 'abc' fails after 'ab' although 'a' + 'bc' works."
+  },
+  "palindrome-partitioning-ii": {
+    "relates": "Word Break's dictionary test becomes a palindrome test, and the boolean 'can be cut' becomes the smallest number of pieces.",
+    "tests": "Whether you remove the hidden O(n) palindrome check, by a precomputed table or by expanding around centres, to reach O(n^2).",
+    "trap": "Returning the number of pieces instead of cuts: 'aab' has pieces 'aa' and 'b', so the answer is 1, not 2."
+  },
+  "palindrome-partitioning-iv": {
+    "relates": "It keeps the palindrome table of Palindrome Partitioning II, but fixes the count at three pieces and asks only yes or no.",
+    "tests": "Whether you notice that three pieces need only two cut positions, so a palindrome table and two loops replace the dp.",
+    "trap": "Allowing an empty piece: 'abac' then passes as 'aba' + '' + 'c', but it has no split into three non-empty palindromes."
+  },
+  "minimum-difficulty-of-a-job-schedule": {
+    "relates": "Like Word Break it chooses the last piece, but exactly d pieces are required, so dp gains a day dimension and sums maxima.",
+    "tests": "Whether you compute each day's hardest job while moving the cut left, keeping O(d * n^2) without a separate range query.",
+    "trap": "Forgetting that every day needs a job: with 2 jobs and 3 days the answer is -1, not the sum of both."
+  }
+}

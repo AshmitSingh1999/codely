@@ -1,0 +1,12 @@
+{
+  "is-graph-bipartite": {
+    "relates": "It is the plainest form: the adjacency list is given, neighbours get the opposite colour, and one equal pair ends the search.",
+    "tests": "Whether you can explain that colours are forced, so a clash is proof of an odd cycle and not of a bad choice.",
+    "trap": "Starting only at node 0: in [[],[2,3],[1,3],[1,2]], the triangle is in another part and is missed."
+  },
+  "possible-bipartition": {
+    "relates": "It is Is Graph Bipartite after one extra step: turn the list of dislike pairs into an undirected graph on people 1 to n.",
+    "tests": "Whether you recognise two-colouring when the question speaks about people and groups and never mentions a graph.",
+    "trap": "Adding each dislike in one direction: [[1,4],[2,3],[3,4]] is a simple chain, but forward edges alone report a clash."
+  }
+}

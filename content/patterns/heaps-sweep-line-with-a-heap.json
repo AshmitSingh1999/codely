@@ -1,0 +1,27 @@
+{
+  "id": "heaps-sweep-line-with-a-heap",
+  "idea": "The best active item can only change where some interval starts or ends, so it is enough to look at those positions. Sweep them from left to right, and keep the items that have started in a max-heap ordered by value. Removing an item from the middle of a heap is slow, so do not do it: store the end position with each item and check only the top. If the top has ended, pop it and look again. An ended item below the top does no harm, because the item above it is at least as good, and it is checked if it ever reaches the top.",
+  "signals": [
+    "Overlapping intervals that each have a height, price or priority, and you need the best one at each position",
+    "An outline or profile made from overlapping shapes",
+    "For each query point, find the best (or smallest) interval that covers it"
+  ],
+  "not_when": [
+    "You need how many intervals are active, not which is best: add +1 and -1 at the edges and take a running sum.",
+    "The window has a fixed length: a monotonic deque gives the maximum in O(n).",
+    "Intervals arrive one at a time with questions in between: use a segment tree or an ordered map."
+  ],
+  "template": {
+    "python": "from heapq import heappush, heappop\n\ndef skyline(buildings):                    # [left, right, height]\n    buildings = sorted(buildings)\n    edges = sorted({x for left, right, _ in buildings for x in (left, right)})\n    heap = []                              # (-height, right): the tallest is on top\n    result = []\n    i = 0\n    for x in edges:\n        while i < len(buildings) and buildings[i][0] <= x:    # add what has started\n            left, right, height = buildings[i]\n            heappush(heap, (-height, right))\n            i += 1\n        while heap and heap[0][1] <= x:    # drop ended items, but only from the top\n            heappop(heap)\n        height = -heap[0][0] if heap else 0\n        if not result or result[-1][1] != height:\n            result.append([x, height])\n    return result\n",
+    "cpp": "vector<vector<int>> skyline(vector<vector<int>> buildings) {   // [left, right, height]\n    sort(buildings.begin(), buildings.end());\n    set<int> edges;\n    for (auto& b : buildings) {\n        edges.insert(b[0]);\n        edges.insert(b[1]);\n    }\n    priority_queue<pair<int, int>> heap;   // (height, right): the tallest is on top\n    vector<vector<int>> result;\n    size_t i = 0;\n    for (int x : edges) {\n        while (i < buildings.size() && buildings[i][0] <= x) {   // add what has started\n            heap.push({buildings[i][2], buildings[i][1]});\n            i++;\n        }\n        while (!heap.empty() && heap.top().second <= x)   // drop ended items, but only from the top\n            heap.pop();\n        int height = heap.empty() ? 0 : heap.top().first;\n        if (result.empty() || result.back()[1] != height)\n            result.push_back({x, height});\n    }\n    return result;\n}\n"
+  },
+  "template_notes": "Worked example: buildings [1, 5, 3] and [2, 4, 6], each as left, right, height. The edges are 1, 2, 4, 5. At 1 the top is height 3: output [1, 3]. At 2 push 6: output [2, 6]. At 4 the top has end 4, so pop it; height 3 is left: output [4, 3]. At 5 pop again; the heap is empty: output [5, 0]. What never varies at each position: add everything that has started, drop ended items from the top, read the top. What varies: the positions (edges or query points), the heap key (height, price, interval length) and the ending rule: use end <= x if the end is not included, and end < x if it is. Each item is pushed and popped at most once, so the total is O(n log n).",
+  "pitfalls": [
+    "Recording the height before all changes at the same x are applied: touching buildings then give extra or repeated points.",
+    "Outputting a point when the height did not change. Compare with the last recorded height.",
+    "Forgetting the height 0 when the heap is empty, so the gap between buildings is missing.",
+    "Sorting only the starts: the outline also changes at the ends."
+  ],
+  "base": "the-skyline-problem",
+  "relations": []
+}

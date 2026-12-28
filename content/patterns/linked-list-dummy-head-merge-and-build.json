@@ -1,0 +1,75 @@
+{
+  "id": "linked-list-dummy-head-merge-and-build",
+  "idea": "Building a list means always knowing its last node. A dummy node gives you a last node before any real one exists, so `tail.next = node; tail = node` works for the first node exactly as for the hundredth. The invariant is that everything from `dummy.next` to `tail` is final and correct, and you only decide what comes next. The same trick covers deletion: when the first node may disappear, the dummy stands in front of it, so every real node has a predecessor whose `next` you can change.",
+  "signals": [
+    "The result is a new list, or existing nodes in a new order",
+    "The first node might be deleted, replaced or is not known until you compare",
+    "Two lists are walked together: merge them, add them, zip them",
+    "Remove every node that matches a rule",
+    "Split one list into groups, then join the groups"
+  ],
+  "not_when": [
+    "The order must be turned around: reverse the links with prev and cur.",
+    "There are k sorted lists, not two: keep the dummy and tail, but choose the next node with a heap.",
+    "You need the middle, a cycle or the nth node from the end: fast and slow pointers. A dummy may still help if you then delete that node."
+  ],
+  "template": {
+    "python": "def merge(a, b):                    # build: append the right node each time\n    dummy = tail = ListNode()\n    while a and b:\n        if a.val <= b.val:          # <= keeps equal nodes in their old order\n            tail.next = a\n            a = a.next\n        else:\n            tail.next = b\n            b = b.next\n        tail = tail.next            # dummy.next .. tail is final\n    tail.next = a or b              # the rest is already linked and sorted\n    return dummy.next\n\ndef remove_if(head, bad):           # delete: change the predecessor's link\n    dummy = ListNode(0, head)\n    prev = dummy                    # last node that is certainly kept\n    while prev.next:\n        if bad(prev.next.val):\n            prev.next = prev.next.next   # do not move: check the new next too\n        else:\n            prev = prev.next\n    return dummy.next\n",
+    "cpp": "ListNode* merge(ListNode* a, ListNode* b) {  // build: append the right node each time\n    ListNode dummy;\n    ListNode* tail = &dummy;\n    while (a && b) {\n        if (a->val <= b->val) {     // <= keeps equal nodes in their old order\n            tail->next = a;\n            a = a->next;\n        } else {\n            tail->next = b;\n            b = b->next;\n        }\n        tail = tail->next;          // dummy.next .. tail is final\n    }\n    tail->next = a ? a : b;         // the rest is already linked and sorted\n    return dummy.next;\n}\n\nListNode* removeIf(ListNode* head, function<bool(int)> bad) {  // delete: change the predecessor's link\n    ListNode dummy(0, head);\n    ListNode* prev = &dummy;        // last node that is certainly kept\n    while (prev->next) {\n        if (bad(prev->next->val))\n            prev->next = prev->next->next;  // do not move: check the new next too\n        else\n            prev = prev->next;\n    }\n    return dummy.next;\n}\n"
+  },
+  "template_notes": "What varies: how you choose the next node (the smaller head, a digit sum with a carry, only nodes that pass a test) and how many tails you keep. Partition List keeps two dummies and joins the two lists at the end. What never varies: append at tail, move tail, return dummy.next. For deletion, `prev` moves only when the next node is kept. A dummy is needed only if the head can change: Remove Duplicates from Sorted List always keeps its first node, so it works without one.",
+  "pitfalls": [
+    "Returning dummy or the old head instead of dummy.next.",
+    "Leaving an old link on the final node. After Partition List or a split, the last node may still point into another part and create a cycle; set tail.next to null.",
+    "Moving prev after a deletion. The new next node is then never checked, so two bad nodes in a row leave one behind.",
+    "When adding numbers, stopping as soon as both lists end although the carry is still 1. Loop while a or b or carry."
+  ],
+  "base": "merge-two-sorted-lists",
+  "relations": [
+    {
+      "from": "merge-two-sorted-lists",
+      "to": "add-two-numbers",
+      "change": "append digit sum plus carry, not smaller node"
+    },
+    {
+      "from": "add-two-numbers",
+      "to": "add-two-numbers-ii",
+      "change": "stacks reverse the digits; prepend each result"
+    },
+    {
+      "from": "merge-two-sorted-lists",
+      "to": "partition-list",
+      "change": "reverse of merging: one input, two tails"
+    },
+    {
+      "from": "partition-list",
+      "to": "split-linked-list-in-parts",
+      "change": "cut by computed lengths, not by value"
+    },
+    {
+      "from": "merge-two-sorted-lists",
+      "to": "remove-linked-list-elements",
+      "change": "one input: link only nodes that pass"
+    },
+    {
+      "from": "remove-linked-list-elements",
+      "to": "remove-duplicates-from-sorted-list",
+      "change": "bad means equal to the last kept"
+    },
+    {
+      "from": "remove-duplicates-from-sorted-list",
+      "to": "remove-duplicates-from-sorted-list-ii",
+      "change": "drop the whole run, so head may go"
+    },
+    {
+      "from": "remove-linked-list-elements",
+      "to": "delete-node-in-a-linked-list",
+      "change": "no predecessor: copy next value, bypass next node"
+    },
+    {
+      "from": "remove-linked-list-elements",
+      "to": "merge-in-between-linked-lists",
+      "change": "bypass a range and splice another list in"
+    }
+  ]
+}

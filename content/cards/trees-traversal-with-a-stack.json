@@ -1,0 +1,17 @@
+{
+  "binary-tree-inorder-traversal": {
+    "relates": "It is the plainest use of the stack: slide left while pushing, pop when nothing is left of you, record, then turn right.",
+    "tests": "Whether you know what the stack means: ancestors whose left side is being explored and who are not yet recorded.",
+    "trap": "Looping only while the stack has nodes: on [1,null,2] it is empty after recording 1, so 2 is never visited."
+  },
+  "binary-tree-preorder-traversal": {
+    "relates": "It walks exactly like Binary Tree Inorder Traversal but records a node when it is pushed, not when it is popped.",
+    "tests": "Whether you understand that visiting order is separate from walking order, so one line moves and the rest stays.",
+    "trap": "In the shorter version that pops the root first, pushing left before right: [1,2,3] comes out as 1,3,2."
+  },
+  "binary-tree-postorder-traversal": {
+    "relates": "It adds one check to Binary Tree Inorder Traversal: a node may be popped only when its right side is empty or was just finished.",
+    "tests": "Whether you can tell a return from the left apart from a return from the right, using the last finished node.",
+    "trap": "Leaving out the last-visited check: on [1,null,2] node 1 sends you to 2 again and again, forever."
+  }
+}

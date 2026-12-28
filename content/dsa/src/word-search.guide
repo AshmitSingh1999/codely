@@ -1,0 +1,166 @@
+=== meta
+{"entry": "exist", "sample": [[["A", "B", "C"], ["B", "E", "D"], ["F", "A", "G"]], "ABCD"], "view": {"board": [["r", "c"], ["i", "j"], ["nr", "nc"]], "word": ["k"]}}
+=== summary
+Decide whether a word can be traced in a grid of letters. Start at any cell and move up, down, left or right for each next letter. The same cell may not be used twice in one trace.
+=== spot
+A path must match a sequence, and cells cannot be reused within that path. "Used" depends on the current path, not on the whole search, so a plain visited set is wrong. You mark, explore and unmark: backtracking on a grid.
+=== hints
+- Suppose you stand on a cell that matches the first letter. What smaller question do you now ask of the four neighbours?
+- Go deeper only while the letters match, and give up at the first difference. A cell used by a failed attempt must be available again for the next one.
+- From every cell, try to match the word starting at its first letter. If the cell does not hold the expected letter, fail. If it was the last letter, succeed. Otherwise hide the cell, try to match the rest from each neighbour, then put the letter back and report whether any neighbour succeeded.
+=== mistakes
+- Not restoring the cell after a failed attempt. Later paths then miss valid routes.
+- Keeping a global visited set, as in counting islands. A cell that failed in one path may be needed in another.
+- Checking for the end of the word only after stepping to another cell. A one-letter word in a 1 by 1 grid is then reported as missing.
+- Trying to store results by cell and position. The answer also depends on which cells are used, so this gives wrong results.
+=== followups
+- Many words on the same board (LC 212): put them in a trie and search for all of them in one traversal.
+- Make it faster in practice: stop early if the board has too few of some letter, and search for the reversed word when its first letter is rarer.
+- Return the path: keep the list of cells and copy it on success.
+- Cells may be reused: the state becomes only (cell, position), so DP over the word works.
+=== cases
+[[["A", "B", "C"], ["B", "E", "D"], ["F", "A", "G"]], "ABCD"] => true
+[[["A", "B", "C", "E"], ["S", "F", "C", "S"], ["A", "D", "E", "E"]], "SEE"] => true
+[[["A", "B", "C", "E"], ["S", "F", "C", "S"], ["A", "D", "E", "E"]], "ABCB"] => false
+[[["A"]], "A"] => true
+[[["A"]], "B"] => false
+[[["A", "A"]], "AAA"] => false
+[[["C", "A", "A"], ["A", "A", "A"], ["B", "C", "D"]], "AAB"] => true
+[[["A", "B"], ["C", "D"]], "ABDC"] => true
+=== gen
+```python
+def gen(rng):
+    m, n = rng.randint(1, 3), rng.randint(1, 4)
+    letters = rng.choice(["AB", "ABC"])
+    board = [[rng.choice(letters) for _ in range(n)] for _ in range(m)]
+    size = rng.randint(1, 6)
+    if rng.random() < 0.5:
+        return [board, "".join(rng.choice(letters) for _ in range(size))]
+    r, c = rng.randrange(m), rng.randrange(n)
+    path = [(r, c)]
+    while len(path) < size:
+        r, c = path[-1]
+        free = [(a, b) for a, b in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1))
+                if 0 <= a < m and 0 <= b < n and (a, b) not in path]
+        if not free:
+            break
+        path.append(rng.choice(free))
+    return [board, "".join(board[a][b] for a, b in path)]
+```
+=== approach | Walk every path, compare at the end | O(m·n·3ᴸ·L) | O(m·n + L²)
+Build every path of L different cells, spell out its letters, and compare only when it is complete. Each step has at most three new directions, because the previous cell is used. The waste is clear: a path with a wrong first letter is still followed to the end. The space is the used grid plus one partial word on each of the L levels.
+```python
+def exist(board, word):
+    m, n = len(board), len(board[0])  #@a
+    used = [[False] * n for _ in range(m)]  #@b
+
+    def walk(r, c, spelled):  #@c
+        if r < 0 or r == m or c < 0 or c == n or used[r][c]:  #@d
+            return False  #@e
+        spelled += board[r][c]  #@f
+        if len(spelled) == len(word):  #@g
+            return spelled == word  #@h
+        used[r][c] = True  #@i
+        found = False  #@j
+        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):  #@k
+            if walk(nr, nc, spelled):  #@l
+                found = True  #@m
+                break  #@n
+        used[r][c] = False  #@o
+        return found  #@p
+
+    for i in range(m):  #@q
+        for j in range(n):  #@r
+            if walk(i, j, ""):  #@s
+                return True  #@t
+    return False  #@u
+```
+```cpp
+class Solution {
+    static constexpr int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    vector<vector<bool>> used;
+
+    bool walk(vector<vector<char>>& board, const string& word, int r, int c, string spelled) {  //@c
+        int m = board.size(), n = board[0].size();
+        if (r < 0 || r == m || c < 0 || c == n || used[r][c])  //@d
+            return false;  //@e
+        spelled += board[r][c];  //@f
+        if (spelled.size() == word.size())  //@g
+            return spelled == word;  //@h
+        used[r][c] = true;  //@i
+        bool found = false;  //@j
+        for (auto [dr, dc] : DIRS) {  //@k
+            if (walk(board, word, r + dr, c + dc, spelled)) {  //@l
+                found = true;  //@m
+                break;  //@n
+            }
+        }
+        used[r][c] = false;  //@o
+        return found;  //@p
+    }
+
+public:
+    bool exist(vector<vector<char>>& board, string word) {
+        int m = board.size(), n = board[0].size();  //@a
+        used.assign(m, vector<bool>(n, false));  //@b
+        for (int i = 0; i < m; i++) {  //@q
+            for (int j = 0; j < n; j++) {  //@r
+                if (walk(board, word, i, j, ""))  //@s
+                    return true;  //@t
+            }
+        }
+        return false;  //@u
+    }
+};
+```
+=== approach | Backtracking that stops at the first mismatch | O(m·n·3ᴸ) | O(L)
+`match(r, c, k)` tells whether the word from position k can be traced starting at this cell. A wrong letter ends the attempt at once, which removes almost all of the work on normal boards; the exponential bound needs boards full of the same letter. While a cell is on the path it holds `#`, which matches no letter, so no separate grid is needed. The letter is put back before returning.
+```python
+def exist(board, word):
+    m, n = len(board), len(board[0])  #@a
+
+    def match(r, c, k):  #@b
+        if r < 0 or r == m or c < 0 or c == n or board[r][c] != word[k]:  #@c
+            return False  #@d
+        if k == len(word) - 1:  #@e
+            return True  #@f
+        board[r][c] = "#"  #@g
+        found = (match(r + 1, c, k + 1) or match(r - 1, c, k + 1)  #@h
+                 or match(r, c + 1, k + 1) or match(r, c - 1, k + 1))  #@i
+        board[r][c] = word[k]  #@j
+        return found  #@p
+
+    for i in range(m):  #@k
+        for j in range(n):  #@l
+            if match(i, j, 0):  #@m
+                return True  #@n
+    return False  #@o
+```
+```cpp
+class Solution {
+    bool match(vector<vector<char>>& board, const string& word, int r, int c, int k) {  //@b
+        int m = board.size(), n = board[0].size();
+        if (r < 0 || r == m || c < 0 || c == n || board[r][c] != word[k])  //@c
+            return false;  //@d
+        if (k == (int)word.size() - 1)  //@e
+            return true;  //@f
+        board[r][c] = '#';  //@g
+        bool found = match(board, word, r + 1, c, k + 1) || match(board, word, r - 1, c, k + 1)  //@h
+                  || match(board, word, r, c + 1, k + 1) || match(board, word, r, c - 1, k + 1);  //@i
+        board[r][c] = word[k];  //@j
+        return found;  //@p
+    }
+
+public:
+    bool exist(vector<vector<char>>& board, string word) {
+        int m = board.size(), n = board[0].size();  //@a
+        for (int i = 0; i < m; i++) {  //@k
+            for (int j = 0; j < n; j++) {  //@l
+                if (match(board, word, i, j, 0))  //@m
+                    return true;  //@n
+            }
+        }
+        return false;  //@o
+    }
+};
+```

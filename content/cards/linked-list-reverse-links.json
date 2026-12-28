@@ -1,0 +1,32 @@
+{
+ "reverse-linked-list": {
+  "relates": "Plainest form: walk the whole list once and turn each arrow around, with nothing to reconnect afterwards.",
+  "tests": "Whether you can keep three pointers straight, prev, current and next, and say what each one means after every step.",
+  "trap": "Returning the old head: after the loop it is the tail, so for 1, 2, 3 you return a list with only 1; return prev."
+ },
+ "reverse-linked-list-ii": {
+  "relates": "Applies Reverse Linked List only to positions left to right, then joins both ends of that part back to the rest.",
+  "tests": "Whether you know which two nodes to remember before reversing: the one before the range and the range's first node, its later tail.",
+  "trap": "Skipping the dummy node when left = 1: for [3, 5] with range 1 to 2 the old head 3 is returned, and the 5 is lost."
+ },
+ "swap-nodes-in-pairs": {
+  "relates": "Is Reverse Linked List II with a range of two nodes, repeated along the list, with each pair joined to the previous one.",
+  "tests": "Whether you can update links in the right order, and carry the previous pair's tail forward to the next swap.",
+  "trap": "Not relinking the previous pair's tail: in 1, 2, 3, 4 node 1 must point to 4, or the result becomes 2, 1, 3."
+ },
+ "reverse-nodes-in-k-group": {
+  "relates": "Extends Swap Nodes in Pairs from 2 nodes to k, and checks that k nodes remain before changing any link.",
+  "tests": "Whether you can manage the joins in O(1) space: end of the previous group, new first node, new last node, start of the rest.",
+  "trap": "Moving the group pointer to the k-th node: after reversal that node is first in its group; the old first node is the last."
+ },
+ "reverse-nodes-in-even-length-groups": {
+  "relates": "Joins groups as in Reverse Nodes in k-Group, but sizes grow 1, 2, 3 and so on, and only groups of even actual length are reversed.",
+  "tests": "Whether you count each group's real length before deciding, instead of trusting the planned size.",
+  "trap": "Judging the last group by its planned size: in 1, 2, 3, 4, 5 the third group has only 4, 5, so it is reversed."
+ },
+ "rotate-list": {
+  "relates": "Does not reverse anything, unlike Reverse Linked List; it joins the tail to the head and cuts the ring after n - k nodes.",
+  "tests": "Whether you see that a rotation changes only two links and the head, once you know the length.",
+  "trap": "Not reducing k first: for 0, 1, 2 with k = 4 only one step is needed, so use k % n, after checking for an empty list."
+ }
+}

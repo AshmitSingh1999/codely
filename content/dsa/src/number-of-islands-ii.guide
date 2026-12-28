@@ -1,0 +1,179 @@
+=== meta
+{"entry": "numIslands2", "sample": [2, 3, [[0, 0], [0, 2], [0, 1], [1, 1]]], "view": {"parent": ["x", "here", "a", "b"], "size": ["a", "b"], "land": [["r", "c"]]}}
+=== summary
+An m × n grid starts as all water. Cells turn into land one at a time, in a given order. After each addition, report how many islands there are, where land cells touching up, down, left or right belong to one island. The same cell may be listed twice.
+=== spot
+The component count is needed after every addition, and land is only ever added. Connections that grow but never shrink, queried live, call for union-find: update the count instead of recounting.
+=== hints
+- Compare the grid just before and just after one cell becomes land. Which islands can possibly be affected?
+- Only the new cell and its four neighbours matter. First count the cell as a new island of its own. Then each neighbouring island it touches, if not already joined to it, reduces the count by one.
+- Number the cells r * n + c and keep a union-find in which water has no parent. For each new land cell, add one to the count, then for each land neighbour compare roots; merge and subtract one when they differ. Skip a cell that is already land. Record the count after every position.
+=== mistakes
+- Ignoring repeated positions. Resetting the cell's parent detaches it from its island, and the count goes up wrongly.
+- Subtracting one per land neighbour without comparing roots. Two neighbours may already be parts of the same island.
+- Computing the cell number as `r * m + c`. The multiplier is the number of columns, n.
+=== followups
+- Cells can also sink back to water: union-find cannot split a group. If all events are known in advance, and cells only sink, process them in reverse.
+- The grid is huge but few cells are added: store parents in a hash map keyed by cell, so space is O(positions) instead of O(m * n).
+- Report the largest island after each addition: keep a running maximum of `size[root]`, since sizes only grow.
+=== cases
+[3, 3, [[0, 0], [0, 1], [1, 2], [2, 1]]] => [1, 1, 2, 3]
+[1, 1, [[0, 0]]] => [1]
+[1, 3, [[0, 0], [0, 2], [0, 0], [0, 1]]] => [1, 2, 2, 1]
+[3, 3, [[0, 1], [1, 0], [1, 2], [2, 1], [1, 1]]] => [1, 2, 3, 4, 1]
+[2, 2, [[0, 0], [0, 1], [1, 0], [1, 1]]] => [1, 1, 1, 1]
+=== gen
+```python
+def gen(rng):
+    m, n = rng.randint(1, 4), rng.randint(1, 5)
+    k = rng.randint(1, m * n + 2)
+    return [m, n, [[rng.randrange(m), rng.randrange(n)] for _ in range(k)]]
+```
+=== approach | Brute force: recount after every addition | O(p · m · n) for p positions | O(m · n)
+Place the land, then run the ordinary Number of Islands flood fill on the entire grid. It repeats almost identical work each time.
+```python
+def numIslands2(m, n, positions):
+    land = [[0] * n for _ in range(m)]  #@a
+
+    def count_islands():  #@b
+        seen = [[False] * n for _ in range(m)]  #@c
+        count = 0  #@d
+        for i in range(m):  #@e
+            for j in range(n):  #@f
+                if land[i][j] and not seen[i][j]:  #@g
+                    count += 1  #@h
+                    seen[i][j] = True  #@i
+                    stack = [(i, j)]  #@j
+                    while stack:  #@k
+                        r, c = stack.pop()  #@l
+                        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):  #@m
+                            if 0 <= nr < m and 0 <= nc < n and land[nr][nc] and not seen[nr][nc]:  #@n
+                                seen[nr][nc] = True  #@o
+                                stack.append((nr, nc))  #@p
+        return count  #@q
+
+    result = []  #@r
+    for row, col in positions:  #@s
+        land[row][col] = 1  #@t
+        result.append(count_islands())  #@u
+    return result  #@v
+```
+```cpp
+class Solution {
+    vector<vector<int>> land;
+
+    int countIslands(int m, int n) {  //@b
+        vector<vector<bool>> seen(m, vector<bool>(n, false));  //@c
+        int count = 0;  //@d
+        for (int i = 0; i < m; i++) {  //@e
+            for (int j = 0; j < n; j++) {  //@f
+                if (land[i][j] && !seen[i][j]) {  //@g
+                    count++;  //@h
+                    seen[i][j] = true;  //@i
+                    vector<pair<int, int>> stack = {{i, j}};  //@j
+                    while (!stack.empty()) {  //@k
+                        auto [r, c] = stack.back();  //@l
+                        stack.pop_back();  //@l
+                        int next[4][2] = {{r + 1, c}, {r - 1, c}, {r, c + 1}, {r, c - 1}};  //@m
+                        for (auto& cell : next) {  //@m
+                            int nr = cell[0], nc = cell[1];  //@m
+                            if (nr >= 0 && nr < m && nc >= 0 && nc < n && land[nr][nc] && !seen[nr][nc]) {  //@n
+                                seen[nr][nc] = true;  //@o
+                                stack.push_back({nr, nc});  //@p
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return count;  //@q
+    }
+public:
+    vector<int> numIslands2(int m, int n, vector<vector<int>>& positions) {
+        land.assign(m, vector<int>(n, 0));  //@a
+        vector<int> result;  //@r
+        for (auto& position : positions) {  //@s
+            int row = position[0], col = position[1];  //@s
+            land[row][col] = 1;  //@t
+            result.push_back(countIslands(m, n));  //@u
+        }
+        return result;  //@v
+    }
+};
+```
+=== approach | Union-find updated in place | O(m · n + p · α(m · n)) | O(m · n)
+Each addition touches at most four neighbours, so adjust the count by what actually changed: plus one for the new cell, minus one for each merge. The m · n part is only for creating the arrays. In `parent`, -1 means water, so the array also serves as the grid.
+```python
+def numIslands2(m, n, positions):
+    parent = [-1] * (m * n)  #@a
+    size = [1] * (m * n)  #@b
+
+    def find(x):  #@c
+        while parent[x] != x:  #@d
+            parent[x] = parent[parent[x]]  #@e
+            x = parent[x]  #@f
+        return x  #@g
+
+    count = 0  #@h
+    result = []  #@i
+    for r, c in positions:  #@j
+        here = r * n + c  #@k
+        if parent[here] == -1:  #@l
+            parent[here] = here  #@m
+            count += 1  #@n
+            for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):  #@o
+                if 0 <= nr < m and 0 <= nc < n and parent[nr * n + nc] != -1:  #@p
+                    a, b = find(here), find(nr * n + nc)  #@q
+                    if a != b:  #@r
+                        if size[a] < size[b]:  #@s
+                            a, b = b, a  #@t
+                        parent[b] = a  #@u
+                        size[a] += size[b]  #@v
+                        count -= 1  #@w
+        result.append(count)  #@x
+    return result  #@y
+```
+```cpp
+class Solution {
+    vector<int> parent, size;
+
+    int find(int x) {  //@c
+        while (parent[x] != x) {  //@d
+            parent[x] = parent[parent[x]];  //@e
+            x = parent[x];  //@f
+        }
+        return x;  //@g
+    }
+public:
+    vector<int> numIslands2(int m, int n, vector<vector<int>>& positions) {
+        parent.assign(m * n, -1);  //@a
+        size.assign(m * n, 1);  //@b
+        int count = 0;  //@h
+        vector<int> result;  //@i
+        for (auto& position : positions) {  //@j
+            int r = position[0], c = position[1];  //@j
+            int here = r * n + c;  //@k
+            if (parent[here] == -1) {  //@l
+                parent[here] = here;  //@m
+                count++;  //@n
+                int next[4][2] = {{r + 1, c}, {r - 1, c}, {r, c + 1}, {r, c - 1}};  //@o
+                for (auto& cell : next) {  //@o
+                    int nr = cell[0], nc = cell[1];  //@o
+                    if (nr >= 0 && nr < m && nc >= 0 && nc < n && parent[nr * n + nc] != -1) {  //@p
+                        int a = find(here), b = find(nr * n + nc);  //@q
+                        if (a != b) {  //@r
+                            if (size[a] < size[b])  //@s
+                                swap(a, b);  //@t
+                            parent[b] = a;  //@u
+                            size[a] += size[b];  //@v
+                            count--;  //@w
+                        }
+                    }
+                }
+            }
+            result.push_back(count);  //@x
+        }
+        return result;  //@y
+    }
+};
+```

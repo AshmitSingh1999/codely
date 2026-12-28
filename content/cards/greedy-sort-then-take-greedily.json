@@ -1,0 +1,52 @@
+{
+  "assign-cookies": {
+    "relates": "It is the plainest form: sort both sides and give each child, from least greedy up, the smallest cookie that is enough.",
+    "tests": "Whether you can state the swap argument for a rule that already feels obvious.",
+    "trap": "Giving out large cookies first to the least greedy children: needs [1,2] and sizes [1,2] then satisfy only one child."
+  },
+  "advantage-shuffle": {
+    "relates": "It matches two sorted lists like Assign Cookies, but every value must be placed, so one that cannot win is spent on the strongest rival.",
+    "tests": "Whether you use a sure loss well, because wasting your weakest value on the strongest opponent costs nothing.",
+    "trap": "Returning the matching in sorted order: the result must line up with the original positions of nums2, such as [1,10,4,11]."
+  },
+  "maximum-number-of-events-that-can-be-attended": {
+    "relates": "It serves the most urgent first like Assign Cookies, but options open and expire by day, so a heap of end days replaces the pointer.",
+    "tests": "Whether you separate the two orders: events enter by start day and are chosen by end day.",
+    "trap": "Attending events in start order alone: with [1,3] and [1,1], choosing [1,3] on day 1 loses the other."
+  },
+  "two-city-scheduling": {
+    "relates": "It commits in sorted order like Assign Cookies, but the key is the difference between the two costs, and exactly half go to A.",
+    "tests": "Whether you find that the comparison is what a choice saves, not what it costs.",
+    "trap": "Sorting by the price of city A: [1,2] and [10,100] then cost 101 instead of 12."
+  },
+  "queue-reconstruction-by-height": {
+    "relates": "It depends on the right sort key like Two City Scheduling: place the tallest first, so later, shorter people never disturb the counts.",
+    "tests": "Whether you find an order in which each insertion at index k is final.",
+    "trap": "Not sorting equal heights by k: [7,1] would be inserted before [7,0], at index 1 of an empty queue."
+  },
+  "array-partition": {
+    "relates": "It is simpler than Assign Cookies: one sorted list, where neighbours form pairs and every second value is added.",
+    "tests": "Whether you can argue that the smallest value is always lost, so it should waste the next smallest and nothing bigger.",
+    "trap": "Pairing the smallest with the largest: [1,4,3,2] gives 1 + 2 = 3 instead of the best sum, 4."
+  },
+  "minimum-absolute-difference": {
+    "relates": "It uses sorted neighbours like Array Partition, but nothing is chosen or used up: it is a sort and a scan, not a greedy.",
+    "tests": "Whether you know why the closest pair must be adjacent after sorting, which removes the O(n^2) comparison.",
+    "trap": "Not clearing the result when a smaller gap appears: in [1,5,7,8], the pair [1,5] must not remain in the output."
+  },
+  "minimum-difference-between-highest-and-lowest-of-k-scores": {
+    "relates": "It widens the neighbour scan of Minimum Absolute Difference: compare values k - 1 places apart; really a fixed-size window, not a greedy.",
+    "tests": "Whether you see that the best k scores are always next to each other in sorted order.",
+    "trap": "Comparing nums[i + k] with nums[i]: on [9,4,1,7] with k = 2 it returns 5 instead of 2."
+  },
+  "largest-perimeter-triangle": {
+    "relates": "It scans fixed windows like Minimum Difference Between Highest and Lowest of K Scores, with size three, from the largest, until a + b > c.",
+    "tests": "Whether you see that for a given longest side, the two values just below it are the best possible partners.",
+    "trap": "Testing only the three largest: [2,3,3,4,20] fails there, but 3, 3, 4 gives a perimeter of 10."
+  },
+  "maximum-product-of-three-numbers": {
+    "relates": "It reads the answer from sorted ends like Largest Perimeter Triangle, but only two triples can win: top three, or lowest two with the largest.",
+    "tests": "Whether you remember signs, and can then replace the sort by five tracked values in O(n).",
+    "trap": "Multiplying only the three largest: [-10,-10,1,2,3] gives 6, but -10 * -10 * 3 is 300."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "binary-search-partition-two-sorted-arrays",
+  "idea": "Merging both arrays to reach the middle is O(m + n), but the median only depends on where the merged list is cut in half. If the left half takes i items from a, it must take exactly half - i items from b, so there is only one number to find. The cut is right when everything on the left is at most everything on the right; since both arrays are sorted, that is just two checks across the cut. If a's left end is larger than b's right end, i is too big, and any larger i is also too big, so you can discard that side. That is why binary search works.",
+  "signals": [
+    "Median of two sorted arrays with a required time of O(log(m + n))",
+    "The k-th smallest element of two sorted arrays",
+    "Two sorted inputs, and the answer depends only on how they split"
+  ],
+  "not_when": [
+    "O(m + n) is fast enough: merge with two pointers and stop at the middle.",
+    "There are many sorted lists: use a heap to merge them, or binary search on the value.",
+    "Numbers arrive in a stream: keep two heaps, one for each half."
+  ],
+  "template": {
+    "python": "def median(a, b):                          # at least one array is not empty\n    if len(a) > len(b):\n        a, b = b, a                        # search the shorter one\n    m, n = len(a), len(b)\n    half = (m + n + 1) // 2                # size of the left half\n    lo, hi = 0, m\n    while True:\n        i = (lo + hi) // 2                 # a gives i items to the left half\n        j = half - i                       # b must give the rest\n        a_left = a[i - 1] if i > 0 else float(\"-inf\")\n        a_right = a[i] if i < m else float(\"inf\")\n        b_left = b[j - 1] if j > 0 else float(\"-inf\")\n        b_right = b[j] if j < n else float(\"inf\")\n        if a_left > b_right:               # a gave too many\n            hi = i - 1\n        elif b_left > a_right:             # a gave too few\n            lo = i + 1\n        elif (m + n) % 2:\n            return float(max(a_left, b_left))\n        else:\n            return (max(a_left, b_left) + min(a_right, b_right)) / 2\n",
+    "cpp": "double median(vector<int>& a, vector<int>& b) {   // at least one array is not empty\n    if (a.size() > b.size()) return median(b, a);   // search the shorter one\n    int m = a.size(), n = b.size();\n    int half = (m + n + 1) / 2;            // size of the left half\n    int lo = 0, hi = m;\n    while (true) {\n        int i = (lo + hi) / 2;             // a gives i items to the left half\n        int j = half - i;                  // b must give the rest\n        int aLeft = i > 0 ? a[i - 1] : INT_MIN;\n        int aRight = i < m ? a[i] : INT_MAX;\n        int bLeft = j > 0 ? b[j - 1] : INT_MIN;\n        int bRight = j < n ? b[j] : INT_MAX;\n        if (aLeft > bRight)                // a gave too many\n            hi = i - 1;\n        else if (bLeft > aRight)           // a gave too few\n            lo = i + 1;\n        else if ((m + n) % 2)\n            return max(aLeft, bLeft);\n        else\n            return ((double)max(aLeft, bLeft) + min(aRight, bRight)) / 2;\n    }\n}\n"
+  },
+  "template_notes": "Worked example: a = [5, 6], b = [1, 2, 3]. There are 5 items, so the left half has 3. Try i = 1, j = 2: the left ends are 5 and 2, the right ends are 6 and 3. 5 > 3, so a gave too many; move left. Try i = 0, j = 3: the left half is {1, 2, 3}, and a has no left end, so it counts as minus infinity. Both checks pass and the median is 3. What never varies: search the shorter array, set j = half - i, compare across the cut, and use infinities for an empty side. What varies is the size of the left half: use k instead of (m + n + 1) // 2 to get the k-th item, which is then max(a_left, b_left). For that, i must also stay between max(0, k - n) and min(k, m).",
+  "pitfalls": [
+    "Searching the longer array: j = half - i can become negative or go past the end.",
+    "Mixing up 'number of items taken' and 'index'. i counts items, so it runs from 0 to m, both included.",
+    "No infinities for an empty side: a[i - 1] at i = 0 reads the last element in Python and is out of bounds in C++.",
+    "For an even total in C++, a_left + b_left can overflow an int; divide as a double."
+  ],
+  "base": "median-of-two-sorted-arrays",
+  "relations": []
+}

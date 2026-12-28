@@ -1,0 +1,44 @@
+{
+  "id": "segment-tree-point-update-range-query",
+  "idea": "A plain array updates in O(1) but sums a range in O(n); prefix sums do the opposite. A segment tree balances the two by storing the answer for blocks of 1, 2, 4, 8 and more elements. Each element is in only about log n blocks, so an update repairs only those. Any range can be cut into about 2 log n whole blocks, so a query joins only those. This works for any operation where the answer for a block can be made from the answers of its two halves, such as sum, min or max. A Fenwick tree is a shorter form for sums: a range is the difference of two prefixes, so it needs an operation that can be undone.",
+  "signals": [
+    "Values change between range sum or range max queries",
+    "For each element, count the earlier elements that are smaller or larger",
+    "A DP transition takes the best over a range of values, such as the last k values",
+    "n and the number of queries are both about 10^5"
+  ],
+  "not_when": [
+    "The array never changes: use prefix sums for sums, or a sparse table for min and max.",
+    "An update changes a whole range: use lazy propagation, or a difference array if all updates come before all queries.",
+    "The range is a window that only slides forwards: use a running sum or a monotonic deque."
+  ],
+  "template": {
+    "python": "class Fenwick:                             # sums, positions 1..n\n    def __init__(self, n):\n        self.t = [0] * (n + 1)\n\n    def add(self, i, delta):\n        while i < len(self.t):\n            self.t[i] += delta\n            i += i & -i                    # next block that contains i\n\n    def prefix(self, i):                   # sum of 1..i; range l..r: prefix(r) - prefix(l - 1)\n        total = 0\n        while i > 0:\n            total += self.t[i]\n            i -= i & -i                    # the block just before this one\n        return total\n\nclass MaxTree:                             # max, positions 0..n-1, values >= 0\n    def __init__(self, n):\n        self.n = n\n        self.t = [0] * (2 * n)             # leaves are t[n..2n-1]; parent of i is i // 2\n\n    def set(self, i, value):\n        i += self.n\n        self.t[i] = value\n        while i > 1:\n            i //= 2\n            self.t[i] = max(self.t[2 * i], self.t[2 * i + 1])\n\n    def query(self, l, r):                 # max over l <= i < r\n        best = 0\n        l += self.n\n        r += self.n\n        while l < r:\n            if l & 1:                      # l is a right child: take it, step past it\n                best = max(best, self.t[l])\n                l += 1\n            if r & 1:                      # r is not included: take the one before it\n                r -= 1\n                best = max(best, self.t[r])\n            l //= 2\n            r //= 2\n        return best\n",
+    "cpp": "class Fenwick {                            // sums, positions 1..n\n    vector<int> t;\n\npublic:\n    Fenwick(int n) : t(n + 1, 0) {}\n\n    void add(int i, int delta) {\n        while (i < (int)t.size()) {\n            t[i] += delta;\n            i += i & -i;                   // next block that contains i\n        }\n    }\n\n    int prefix(int i) {                    // sum of 1..i; range l..r: prefix(r) - prefix(l - 1)\n        int total = 0;\n        while (i > 0) {\n            total += t[i];\n            i -= i & -i;                   // the block just before this one\n        }\n        return total;\n    }\n};\n\nclass MaxTree {                            // max, positions 0..n-1, values >= 0\n    int n;\n    vector<int> t;                         // leaves are t[n..2n-1]; parent of i is i / 2\n\npublic:\n    MaxTree(int n) : n(n), t(2 * n, 0) {}\n\n    void set(int i, int value) {\n        i += n;\n        t[i] = value;\n        while (i > 1) {\n            i /= 2;\n            t[i] = max(t[2 * i], t[2 * i + 1]);\n        }\n    }\n\n    int query(int l, int r) {              // max over l <= i < r\n        int best = 0;\n        l += n;\n        r += n;\n        while (l < r) {\n            if (l & 1) {                   // l is a right child: take it, step past it\n                best = max(best, t[l]);\n                l++;\n            }\n            if (r & 1) {                   // r is not included: take the one before it\n                r--;\n                best = max(best, t[r]);\n            }\n            l /= 2;\n            r /= 2;\n        }\n        return best;\n    }\n};\n"
+  },
+  "template_notes": "Worked example (Fenwick): t[i] covers the last (i & -i) positions up to i. The sum of the first 6 is t[6] (positions 5-6) + t[4] (positions 1-4), because 6 - 2 = 4 and 4 - 4 = 0. An update at 5 repairs t[5], t[6], t[8]. What varies first is the operation: sum, or max as in the second class. The bigger change is what the index means. In the base question it is a position in the array. In the others it is a value (compressed if it is large): process elements in a helpful order, and the tree then holds only the ones allowed so far. So 'how many earlier elements are smaller' is a prefix sum over values, and 'best chain that ends in [x - k, x - 1]' is a range max over values.",
+  "pitfalls": [
+    "Fenwick trees are 1-indexed: at i = 0, i & -i is 0 and the update loop never ends.",
+    "Adding the new value when the question says to set it: add new - old, so keep the current array too.",
+    "Using a Fenwick tree for a general range max: a max cannot be subtracted. It works only for prefix max with values that never go down.",
+    "Large or negative values used as an index: compress them to ranks first."
+  ],
+  "base": "range-sum-query-mutable",
+  "relations": [
+    {
+      "from": "range-sum-query-mutable",
+      "to": "create-sorted-array-through-instructions",
+      "change": "index by value; count earlier smaller and larger"
+    },
+    {
+      "from": "create-sorted-array-through-instructions",
+      "to": "longest-increasing-subsequence-ii",
+      "change": "store best length; max over [x-k, x-1]"
+    },
+    {
+      "from": "longest-increasing-subsequence-ii",
+      "to": "maximum-sum-queries",
+      "change": "sort queries offline; suffix max of x+y"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "reconstruct-itinerary": {
+    "relates": "The only question here, it is the plain directed form: tickets are edges, JFK is the start, and ties go to the smallest name.",
+    "tests": "Whether you recognise 'use every ticket once' as an edge problem, and can explain why writing nodes late is correct.",
+    "trap": "Always flying to the smallest airport: with JFK to KUL, JFK to NRT, NRT to JFK, the greedy walk stops at KUL."
+  }
+}

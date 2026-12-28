@@ -1,0 +1,54 @@
+{
+  "id": "intervals-sort-by-start-merge-overlaps",
+  "idea": "Sort the intervals by start and keep one current merged interval. If the next one starts at or before the current end, they overlap, so extend the end to the larger of the two. If it starts after the current end, the current interval is finished for good: every later interval starts even further right, so nothing can touch it again. That is why comparing with only the last merged interval is enough, and why one pass after sorting gives the correct answer.",
+  "signals": [
+    "Merge, combine, or simplify a list of ranges",
+    "Insert a range or booking into existing ranges",
+    "Find the gaps or free time between busy ranges",
+    "Find the common parts of two sorted lists of ranges"
+  ],
+  "not_when": [
+    "You need to know how many ranges are active at once: use a sweep line or a min-heap of end times.",
+    "You want to keep the most ranges without overlap: sort by end and be greedy.",
+    "Each range has a profit and you want the best total: use weighted interval scheduling."
+  ],
+  "template": {
+    "python": "def merge(intervals):\n    intervals = sorted(intervals)                # by start\n    merged = []\n    for start, end in intervals:\n        if merged and start <= merged[-1][1]:    # overlap; use < if touching does not count\n            merged[-1][1] = max(merged[-1][1], end)\n        else:\n            merged.append([start, end])          # nothing later can touch the previous one\n    return merged\n\ndef insert(intervals, new):                # already sorted and separate: O(n), no sort\n    start, end = new\n    before, after = [], []\n    for s, e in intervals:\n        if e < start:\n            before.append([s, e])                # completely left of the new one\n        elif s > end:\n            after.append([s, e])                 # completely right of the new one\n        else:\n            start, end = min(start, s), max(end, e)   # overlap: absorb it\n    return before + [[start, end]] + after\n",
+    "cpp": "vector<vector<int>> merge(vector<vector<int>> intervals) {\n    sort(intervals.begin(), intervals.end());    // by start\n    vector<vector<int>> merged;\n    for (auto& cur : intervals) {\n        int start = cur[0], end = cur[1];\n        if (!merged.empty() && start <= merged.back()[1])  // overlap; use < if touching does not count\n            merged.back()[1] = max(merged.back()[1], end);\n        else\n            merged.push_back({start, end});      // nothing later can touch the previous one\n    }\n    return merged;\n}\n\nvector<vector<int>> insertInterval(vector<vector<int>>& intervals, vector<int>& added) {  // already sorted and separate: O(n), no sort\n    int start = added[0], end = added[1];\n    vector<vector<int>> result, after;           // result begins as the \"before\" part\n    for (auto& cur : intervals) {\n        int s = cur[0], e = cur[1];\n        if (e < start) {\n            result.push_back({s, e});            // completely left of the new one\n        } else if (s > end) {\n            after.push_back({s, e});             // completely right of the new one\n        } else {\n            start = min(start, s);               // overlap: absorb it\n            end = max(end, e);\n        }\n    }\n    result.push_back({start, end});\n    result.insert(result.end(), after.begin(), after.end());\n    return result;\n}\n"
+  },
+  "template_notes": "What varies: whether touching ranges overlap (<= or <), and what you do on an overlap: extend, reject, or output the common part. What never varies: work in order of start, and use one overlap test. Two closed ranges overlap when each starts at or before the other ends; their common part is [max(starts), min(ends)]. With two sorted lists, use one pointer per list and advance the one that ends first, because it cannot meet anything further right. When ranges arrive one by one, keep them sorted and check only the neighbours of the new one.",
+  "pitfalls": [
+    "Writing the end as the new end instead of the larger end: [1, 10] followed by [2, 3] must stay [1, 10].",
+    "Not checking whether touching counts. Merge Intervals joins [1, 4] and [4, 5]; My Calendar uses half-open ranges, so [10, 20) and [20, 30) do not clash.",
+    "Changing the caller's input: storing the original inner lists in the result and then editing their ends modifies them.",
+    "Checking only the last booking in My Calendar I: bookings arrive in any order, so look at both the previous and the next neighbour."
+  ],
+  "base": "merge-intervals",
+  "relations": [
+    {
+      "from": "merge-intervals",
+      "to": "insert-interval",
+      "change": "already sorted; only one new interval absorbs others"
+    },
+    {
+      "from": "insert-interval",
+      "to": "my-calendar-i",
+      "change": "reject on any overlap instead of absorbing"
+    },
+    {
+      "from": "my-calendar-i",
+      "to": "my-calendar-ii",
+      "change": "store double-booked parts; reject overlaps with those"
+    },
+    {
+      "from": "merge-intervals",
+      "to": "interval-list-intersections",
+      "change": "two pointers; output max start, min end"
+    },
+    {
+      "from": "merge-intervals",
+      "to": "employee-free-time",
+      "change": "merge everyone's shifts; output the gaps between"
+    }
+  ]
+}

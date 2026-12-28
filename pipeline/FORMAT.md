@@ -58,6 +58,19 @@ Never weaken a test to make a guide pass. If the gate disagrees with you, find o
 lists. Each question appears exactly once as `to` (except the base). Hang a question off the one it most directly modifies.
 Check with `backend/.venv/bin/python pipeline/verify_lessons.py`.
 
+## 2b. Question cards for the map: `content/cards/<pattern-id>.json`
+
+```
+{"<question-id>": {"relates": "...", "tests": "...", "trap": "..."}}
+```
+One entry for every question that `pipeline/related.py <pattern-id>` lists. Each value is one plain sentence of 6 to 28 words.
+- `relates`: how its solution builds on its parent in the lesson's `relations`: what is kept and what is different, naming the parent question.
+  For the base question: why it is the plainest form of the pattern.
+- `tests`: what an interviewer learns from it, meaning the specific skill or insight it separates people on. Never claim how often or where it is asked.
+- `trap`: the concrete mistake people make on this question, with the input or line where it bites.
+All three must be specific to that question: a sentence that would also fit its neighbour is not good enough.
+Check with `backend/.venv/bin/python pipeline/verify_cards.py [pattern-id ...]`.
+
 ## 3. Design content: `content/hld/<id>.md`, `content/lld/<id>.md`
 
 Markdown. First line `# Title`. Diagrams as ```mermaid fences. Every file ends with `## Rubric` (5-8 `- ` bullets, each a thing an

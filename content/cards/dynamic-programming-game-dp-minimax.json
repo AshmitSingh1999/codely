@@ -1,0 +1,22 @@
+{
+  "predict-the-winner": {
+    "relates": "It is the plainest form: two ends, one number per turn, and the state (i, j) holds the lead of the player to move.",
+    "tests": "Whether you store the lead instead of two scores, so one max with a minus sign covers both players.",
+    "trap": "Returning lead > 0: a tie counts as a win for player one, so [1, 1] must be true."
+  },
+  "stone-game": {
+    "relates": "It has Predict the Winner's moves, but an even number of piles and an odd total let the first player always win.",
+    "tests": "Whether you can prove the result by colouring piles odd and even, and still write the dp if the rules change.",
+    "trap": "Taking the larger end greedily: in [3, 9, 1, 2], taking 3 uncovers the 9, and the first player then loses."
+  },
+  "stone-game-iii": {
+    "relates": "It keeps Predict the Winner's lead, but all moves are at the front, so one index is enough.",
+    "tests": "Whether you shrink the state to a suffix, and read all three results, Alice, Bob or Tie, from one number.",
+    "trap": "Starting the best lead at 0: for [-1] Alice must still take the stone, so her lead is -1 and Bob wins."
+  },
+  "stone-game-ii": {
+    "relates": "It takes piles from the front like Stone Game III, but the limit 2M depends on earlier moves, so the state is (i, M).",
+    "tests": "Whether you spot which part of the history matters, and use suffix sums to get the stones that remain in O(1).",
+    "trap": "Passing X instead of max(M, X) to the next state: taking only a few piles never lowers M."
+  }
+}

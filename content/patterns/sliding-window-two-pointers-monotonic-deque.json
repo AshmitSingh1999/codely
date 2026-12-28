@@ -1,0 +1,49 @@
+{
+  "id": "sliding-window-two-pointers-monotonic-deque",
+  "idea": "When a new value arrives that is at least as large as an older one, the older one can never be the window's maximum again: it is not larger, and it leaves earlier. So throw it away. What remains is a deque of candidates with falling values, and its front is always the current maximum. Items leave at the back when beaten and at the front when too old, and since each index enters and leaves at most once, the whole scan is O(n).",
+  "signals": [
+    "Maximum or minimum of every window as it slides",
+    "A window rule on the spread, such as max - min <= limit",
+    "A DP where dp[i] takes the best of the previous k values",
+    "Shortest subarray with a sum of at least k when negatives are allowed"
+  ],
+  "not_when": [
+    "Sums or counts over the window: they can be undone when an item leaves, so a plain sliding window is enough.",
+    "The next greater element for each item, with no window: a monotonic stack does it, as nothing expires.",
+    "The k-th largest or the median of a window: use two heaps or an ordered set."
+  ],
+  "template": {
+    "python": "def window_max(a, k):\n    dq = deque()                           # indexes; their values fall front to back\n    out = []\n    for r in range(len(a)):\n        while dq and a[dq[-1]] <= a[r]:\n            dq.pop()                       # older and not larger: never the max again\n        dq.append(r)\n        if dq[0] <= r - k:\n            dq.popleft()                   # the front is outside the window\n        if r >= k - 1:\n            out.append(a[dq[0]])\n    return out\n\ndef best_jump_score(a, k):                 # dp[i] = a[i] + best of the last k dp values\n    dp = [0] * len(a)\n    dp[0] = a[0]\n    dq = deque([0])\n    for i in range(1, len(a)):\n        if dq[0] < i - k:\n            dq.popleft()                   # expire first: i may come from i-k..i-1\n        dp[i] = a[i] + dp[dq[0]]\n        while dq and dp[dq[-1]] <= dp[i]:\n            dq.pop()\n        dq.append(i)\n    return dp[-1]\n\ndef shortest_subarray(a, target):          # sum >= target, negatives allowed\n    pre = [0] * (len(a) + 1)\n    for i in range(len(a)):\n        pre[i + 1] = pre[i] + a[i]\n    best = inf\n    dq = deque()                           # start points; their prefix sums rise\n    for r in range(len(pre)):\n        while dq and pre[r] - pre[dq[0]] >= target:\n            best = min(best, r - dq.popleft())    # later ends are only longer\n        while dq and pre[dq[-1]] >= pre[r]:\n            dq.pop()                       # r is a later and lower start: better\n        dq.append(r)\n    return best if best < inf else -1\n",
+    "cpp": "vector<int> windowMax(const vector<int>& a, int k) {\n    deque<int> dq;                         // indexes; their values fall front to back\n    vector<int> out;\n    for (int r = 0; r < (int)a.size(); r++) {\n        while (!dq.empty() && a[dq.back()] <= a[r])\n            dq.pop_back();                 // older and not larger: never the max again\n        dq.push_back(r);\n        if (dq.front() <= r - k)\n            dq.pop_front();                // the front is outside the window\n        if (r >= k - 1)\n            out.push_back(a[dq.front()]);\n    }\n    return out;\n}\n\nint bestJumpScore(const vector<int>& a, int k) {  // dp[i] = a[i] + best of last k dp\n    int n = a.size();\n    vector<int> dp(n);\n    dp[0] = a[0];\n    deque<int> dq{0};\n    for (int i = 1; i < n; i++) {\n        if (dq.front() < i - k)\n            dq.pop_front();                // expire first: i may come from i-k..i-1\n        dp[i] = a[i] + dp[dq.front()];\n        while (!dq.empty() && dp[dq.back()] <= dp[i])\n            dq.pop_back();\n        dq.push_back(i);\n    }\n    return dp[n - 1];\n}\n\nint shortestSubarray(const vector<int>& a, int target) {  // negatives allowed\n    int n = a.size();\n    vector<long long> pre(n + 1);\n    for (int i = 0; i < n; i++)\n        pre[i + 1] = pre[i] + a[i];\n    int best = INT_MAX;\n    deque<int> dq;                         // start points; their prefix sums rise\n    for (int r = 0; r <= n; r++) {\n        while (!dq.empty() && pre[r] - pre[dq.front()] >= target) {\n            best = min(best, r - dq.front());     // later ends are only longer\n            dq.pop_front();\n        }\n        while (!dq.empty() && pre[dq.back()] >= pre[r])\n            dq.pop_back();                 // r is a later and lower start: better\n        dq.push_back(r);\n    }\n    return best < INT_MAX ? best : -1;\n}\n"
+  },
+  "template_notes": "What varies: which array the deque describes (the input, the dp values computed so far, or prefix sums), which end counts as better, and when the front expires (by index, or because it has just given its best answer). What never varies: the back is cleaned before the new index is added, and the deque holds indexes, because you need them to know when an item is too old. For a minimum, flip the comparison. In shortest_subarray an earlier, higher prefix is useless because a later, lower one gives a larger sum and a shorter length.",
+  "pitfalls": [
+    "Storing values instead of indexes: you cannot tell when the front leaves the window.",
+    "DP questions: reading the front before removing indexes older than i - k.",
+    "Shortest Subarray: leaving out the starting prefix 0, which misses subarrays that begin at index 0.",
+    "Jump Game VI and Constrained Subsequence Sum look alike, but only the second may start fresh, with max(0, best)."
+  ],
+  "base": "sliding-window-maximum",
+  "relations": [
+    {
+      "from": "sliding-window-maximum",
+      "to": "longest-continuous-subarray-with-absolute-diff-less-than-or-equal-to-limit",
+      "change": "max and min deques; spread decides shrinking"
+    },
+    {
+      "from": "sliding-window-maximum",
+      "to": "jump-game-vi",
+      "change": "window slides over dp values being computed"
+    },
+    {
+      "from": "jump-game-vi",
+      "to": "constrained-subsequence-sum",
+      "change": "may start fresh; answer is the best dp"
+    },
+    {
+      "from": "sliding-window-maximum",
+      "to": "shortest-subarray-with-sum-at-least-k",
+      "change": "rising prefix sums; front leaves once used"
+    }
+  ]
+}

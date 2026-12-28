@@ -1,0 +1,163 @@
+=== meta
+{"entry": "suggestedProducts", "sample": [["bat", "by", "bag", "bad"], "bat"], "view": {"products": ["start", "i"]}}
+=== summary
+Someone types a search word one letter at a time. After each letter, suggest up to three product names that begin with what has been typed so far, choosing the alphabetically smallest. Return one list of suggestions per letter.
+=== spot
+This is autocomplete: a query for every growing prefix, with a small fixed number of results. Growing prefixes are one walk down a trie. Because "alphabetically smallest" is sorted order, a sorted array with binary search fits as well.
+=== hints
+- Which products can match "ba" that did not already match "b"? How does the set of candidates change with each typed letter?
+- It only shrinks, and in sorted order all words with a common prefix stand next to each other. Either narrow a range in the sorted list, or prepare the answers in a trie so that each typed letter is one step down.
+- Sort the products and insert them in that order. While inserting, add the word to the suggestion list of each node it passes, unless that list already has three. Then walk the trie along the search word and collect each node's list. Once a letter has no child, all remaining answers are empty.
+=== mistakes
+- Stopping when a prefix has no match. The result still needs an empty list for each remaining letter.
+- Resuming from the old node after a failed letter. If "bx" is missing, "bxa" must not be answered from "b".
+- Inserting the products unsorted and keeping the first three per node. Those are the first three inserted, not the smallest.
+=== followups
+- Products are added while the system runs: insert into each node's top three in order, dropping the largest. Removal is harder, because a replacement must be found below that node.
+- Rank by popularity instead of alphabet: keep the top three by score on each node (LC 642 adds live updates).
+- Compare memory: the sorted array needs nothing beyond the input, while the trie pays for its nodes to make each keystroke cheaper. When does each win?
+=== cases
+[["mobile", "mouse", "moneypot", "monitor", "mousepad"], "mouse"] => [["mobile", "moneypot", "monitor"], ["mobile", "moneypot", "monitor"], ["mouse", "mousepad"], ["mouse", "mousepad"], ["mouse", "mousepad"]]
+[["havana"], "havana"] => [["havana"], ["havana"], ["havana"], ["havana"], ["havana"], ["havana"]]
+[["havana"], "tatiana"] => [[], [], [], [], [], [], []]
+[["ab", "b"], "aab"] => [["ab"], [], []]
+[["a", "ab", "abc", "abcd"], "ab"] => [["a", "ab", "abc"], ["ab", "abc", "abcd"]]
+=== gen
+```python
+def gen(rng):
+    word = lambda hi: "".join(rng.choice("abc") for _ in range(rng.randint(1, hi)))
+    products = list({word(4): 1 for _ in range(rng.randint(1, 14))})
+    rng.shuffle(products)
+    return [products, word(5)]
+```
+=== approach | Brute force: filter and sort per prefix | O(m · n · L · log n) | O(n) references to matches
+For each of the m prefixes, collect every matching product, sort the matches and keep three. n is the number of products and L the longest name.
+```python
+def suggestedProducts(products, searchWord):
+    result = []  #@a
+    for length in range(1, len(searchWord) + 1):  #@b
+        prefix = searchWord[:length]  #@c
+        matches = []  #@d
+        for product in products:  #@e
+            if product.startswith(prefix):  #@f
+                matches.append(product)  #@g
+        matches.sort()  #@h
+        result.append(matches[:3])  #@i
+    return result  #@j
+```
+```cpp
+class Solution {
+public:
+    vector<vector<string>> suggestedProducts(vector<string>& products, string searchWord) {
+        vector<vector<string>> result;  //@a
+        for (int length = 1; length <= (int)searchWord.size(); length++) {  //@b
+            string prefix = searchWord.substr(0, length);  //@c
+            vector<string> matches;  //@d
+            for (auto& product : products) {  //@e
+                if (product.compare(0, prefix.size(), prefix) == 0)  //@f
+                    matches.push_back(product);  //@g
+            }
+            sort(matches.begin(), matches.end());  //@h
+            if (matches.size() > 3)  //@i
+                matches.resize(3);  //@i
+            result.push_back(matches);  //@i
+        }
+        return result;  //@j
+    }
+};
+```
+=== approach | Sort once, binary search per letter | O((n + m) · L · log n) | O(m), plus the sort's own space
+After sorting, the words with a given prefix form one block, and its first word is the first one not smaller than the prefix. So check only the three words from that point. A longer prefix never starts earlier, so each search can begin where the last one ended. This is the shortest good answer and needs no extra structure.
+```python
+def suggestedProducts(products, searchWord):
+    products.sort()  #@a
+    result = []  #@b
+    prefix = ""  #@c
+    start = 0  #@d
+    for ch in searchWord:  #@e
+        prefix += ch  #@f
+        start = bisect_left(products, prefix, start)  #@g
+        picks = []  #@h
+        for i in range(start, min(start + 3, len(products))):  #@i
+            if products[i].startswith(prefix):  #@j
+                picks.append(products[i])  #@k
+        result.append(picks)  #@l
+    return result  #@m
+```
+```cpp
+class Solution {
+public:
+    vector<vector<string>> suggestedProducts(vector<string>& products, string searchWord) {
+        sort(products.begin(), products.end());  //@a
+        vector<vector<string>> result;  //@b
+        string prefix;  //@c
+        int start = 0;  //@d
+        for (char ch : searchWord) {  //@e
+            prefix += ch;  //@f
+            start = lower_bound(products.begin() + start, products.end(), prefix) - products.begin();  //@g
+            vector<string> picks;  //@h
+            for (int i = start; i < min(start + 3, (int)products.size()); i++) {  //@i
+                if (products[i].compare(0, prefix.size(), prefix) == 0)  //@j
+                    picks.push_back(products[i]);  //@k
+            }
+            result.push_back(picks);  //@l
+        }
+        return result;  //@m
+    }
+};
+```
+=== approach | Trie with three suggestions per node | O(n · L · log n) to build, O(1) per typed letter | O(total letters)
+Do the work before typing starts: each node keeps the three smallest words that pass through it, so a keystroke is one step and one lookup. It pays off when the same product list serves many searches; for a single search, the sorted version is simpler. The space bound counts each stored suggestion as a reference, as Python does; the C++ version copies the strings for readability, so use indices into `products` if memory matters. In Python a node is a dictionary with the key "top" next to its one-letter children.
+```python
+def suggestedProducts(products, searchWord):
+    products.sort()  #@a
+    root = {"top": []}  #@b
+    for product in products:  #@c
+        node = root  #@d
+        for ch in product:  #@e
+            if ch not in node:  #@f
+                node[ch] = {"top": []}  #@g
+            node = node[ch]  #@h
+            if len(node["top"]) < 3:  #@i
+                node["top"].append(product)  #@j
+
+    result = []  #@k
+    node = root  #@l
+    for ch in searchWord:  #@m
+        if node is not None:  #@n
+            node = node.get(ch)  #@o
+        result.append(node["top"] if node is not None else [])  #@p
+    return result  #@q
+```
+```cpp
+struct Node {
+    Node* next[26] = {};
+    vector<string> top;
+};
+
+class Solution {
+public:
+    vector<vector<string>> suggestedProducts(vector<string>& products, string searchWord) {
+        sort(products.begin(), products.end());  //@a
+        Node* root = new Node();  //@b
+        for (auto& product : products) {  //@c
+            Node* node = root;  //@d
+            for (char ch : product) {  //@e
+                if (!node->next[ch - 'a'])  //@f
+                    node->next[ch - 'a'] = new Node();  //@g
+                node = node->next[ch - 'a'];  //@h
+                if (node->top.size() < 3)  //@i
+                    node->top.push_back(product);  //@j
+            }
+        }
+        vector<vector<string>> result;  //@k
+        Node* node = root;  //@l
+        for (char ch : searchWord) {  //@m
+            if (node)  //@n
+                node = node->next[ch - 'a'];  //@o
+            result.push_back(node ? node->top : vector<string>{});  //@p
+        }
+        return result;  //@q
+    }
+};
+```

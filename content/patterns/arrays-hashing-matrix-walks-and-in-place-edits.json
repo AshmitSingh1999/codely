@@ -1,0 +1,54 @@
+{
+  "id": "arrays-hashing-matrix-walks-and-in-place-edits",
+  "idea": "These questions test control over indexes, not a clever algorithm. For walks, keep a small description of what is left (four borders, or the current diagonal) and shrink it after each stretch, so no cell is visited twice. For edits without a copy, the danger is overwriting a value you still need. Either move values in swaps that lose nothing, such as transpose and then reverse each row, or keep the old and the new value in the same cell until everyone has read the old one.",
+  "signals": [
+    "Print or fill a matrix in spiral or diagonal order",
+    "Rotate, transpose or flip a grid, in place",
+    "Every cell changes at the same time, based on its neighbours",
+    "Follow-up: do it in O(1) extra space"
+  ],
+  "not_when": [
+    "The walk depends on what the cells contain, such as islands or mazes: use DFS or BFS.",
+    "You need a best path or count over the grid: use grid DP.",
+    "You are searching a matrix with sorted rows and columns: binary search or the staircase walk."
+  ],
+  "template": {
+    "python": "def rotate(m):                             # 90 degrees clockwise, square matrix\n    n = len(m)\n    for r in range(n):\n        for c in range(r + 1, n):          # above the diagonal: each pair once\n            m[r][c], m[c][r] = m[c][r], m[r][c]\n    for row in m:\n        row.reverse()\n\ndef spiral(m):\n    out = []\n    top, bottom, left, right = 0, len(m) - 1, 0, len(m[0]) - 1\n    while top <= bottom and left <= right:\n        for c in range(left, right + 1):\n            out.append(m[top][c])\n        top += 1\n        for r in range(top, bottom + 1):\n            out.append(m[r][right])\n        right -= 1\n        if top <= bottom:                  # a row may no longer be left\n            for c in range(right, left - 1, -1):\n                out.append(m[bottom][c])\n            bottom -= 1\n        if left <= right:                  # a column may no longer be left\n            for r in range(bottom, top - 1, -1):\n                out.append(m[r][left])\n            left += 1\n    return out\n\ndef game_of_life(m):                       # bit 0 = old state, bit 1 = new state\n    rows, cols = len(m), len(m[0])\n    for r in range(rows):\n        for c in range(cols):\n            live = -(m[r][c] & 1)          # the 3x3 loop below counts the cell itself\n            for nr in range(max(0, r - 1), min(rows, r + 2)):\n                for nc in range(max(0, c - 1), min(cols, c + 2)):\n                    live += m[nr][nc] & 1  # read old bits only\n            if live == 3 or (live == 2 and m[r][c] & 1):\n                m[r][c] |= 2\n    for r in range(rows):\n        for c in range(cols):\n            m[r][c] >>= 1                  # everyone has read: keep the new state\n",
+    "cpp": "void rotate(vector<vector<int>>& m) {      // 90 degrees clockwise, square matrix\n    int n = m.size();\n    for (int r = 0; r < n; r++)\n        for (int c = r + 1; c < n; c++)    // above the diagonal: each pair once\n            swap(m[r][c], m[c][r]);\n    for (auto& row : m)\n        reverse(row.begin(), row.end());\n}\n\nvector<int> spiral(const vector<vector<int>>& m) {\n    vector<int> out;\n    int top = 0, bottom = (int)m.size() - 1, left = 0, right = (int)m[0].size() - 1;\n    while (top <= bottom && left <= right) {\n        for (int c = left; c <= right; c++)\n            out.push_back(m[top][c]);\n        top++;\n        for (int r = top; r <= bottom; r++)\n            out.push_back(m[r][right]);\n        right--;\n        if (top <= bottom) {               // a row may no longer be left\n            for (int c = right; c >= left; c--)\n                out.push_back(m[bottom][c]);\n            bottom--;\n        }\n        if (left <= right) {               // a column may no longer be left\n            for (int r = bottom; r >= top; r--)\n                out.push_back(m[r][left]);\n            left++;\n        }\n    }\n    return out;\n}\n\nvoid gameOfLife(vector<vector<int>>& m) {  // bit 0 = old state, bit 1 = new state\n    int rows = m.size(), cols = m[0].size();\n    for (int r = 0; r < rows; r++)\n        for (int c = 0; c < cols; c++) {\n            int live = -(m[r][c] & 1);     // the 3x3 loop below counts the cell itself\n            for (int nr = max(0, r - 1); nr < min(rows, r + 2); nr++)\n                for (int nc = max(0, c - 1); nc < min(cols, c + 2); nc++)\n                    live += m[nr][nc] & 1;  // read old bits only\n            if (live == 3 || (live == 2 && (m[r][c] & 1)))\n                m[r][c] |= 2;\n        }\n    for (int r = 0; r < rows; r++)\n        for (int c = 0; c < cols; c++)\n            m[r][c] >>= 1;                 // everyone has read: keep the new state\n}\n"
+  },
+  "template_notes": "Three tools cover the group. Borders: walk one side, pull that border in, and check before the last two sides that a row or column is still left. Composition: a 90 degree turn clockwise sends (r, c) to (c, n-1-r); transpose gives (c, r), and reversing each row finishes it. Encoding: use a spare bit, or the first row and column as notes, so a cell can say 'I was alive' and 'I will be dead' together. Which tool you need varies; what never varies is asking 'who still needs the old value?' before each write.",
+  "pitfalls": [
+    "Spiral: leaving out the checks before the bottom and left sides. A single remaining row is then printed twice.",
+    "Transpose over the full square: every pair is swapped twice and nothing changes. Start c at r + 1.",
+    "Set Matrix Zeroes: clearing the first row and column too early destroys the notes. Save two flags and clear them last.",
+    "Game of Life: reading a neighbour's whole value instead of only its old bit."
+  ],
+  "base": "transpose-matrix",
+  "relations": [
+    {
+      "from": "transpose-matrix",
+      "to": "rotate-image",
+      "change": "transpose in place, then reverse each row"
+    },
+    {
+      "from": "transpose-matrix",
+      "to": "spiral-matrix",
+      "change": "read in rings, with four shrinking borders"
+    },
+    {
+      "from": "spiral-matrix",
+      "to": "diagonal-traverse",
+      "change": "follow diagonals of equal r + c, alternating"
+    },
+    {
+      "from": "rotate-image",
+      "to": "set-matrix-zeroes",
+      "change": "not a permutation: first row, column store marks"
+    },
+    {
+      "from": "set-matrix-zeroes",
+      "to": "game-of-life",
+      "change": "each cell stores its own mark: old/new bits"
+    }
+  ]
+}

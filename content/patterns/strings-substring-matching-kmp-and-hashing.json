@@ -1,0 +1,60 @@
+{
+  "id": "strings-substring-matching-kmp-and-hashing",
+  "idea": "The simple search starts again after each mismatch and reads the same text many times, up to O(n * m). KMP uses what it already knows: the last j characters of the text equal the first j of the pattern. The only starts still possible are those where an end of that part is also a beginning of the pattern, and the longest such border is fail[j-1], prepared in advance. So the text pointer never moves back. Rolling hash solves the related problem of comparing many windows of one length: it turns each window into a number that is updated in O(1), and compares characters only when two numbers are equal.",
+  "signals": [
+    "Find a pattern in a long text in linear time",
+    "Is the string made of one repeated piece, or which prefix is also a suffix?",
+    "Find repeated substrings of a fixed length",
+    "Longest repeated substring (combine a hash with binary search on the length)"
+  ],
+  "not_when": [
+    "There are many patterns to look up by prefix: use a trie.",
+    "You need the longest palindrome inside a string: expand around each centre.",
+    "The pattern contains wildcards such as * or ?: use DP on two strings.",
+    "The window's letters may be in any order (anagrams): compare letter counts in a sliding window."
+  ],
+  "template": {
+    "python": "def prefix_function(p):                    # fail[i]: longest proper prefix of p[:i+1]\n    fail = [0] * len(p)                    #          that is also its suffix\n    j = 0\n    for i in range(1, len(p)):\n        while j > 0 and p[i] != p[j]:\n            j = fail[j - 1]\n        if p[i] == p[j]:\n            j += 1\n        fail[i] = j\n    return fail\n\ndef find_all(text, p):                     # start of every match; p is not empty\n    fail = prefix_function(p)\n    starts = []\n    j = 0                                  # characters of p matched so far\n    for i in range(len(text)):\n        while j > 0 and text[i] != p[j]:\n            j = fail[j - 1]                # next shorter border; i does not move\n        if text[i] == p[j]:\n            j += 1\n        if j == len(p):\n            starts.append(i - j + 1)\n            j = fail[j - 1]                # allow overlapping matches\n    return starts\n\ndef repeated_window(s, size):              # start of a repeated window, or -1\n    BASE, MOD = 131, 1_000_000_007         # needs 1 <= size <= len(s)\n    power = 1                              # BASE^(size - 1)\n    for _ in range(size - 1):\n        power = power * BASE % MOD\n    h = 0\n    starts = {}                            # hash -> starts of the windows seen\n    for i in range(len(s)):\n        if i >= size:                      # remove the character that leaves\n            h = (h - ord(s[i - size]) * power) % MOD\n        h = (h * BASE + ord(s[i])) % MOD   # add the new one\n        if i >= size - 1:\n            start = i - size + 1\n            for other in starts.get(h, []):    # same hash: compare the characters\n                if s[other:other + size] == s[start:start + size]:\n                    return start\n            starts.setdefault(h, []).append(start)\n    return -1\n",
+    "cpp": "vector<int> prefixFunction(const string& p) {   // fail[i]: longest proper prefix of p[0..i]\n    vector<int> fail(p.size(), 0);              //          that is also its suffix\n    int j = 0;\n    for (int i = 1; i < (int)p.size(); i++) {\n        while (j > 0 && p[i] != p[j]) j = fail[j - 1];\n        if (p[i] == p[j]) j++;\n        fail[i] = j;\n    }\n    return fail;\n}\n\nvector<int> findAll(const string& text, const string& p) {   // start of every match; p is not empty\n    vector<int> fail = prefixFunction(p);\n    vector<int> starts;\n    int j = 0;                             // characters of p matched so far\n    for (int i = 0; i < (int)text.size(); i++) {\n        while (j > 0 && text[i] != p[j])\n            j = fail[j - 1];               // next shorter border; i does not move\n        if (text[i] == p[j]) j++;\n        if (j == (int)p.size()) {\n            starts.push_back(i - j + 1);\n            j = fail[j - 1];               // allow overlapping matches\n        }\n    }\n    return starts;\n}\n\nint repeatedWindow(const string& s, int size) {   // start of a repeated window, or -1\n    const long long BASE = 131, MOD = 1000000007;   // needs 1 <= size <= length of s\n    long long power = 1;                   // BASE^(size - 1)\n    for (int k = 0; k < size - 1; k++) power = power * BASE % MOD;\n    long long h = 0;\n    unordered_map<long long, vector<int>> starts;   // hash -> starts of the windows seen\n    for (int i = 0; i < (int)s.size(); i++) {\n        if (i >= size)                     // remove the character that leaves\n            h = (h - s[i - size] * power % MOD + MOD) % MOD;\n        h = (h * BASE + s[i]) % MOD;       // add the new one\n        if (i >= size - 1) {\n            int start = i - size + 1;\n            for (int other : starts[h])    // same hash: compare the characters\n                if (s.compare(other, size, s, start, size) == 0) return start;\n            starts[h].push_back(start);\n        }\n    }\n    return -1;\n}\n"
+  },
+  "template_notes": "Worked example: pattern 'abab' has fail = [0, 0, 1, 2]. In the text 'abacabab', 'aba' matches (j = 3), then 'c' differs from 'b'. Fall back to j = fail[2] = 1 ('a'), 'c' differs again, then j = 0. The text pointer never moved back, and the match is found at index 4. The fallback loop is cheap in total: j goes up at most once for each character, so it cannot go down more often than that. What varies: what you run the prefix function on. On s alone, n - fail[n-1] is the shortest period. On p + '#' + t, a value of len(p) marks a match. On s + '#' + reversed s, the last value is the longest palindromic prefix. For hashing, what varies is the window length: fixed, or found by binary search, because a repeat of length L contains a repeat of length L - 1.",
+  "pitfalls": [
+    "On a mismatch, going to j - 1 instead of fail[j-1]. The shorter length must also be a border.",
+    "After a full match, setting j = 0: this misses overlapping matches. Use j = fail[j-1].",
+    "Trusting equal hashes: different strings can have the same hash. Compare the characters, or use two hashes.",
+    "Rolling hash in C++: the product needs long long, and after the subtraction the result can be negative, so add the modulus."
+  ],
+  "base": "find-the-index-of-the-first-occurrence-in-a-string",
+  "relations": [
+    {
+      "from": "find-the-index-of-the-first-occurrence-in-a-string",
+      "to": "repeated-substring-pattern",
+      "change": "longest border's period must divide the length"
+    },
+    {
+      "from": "repeated-substring-pattern",
+      "to": "shortest-palindrome",
+      "change": "run on s#reverse(s); border is palindromic prefix"
+    },
+    {
+      "from": "find-the-index-of-the-first-occurrence-in-a-string",
+      "to": "repeated-string-match",
+      "change": "search b in a repeated enough times"
+    },
+    {
+      "from": "find-the-index-of-the-first-occurrence-in-a-string",
+      "to": "find-beautiful-indices-in-the-given-array-i",
+      "change": "all matches of two patterns; pair within k"
+    },
+    {
+      "from": "find-the-index-of-the-first-occurrence-in-a-string",
+      "to": "repeated-dna-sequences",
+      "change": "hash every length-10 window; report repeats"
+    },
+    {
+      "from": "repeated-dna-sequences",
+      "to": "longest-duplicate-substring",
+      "change": "window length unknown: binary search it"
+    }
+  ]
+}

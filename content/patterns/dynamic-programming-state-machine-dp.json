@@ -1,0 +1,44 @@
+{
+  "id": "dynamic-programming-state-machine-dp",
+  "idea": "At the end of each day you are in one of a few modes, for example holding a share or free. Everything about the past that affects future choices is contained in that mode, so for each mode keep only the best profit that ends there. Each new day, a mode's value is the best of staying in it or arriving from another mode by an allowed move, such as a buy or a sale. Because the arrows between modes list every legal move, no history is missed and no illegal one can appear. Drawing the modes and arrows first gives you the code directly.",
+  "signals": [
+    "Process days in order, and today's choices depend on what you did just before",
+    "Buy and sell a stock with a fee, a cooldown or a limited number of trades",
+    "A few clear modes with rules about which one may follow which",
+    "Greedy fails because a rule makes some profitable moves block others"
+  ],
+  "not_when": [
+    "Unlimited trades with no fee and no cooldown: add up every rise between neighbouring days.",
+    "Only one trade: track the lowest price so far.",
+    "The state is a large number, such as remaining capacity, rather than a few modes: treat it as knapsack or a full DP table."
+  ],
+  "template": {
+    "python": "from math import inf\n\ndef with_fee(prices, fee):                 # modes: hold, free\n    hold, free = -inf, 0                   # you cannot hold before the first purchase\n    for p in prices:\n        new_hold = max(hold, free - p)         # keep, or buy\n        new_free = max(free, hold + p - fee)   # wait, or sell\n        hold, free = new_hold, new_free\n    return free\n\ndef with_cooldown(prices):                 # modes: hold, sold (today), rest\n    hold, sold, rest = -inf, -inf, 0\n    for p in prices:\n        new_hold = max(hold, rest - p)     # buying is allowed only from rest\n        new_sold = hold + p\n        new_rest = max(rest, sold)         # the cooldown day passes here\n        hold, sold, rest = new_hold, new_sold, new_rest\n    return max(sold, rest)\n\ndef at_most_k(prices, k):                  # modes: (hold or free) for each trade number\n    hold = [-inf] * (k + 1)\n    free = [0] * (k + 1)                   # free[t]: best with at most t trades started\n    for p in prices:\n        for t in range(k, 0, -1):          # down: free[t - 1] is still yesterday's value\n            free[t] = max(free[t], hold[t] + p)\n            hold[t] = max(hold[t], free[t - 1] - p)   # a buy starts trade t\n    return free[k]\n",
+    "cpp": "const int NEG = -1000000000;               // \"impossible\", with room to add a price\n\nint withFee(vector<int>& prices, int fee) {    // modes: hold, free\n    int hold = NEG, free = 0;              // you cannot hold before the first purchase\n    for (int p : prices) {\n        int newHold = max(hold, free - p);         // keep, or buy\n        int newFree = max(free, hold + p - fee);   // wait, or sell\n        hold = newHold; free = newFree;\n    }\n    return free;\n}\n\nint withCooldown(vector<int>& prices) {    // modes: hold, sold (today), rest\n    int hold = NEG, sold = NEG, rest = 0;\n    for (int p : prices) {\n        int newHold = max(hold, rest - p); // buying is allowed only from rest\n        int newSold = hold + p;\n        int newRest = max(rest, sold);     // the cooldown day passes here\n        hold = newHold; sold = newSold; rest = newRest;\n    }\n    return max(sold, rest);\n}\n\nint atMostK(vector<int>& prices, int k) {  // modes: (hold or free) for each trade number\n    vector<int> hold(k + 1, NEG);\n    vector<int> free(k + 1, 0);            // free[t]: best with at most t trades started\n    for (int p : prices)\n        for (int t = k; t >= 1; t--) {     // down: free[t - 1] is still yesterday's value\n            free[t] = max(free[t], hold[t] + p);\n            hold[t] = max(hold[t], free[t - 1] - p);   // a buy starts trade t\n        }\n    return free[k];\n}\n"
+  },
+  "template_notes": "Small example, cooldown with prices 1, 2, 3, 0, 2. Write (hold, sold, rest) after each day, with '-' for impossible: (-1, -, 0), (-1, 1, 0), (-1, 2, 1), (1, -1, 2), (1, 3, 2). On day 4 the new hold is 1, because it buys at 0 from the rest value 1 of the day before, not from the sale worth 2 that happened on day 3. The answer is 3: buy at 1, sell at 2, rest, buy at 0, sell at 2. What varies: the modes and the arrows. A fee only changes the price on one arrow. A cooldown adds one mode, so a sale cannot lead straight to a purchase. A limit on trades makes one copy of the two modes for each trade. What never varies: one value for each mode, all updated from yesterday's values, and an impossible start for modes you cannot be in yet. Stock III is Stock IV with k = 2. If k is at least half the number of days, the limit has no effect and the unlimited version is enough.",
+  "pitfalls": [
+    "Starting hold at 0: this says you own a share that cost nothing. Use minus infinity.",
+    "Using today's new value where yesterday's is needed. With a cooldown, this allows selling and buying on the same day.",
+    "Counting a trade both on the buy and on the sale. Pick one, and be consistent.",
+    "In C++, starting from INT_MIN and then subtracting a price or a fee, which overflows."
+  ],
+  "base": "best-time-to-buy-and-sell-stock-with-transaction-fee",
+  "relations": [
+    {
+      "from": "best-time-to-buy-and-sell-stock-with-transaction-fee",
+      "to": "best-time-to-buy-and-sell-stock-with-cooldown",
+      "change": "no fee; an extra mode after each sale"
+    },
+    {
+      "from": "best-time-to-buy-and-sell-stock-with-transaction-fee",
+      "to": "best-time-to-buy-and-sell-stock-iii",
+      "change": "no fee; separate modes for two trades"
+    },
+    {
+      "from": "best-time-to-buy-and-sell-stock-iii",
+      "to": "best-time-to-buy-and-sell-stock-iv",
+      "change": "k trades: mode pairs become arrays"
+    }
+  ]
+}

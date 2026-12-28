@@ -1,0 +1,32 @@
+{
+  "palindrome-partitioning": {
+    "relates": "The plainest cutting problem: the rule looks at one piece only, with no limit on pieces and no carried state.",
+    "tests": "Whether you set up the recursion on the next cut, and can precompute a palindrome table to make checks O(1).",
+    "trap": "Ending the loop at len(s) - 1: the slice end is exclusive, so 'a' would return no partition at all."
+  },
+  "restore-ip-addresses": {
+    "relates": "Keeps the cut loop of Palindrome Partitioning, but needs exactly four pieces, each at most three digits and at most 255.",
+    "tests": "Whether you use the limits to prune: remaining letters must be between one and three per remaining piece.",
+    "trap": "Accepting a leading zero: from '010010', '0.10.0.10' is valid, but any address with a part '01' is not."
+  },
+  "word-break-ii": {
+    "relates": "Replaces the palindrome rule of Palindrome Partitioning with a dictionary lookup, and saves the sentences for each start index.",
+    "tests": "Whether you see that the suffix alone decides the rest, and still admit that the output can be exponential.",
+    "trap": "Leaving out the memo: 'aaaaaaaaaaaaab' with words 'a' and 'aa' explores exponentially many splits and returns nothing."
+  },
+  "expression-add-operators": {
+    "relates": "Cuts digits into numbers without leading zeros like Restore IP Addresses, but allows any piece count and tries three operators between them.",
+    "tests": "Whether you handle precedence in O(1) by carrying the last term, so multiplication can undo and redo it.",
+    "trap": "Evaluating left to right: '2+3*2' becomes 10 instead of 8, so target 8 for '232' loses an answer."
+  },
+  "split-a-string-into-the-max-number-of-unique-substrings": {
+    "relates": "The same cut loop as Palindrome Partitioning, but a piece is valid only if unused, so a set is carried and undone.",
+    "tests": "Whether you prune by an upper bound: pieces so far plus letters left cannot beat the best answer.",
+    "trap": "Saving results per index: at index 2 of 'abab' the rest depends on whether 'a', 'b' or 'ab' was used."
+  },
+  "word-pattern-ii": {
+    "relates": "Keeps the used set of Split a String Into the Max Number of Unique Substrings, and adds a map from pattern letter to piece.",
+    "tests": "Whether you separate a letter already mapped, which forces the piece, from a new letter, which tries every length.",
+    "trap": "Checking only letter to piece: pattern 'ab' with 'aa' maps both letters to 'a', which must be rejected."
+  }
+}

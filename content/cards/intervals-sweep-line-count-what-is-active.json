@@ -1,0 +1,32 @@
+{
+  "meeting-rooms-ii": {
+    "relates": "The plainest sweep: add 1 at a start, subtract 1 at an end, and the largest running sum is the answer.",
+    "tests": "Whether you can prove that the peak overlap is both necessary and sufficient as the number of rooms.",
+    "trap": "Handling starts before ends at the same time: [1,5] and [5,8] would need 2 rooms instead of 1."
+  },
+  "meeting-rooms": {
+    "relates": "Asks if the count in Meeting Rooms II ever reaches 2, but no sweep is needed: it fits better under sort by start.",
+    "tests": "Whether you see that after sorting by start, checking each meeting against the next one is enough.",
+    "trap": "Comparing neighbours before sorting: [7,10] followed by [2,4] looks like a clash, although both can be attended."
+  },
+  "car-pooling": {
+    "relates": "The events of Meeting Rooms II, but each changes the total by a passenger count, and the running sum is checked against capacity.",
+    "tests": "Whether you use the small range of positions to replace sorting with a difference array and prefix sums.",
+    "trap": "Keeping passengers aboard at their drop-off point: trips [2,1,5] and [3,5,7] with capacity 3 are possible."
+  },
+  "corporate-flight-bookings": {
+    "relates": "The difference array of Car Pooling, but every prefix sum is part of the answer and both ends of a booking are included.",
+    "tests": "Whether you turn each O(n) range update into two point updates, then recover all totals in one pass.",
+    "trap": "Subtracting at the last flight itself: seats still count there, so subtract one place later and guard the array end."
+  },
+  "meeting-rooms-iii": {
+    "relates": "Keeps the heap of end times from Meeting Rooms II, adds a heap of free room numbers, and lets meetings wait.",
+    "tests": "Whether you simulate with two heaps and clear rules for choosing: lowest free room first, otherwise the earliest to finish.",
+    "trap": "Keeping the original end of a delayed meeting: [2,7) that starts at 5 must run until 10."
+  },
+  "minimum-interval-to-include-each-query": {
+    "relates": "Sweeps starts as in Meeting Rooms II, but sorted queries are extra events, and the heap is ordered by interval length.",
+    "tests": "Whether you answer queries offline in sorted order and remove expired intervals only when they reach the top of the heap.",
+    "trap": "Removing intervals whose end equals the query: [2,4] still contains 4, so remove only when end < query."
+  }
+}

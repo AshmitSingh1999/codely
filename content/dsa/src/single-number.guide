@@ -1,0 +1,83 @@
+=== meta
+{"entry": "singleNumber", "sample": [[5, 3, 9, 3, 6, 5, 6]]}
+=== summary
+Every number in the array appears exactly twice, except one that appears once. Return that one, in linear time and with constant extra space.
+=== spot
+Everything comes in pairs except one item, and constant space rules out a hash map. You need an operation in which two equal values cancel whatever order they arrive in, and that is XOR.
+=== hints
+- If you could cross out both copies of every pair, what would remain?
+- You want a running value in which adding a number twice has no effect, even with other numbers in between. Which bitwise operation gives 0 when both inputs are the same?
+- Start at 0 and combine every number into one running value with exclusive or. Order does not matter, so each pair cancels to 0 and the unpaired number is left.
+=== mistakes
+- Using it when the other numbers appear three times. XOR cancels only an even number of copies.
+- Sorting first, which costs O(n log n) and misses the required bound.
+- Using a hash set and calling it constant space. It can hold about half of the numbers.
+- Starting from 1 or another non-zero value. The start must be 0, since `0 ^ x` is `x`.
+=== followups
+- The others appear three times (LC 137): count each bit modulo 3.
+- Two numbers appear once (LC 260): XOR of everything gives their difference pattern; split the numbers by any bit that is set in it and XOR each group.
+- One number is missing from 0 to n (LC 268): XOR all the indices with all the values.
+- The array is sorted (LC 540): binary search on where the pairs lose their alignment, in O(log n).
+=== cases
+[[2, 2, 1]] => 1
+[[4, 1, 2, 1, 2]] => 4
+[[1]] => 1
+[[-3, 7, 7]] => -3
+[[0, 5, 5]] => 0
+[[-1, -2, -1]] => -2
+[[5, 3, 9, 3, 6, 5, 6]] => 9
+=== gen
+```python
+def gen(rng):
+    values = rng.sample(range(-20, 21), rng.randint(1, 7))
+    nums = values + values[1:]
+    rng.shuffle(nums)
+    return [nums]
+```
+=== approach | Set of unpaired numbers | O(n) | O(n)
+Add a number to the set on its first appearance and remove it on its second. What is left is the answer. The time is already right, so the only thing to improve is the memory.
+```python
+def singleNumber(nums):
+    unpaired = set()  #@a
+    for x in nums:  #@b
+        if x in unpaired:  #@c
+            unpaired.remove(x)  #@d
+        else:
+            unpaired.add(x)  #@e
+    return unpaired.pop()  #@f
+```
+```cpp
+class Solution {
+public:
+    int singleNumber(vector<int>& nums) {
+        unordered_set<int> unpaired;  //@a
+        for (int x : nums) {  //@b
+            if (unpaired.count(x))  //@c
+                unpaired.erase(x);  //@d
+            else
+                unpaired.insert(x);  //@e
+        }
+        return *unpaired.begin();  //@f
+    }
+};
+```
+=== approach | XOR of everything | O(n) | O(1)
+XOR has the three properties needed: `x ^ x = 0`, `x ^ 0 = x`, and the order of operations does not matter. So you can imagine the numbers rearranged with each pair side by side: every pair becomes 0 and only the single number survives. The values of `acc` in the middle of the dry run look random; only the last one means anything.
+```python
+def singleNumber(nums):
+    acc = 0  #@a
+    for x in nums:  #@b
+        acc ^= x  #@c
+    return acc  #@d
+```
+```cpp
+class Solution {
+public:
+    int singleNumber(vector<int>& nums) {
+        int acc = 0;  //@a
+        for (int x : nums)  //@b
+            acc ^= x;  //@c
+        return acc;  //@d
+    }
+};
+```

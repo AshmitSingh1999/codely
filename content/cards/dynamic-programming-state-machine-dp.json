@@ -1,0 +1,22 @@
+{
+  "best-time-to-buy-and-sell-stock-with-transaction-fee": {
+    "relates": "It is the plainest form here: two modes, hold and free, and the fee only lowers the value of the selling arrow.",
+    "tests": "Whether you model each day as modes with transitions, instead of guessing greedily when a rise is worth a second fee.",
+    "trap": "Selling at every rise: for prices 1, 3, 4 and fee 2, two small trades lose 1, but one trade earns 1."
+  },
+  "best-time-to-buy-and-sell-stock-with-cooldown": {
+    "relates": "It drops the fee of the Transaction Fee question and splits free into 'sold today' and 'rested', so a buy cannot follow a sale.",
+    "tests": "Whether you can add a mode to encode a waiting rule, and update all three modes from yesterday's values.",
+    "trap": "Buying from the best of sold and rest: 1, 2, 3, 0, 2 then gives 4 instead of 3."
+  },
+  "best-time-to-buy-and-sell-stock-iii": {
+    "relates": "It takes the two modes of the Transaction Fee question, drops the fee, and copies them once per trade: four variables in a chain.",
+    "tests": "Whether you see that the second purchase is paid from the first trade's profit, so one pass replaces splitting the array.",
+    "trap": "Taking the best single trade and then the best of what remains: 1, 4, 2, 7 gives 6, but two trades earn 8."
+  },
+  "best-time-to-buy-and-sell-stock-iv": {
+    "relates": "It generalises Stock III from two trades to k, so its four variables become the arrays hold[t] and free[t].",
+    "tests": "Whether you give each trade number its own pair of modes, and see when k is too large to matter.",
+    "trap": "Counting a trade on both the buy and the sale: with k = 2 only one fits, so 3, 2, 6, 5, 0, 3 gives 4, not 7."
+  }
+}

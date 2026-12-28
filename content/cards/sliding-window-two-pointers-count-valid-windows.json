@@ -1,0 +1,22 @@
+{
+  "subarray-product-less-than-k": {
+    "relates": "It is the plainest form: shrink until the product is small enough, then all r - l + 1 windows ending at r count.",
+    "tests": "Whether you can explain why each right end adds r - l + 1 and why nothing is counted twice.",
+    "trap": "Not handling k <= 1: no product of positive integers is below 1, so the shrinking loop runs past r."
+  },
+  "count-number-of-nice-subarrays": {
+    "relates": "It counts like Subarray Product Less Than K, but for exactly k odd numbers it subtracts two 'at most' counts.",
+    "tests": "Whether you see that 'exactly k' does not survive shrinking, while 'at most k' does.",
+    "trap": "Using one window for 'exactly': [2,1,2] with k = 1 has 4 nice subarrays, and one l per r misses some."
+  },
+  "subarrays-with-k-different-integers": {
+    "relates": "It reuses the subtraction of Count Number of Nice Subarrays, but a map of counts replaces the odd counter.",
+    "tests": "Whether you reuse a known helper for a hard question, and keep the distinct count exact while shrinking.",
+    "trap": "Adding r - l + 1 when exactly k values are present: for [1,2] with k = 2, this counts [2] as well."
+  },
+  "number-of-subarrays-with-bounded-maximum": {
+    "relates": "It subtracts like Count Number of Nice Subarrays, but over bounds: maximum at most right, minus maximum at most left - 1.",
+    "tests": "Whether you turn a range condition on the maximum into two one-sided counts, which need no deque.",
+    "trap": "Counting every window without a too-large value: in [2,1,4,3] with bounds 2 and 3, [1] alone has a maximum below 2."
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "shortest-path-in-binary-matrix": {
+    "relates": "It is the plainest form here: cells are states, eight directions are the moves, and the first arrival at the far corner is the answer.",
+    "tests": "Whether you choose BFS over DFS and can say why the first arrival is the shortest when each move costs the same.",
+    "trap": "Not checking the start: [[1,0],[0,0]] must return -1, and [[0]] must return 1 because cells are counted, not moves."
+  },
+  "nearest-exit-from-entrance-in-maze": {
+    "relates": "It keeps the grid BFS of Shortest Path in Binary Matrix, with four directions and a goal test ('on the border') instead of one target cell.",
+    "tests": "Whether you can replace a fixed target with a condition, and stop at the first cell that meets it.",
+    "trap": "Accepting the entrance as an exit: when it lies on the border, the answer becomes 0 although it does not count."
+  },
+  "minimum-knight-moves": {
+    "relates": "It keeps the BFS of Shortest Path in Binary Matrix but uses eight knight offsets on a board without edges, so visited must be a set.",
+    "tests": "Whether you use symmetry to fold the target into one quadrant and still limit the search safely.",
+    "trap": "Clipping the board at 0: the target (1, 1) takes 2 moves through (2, -1), but 4 if negative cells are forbidden."
+  },
+  "snakes-and-ladders": {
+    "relates": "It replaces the grid moves of Shortest Path in Binary Matrix with dice rolls 1 to 6, each followed by at most one forced jump.",
+    "tests": "Whether you can separate the graph (squares 1 to n^2) from the drawing, with a small function from label to row and column.",
+    "trap": "Following a second snake or ladder after landing from the first: only one jump is allowed per roll."
+  },
+  "open-the-lock": {
+    "relates": "It is the BFS of Shortest Path in Binary Matrix with no grid: a state is a four-digit string, and each state generates eight neighbours.",
+    "tests": "Whether you see a graph of 10,000 states in a story about wheels, and can then speed it up by searching from both ends.",
+    "trap": "Forgetting that '0000' itself may be a dead end: the answer is then -1, and no search should start."
+  },
+  "minimum-genetic-mutation": {
+    "relates": "It changes one character per move like Open the Lock, but a new string is allowed only if it is in the bank.",
+    "tests": "Whether you reuse the state-graph idea and let the bank serve as both the list of legal states and the visited set.",
+    "trap": "Assuming that the target is always legal: if endGene is not in the bank, the answer is -1 even at one letter's distance."
+  },
+  "word-ladder": {
+    "relates": "It is Minimum Genetic Mutation with 26 letters and up to 5,000 words, so finding neighbours cheaply becomes the main difficulty.",
+    "tests": "Whether you avoid comparing all pairs of words, by generating changed words or by using wildcard buckets such as h*t.",
+    "trap": "Returning the number of changes: hit, hot, dot, dog, cog is 5 words, and the question counts words."
+  },
+  "jump-game-iii": {
+    "relates": "It uses the visited search of Shortest Path in Binary Matrix on array indexes with two jumps each, but only asks whether a zero is reachable.",
+    "tests": "Whether you see an array as a graph, and notice that DFS is just as good because the number of steps is not asked.",
+    "trap": "Leaving out visited: in [3,0,2,1,2] from index 2, indexes 2 and 4 send you back and forth forever."
+  },
+  "jump-game-iv": {
+    "relates": "It keeps the indexes-as-nodes view of Jump Game III, now counts steps, and adds jumps between all equal values.",
+    "tests": "Whether you notice that equal values form a complete group, and that expanding the group once is enough.",
+    "trap": "Not clearing a value's index list after its first use: 50,000 equal values then cause about 2.5 billion checks."
+  },
+  "bus-routes": {
+    "relates": "It expands each group once like Jump Game IV, but the groups are bus routes and one step means boarding a bus.",
+    "tests": "Whether you pick the right node: routes are what you count, and stops only connect them.",
+    "trap": "Forgetting that source may equal target: the answer is 0 buses, even if no route serves that stop."
+  }
+}

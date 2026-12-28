@@ -1,0 +1,36 @@
+{
+  "id": "divide-conquer-merge-sort",
+  "idea": "Two sorted lists can be joined in one pass: the smallest remaining value is always at the front of one of them. So split the input in half, sort each half with the same function, and merge. A list of zero or one item is already sorted, and by induction every merge receives two sorted halves, so the result is sorted. There are about log n levels and each level handles n items once, which gives O(n log n) in every case; no input order can make it slow. For linked lists it is the natural choice, since merging only changes links and needs no random access.",
+  "signals": [
+    "Sort in guaranteed O(n log n) without the library",
+    "Sort a linked list",
+    "The sort must be stable: equal items keep their order",
+    "Count pairs (i, j) that are out of order, such as inversions: count during the merge",
+    "Data does not fit in memory: sort pieces, then merge them"
+  ],
+  "not_when": [
+    "You need only the kth item or the top k: quickselect or a heap.",
+    "The values are small integers: counting sort, O(n + range).",
+    "The input is already k sorted lists: go straight to the k-way merge.",
+    "Extra memory is not allowed for an array: heapsort, or quicksort with a random pivot."
+  ],
+  "template": {
+    "python": "def sort_array(nums):\n    if len(nums) <= 1:\n        return nums                     # already sorted\n    mid = len(nums) // 2\n    a = sort_array(nums[:mid])\n    b = sort_array(nums[mid:])\n    out = []\n    i = j = 0\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:                # <= keeps the sort stable\n            out.append(a[i])\n            i += 1\n        else:                           # b[j] is smaller than all of a[i:]\n            out.append(b[j])\n            j += 1\n    out.extend(a[i:])                   # one of these two is empty\n    out.extend(b[j:])\n    return out\n\ndef sort_list(head):\n    if not head or not head.next:\n        return head\n    slow, fast = head, head.next        # fast starts one ahead\n    while fast and fast.next:\n        slow, fast = slow.next, fast.next.next\n    second = slow.next\n    slow.next = None                    # cut, or the recursion never ends\n    a, b = sort_list(head), sort_list(second)\n    dummy = tail = ListNode()\n    while a and b:\n        if a.val <= b.val:\n            tail.next, a = a, a.next\n        else:\n            tail.next, b = b, b.next\n        tail = tail.next\n    tail.next = a or b\n    return dummy.next\n",
+    "cpp": "vector<int> sortArray(vector<int> nums) {\n    if (nums.size() <= 1)\n        return nums;                    // already sorted\n    int mid = nums.size() / 2;\n    vector<int> a = sortArray(vector<int>(nums.begin(), nums.begin() + mid));\n    vector<int> b = sortArray(vector<int>(nums.begin() + mid, nums.end()));\n    vector<int> out;\n    size_t i = 0, j = 0;\n    while (i < a.size() && j < b.size()) {\n        if (a[i] <= b[j])               // <= keeps the sort stable\n            out.push_back(a[i++]);\n        else                            // b[j] is smaller than all of a[i..]\n            out.push_back(b[j++]);\n    }\n    out.insert(out.end(), a.begin() + i, a.end());  // one of these two is empty\n    out.insert(out.end(), b.begin() + j, b.end());\n    return out;\n}\n\nListNode* sortList(ListNode* head) {\n    if (!head || !head->next)\n        return head;\n    ListNode *slow = head, *fast = head->next;  // fast starts one ahead\n    while (fast && fast->next) {\n        slow = slow->next;\n        fast = fast->next->next;\n    }\n    ListNode* second = slow->next;\n    slow->next = nullptr;               // cut, or the recursion never ends\n    ListNode *a = sortList(head), *b = sortList(second);\n    ListNode dummy;\n    ListNode* tail = &dummy;\n    while (a && b) {\n        if (a->val <= b->val) {\n            tail->next = a; a = a->next;\n        } else {\n            tail->next = b; b = b->next;\n        }\n        tail = tail->next;\n    }\n    tail->next = a ? a : b;\n    return dummy.next;\n}\n"
+  },
+  "template_notes": "What varies: how you split (by index in an array, with slow and fast pointers in a list) and where the merged result goes (a buffer, or the nodes themselves). What never varies: base case, two halves, one merge. The array version uses O(n) extra space; the list version needs only the O(log n) call stack, and a bottom-up version that merges runs of size 1, 2, 4 removes that too. To count inversions, add one line: when you take b[j], all remaining items of a are larger, so add len(a) - i.",
+  "pitfalls": [
+    "Forgetting to cut the list at the middle.",
+    "Starting fast at head for a list of two nodes: slow ends on the second node, the first half stays at two nodes, and the recursion never ends.",
+    "Using < instead of <= in the merge. Values are still sorted, but equal items change order.",
+    "Saying it is in place for arrays. The merge needs a buffer."
+  ],
+  "base": "sort-an-array",
+  "relations": [
+    {
+      "from": "sort-an-array",
+      "to": "sort-list",
+      "change": "split with slow/fast; relink nodes, no buffer"
+    }
+  ]
+}

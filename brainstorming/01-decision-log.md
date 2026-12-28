@@ -267,3 +267,14 @@ Listed in the approved plan; none was objected to.
 - Hosting or multi-user use.
 - Full guides for Depth, Optional and "Not in plan" questions beyond what the tiers schedule.
 - Renaming the project.
+
+## Decisions after the first release (28 Dec 2026)
+
+| Asked for | What was done |
+|---|---|
+| Content for the next days, and "plan everything for future also" | Every scheduled guide, all 113 pattern lessons and all design lessons are written. The plan now continues past the target date with the rest of the tracker. Questions beyond the month's must-dos have no guide yet. |
+| Docker, so anyone can install it | One container, reachable only from the same computer. Plan dates are chosen at setup, and "today" follows the browser's time zone. |
+| Better interface, with research | Research on algorithm visualisation found that watching alone rarely helps and answering questions does, so dry runs gained "Quiz me". The whole interface was redesigned. |
+| Whiteboard with 2-3 points per question | Each card says how the question relates, what it tests and what to watch out for. |
+| Use the Crewdeck plugin | Interview pack follows its company-researcher and interview-coach instructions when the plugin is installed, and works without it. |
+| Make the repository public | Done at the owner's request. |

@@ -1,0 +1,47 @@
+{
+  "longest-common-subsequence": {
+    "relates": "The plainest two-string table: use both last letters if they match, otherwise drop one letter from either string.",
+    "tests": "Whether you can argue that pairing equal last letters is never worse, which is why a match needs only the diagonal.",
+    "trap": "Resetting to 0 on a mismatch solves common substring instead: 'ace' and 'abcde' would give 1 rather than 3."
+  },
+  "edit-distance": {
+    "relates": "Same table as Longest Common Subsequence, but it minimises a cost, and on a mismatch the diagonal is allowed as a replace.",
+    "tests": "Whether you can map insert, delete and replace to the left, upper and diagonal cells without guessing.",
+    "trap": "Leaving row 0 and column 0 at 0: turning an empty string into 'abc' costs 3 inserts."
+  },
+  "minimum-ascii-delete-sum-for-two-strings": {
+    "relates": "The drop-one choice of Longest Common Subsequence, but each dropped letter costs its ASCII code and the total is minimised.",
+    "tests": "Whether you see it as a weighted LCS: total ASCII of both strings minus twice the heaviest common subsequence.",
+    "trap": "Copying Edit Distance borders 0, 1, 2: here a border cell is the sum of the letter codes, so 'a' costs 97."
+  },
+  "shortest-common-supersequence": {
+    "relates": "Builds the same table as Longest Common Subsequence, then walks back, writing shared letters once and every unmatched letter too.",
+    "tests": "Whether you can rebuild an actual string from a DP table, not only report its length m + n - LCS.",
+    "trap": "Stopping the walk when one string runs out: 'abac' and 'cab' lose the leading 'c' of 'cabac'."
+  },
+  "distinct-subsequences": {
+    "relates": "Keeps the prefixes of Longest Common Subsequence, but counts ways, and only letters of s may be skipped, never letters of t.",
+    "tests": "Whether you see that a match gives two separate options, use this letter of s or skip it, and that counts must add.",
+    "trap": "Taking only the diagonal on a match: 'rabbbit' and 'rabbit' then give 1 instead of 3."
+  },
+  "minimum-window-subsequence": {
+    "relates": "Same use-or-skip table as Distinct Subsequences, but a cell stores the latest start in s of a match ending there, not a count.",
+    "tests": "Whether you can store a position in a DP cell so that the window length follows from start and end.",
+    "trap": "Replacing the best on equal length: for 'abcdebdde' and 'bde' the leftmost window 'bcde' is wanted, not 'bdde'."
+  },
+  "interleaving-string": {
+    "relates": "Uses the prefix pair of Longest Common Subsequence, but stores true or false: the last letter of s3 comes from s1 or s2.",
+    "tests": "Whether you notice that i and j already fix the position in s3 as i + j, so no third dimension is needed.",
+    "trap": "Taking from s1 whenever both match: this wrongly rejects 'aabcc' and 'dbbca' for 'aadbbcbcac'. Check both options."
+  },
+  "wildcard-matching": {
+    "relates": "Keeps the drop moves of Edit Distance as true or false: '*' matches nothing (drop it) or covers one more text letter.",
+    "tests": "Whether you reduce 'any run of letters' to two neighbouring cells instead of looping over every possible length.",
+    "trap": "Leaving row 0 false after the first cell: an empty text matches '***', so leading stars must carry true forward."
+  },
+  "regular-expression-matching": {
+    "relates": "Like Wildcard Matching, but '*' belongs to the letter before it: zero copies skips two pattern characters, and another copy needs that letter to match.",
+    "tests": "Whether you treat a letter and its star as one unit and state the zero-copies and one-more-copy cases separately.",
+    "trap": "Skipping only the star for zero copies: 'aab' against 'c*a*b' needs dp[i][j - 2] to drop 'c*' entirely."
+  }
+}

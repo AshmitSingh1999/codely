@@ -1,0 +1,42 @@
+{
+ "kth-largest-element-in-an-array": {
+  "relates": "Plainest form: the numbers are their own rank, and the root of a min-heap of size k is the answer.",
+  "tests": "Whether you can explain why the k largest need a min-heap, and compare O(n log k) with quickselect's O(n) average.",
+  "trap": "Using a max-heap limited to size k: its top is the best candidate, so each removal throws away a number you need."
+ },
+ "kth-largest-element-in-a-stream": {
+  "relates": "Keeps the size-k min-heap of Kth Largest Element in an Array as an object's state, so each add costs only O(log k).",
+  "tests": "Whether you see that a value pushed out of the k largest can never return, so it is safe to forget it.",
+  "trap": "Not trimming the starting numbers to k: with k = 3 and [4, 5, 8, 2], add(3) reads 2 or 3 at the root instead of 4."
+ },
+ "top-k-frequent-elements": {
+  "relates": "Keeps the size-k min-heap of Kth Largest Element in an Array, but first counts the values and ranks them by count.",
+  "tests": "Whether you separate counting from selecting, and notice that counts are at most n, which allows buckets and O(n) time.",
+  "trap": "Making n buckets instead of n + 1: for [7, 7, 7] the count is 3, which falls outside indices 0 to 2."
+ },
+ "top-k-frequent-words": {
+  "relates": "Counts and selects like Top K Frequent Elements, but equal counts are ordered alphabetically, and the output must be in ranked order.",
+  "tests": "Whether you can write a comparison with two opposite directions and know which word the heap should drop first.",
+  "trap": "Using plain (count, word) tuples: if \"i\" and \"love\" both occur twice and k = 1, the heap drops \"i\", the word you should return."
+ },
+ "k-closest-points-to-origin": {
+  "relates": "Turns Kth Largest Element in an Array around: the k smallest distances need a max-heap, so the farthest kept point is on top.",
+  "tests": "Whether you choose the heap direction by asking which kept item should leave first, and use squared distance as the key.",
+  "trap": "Forgetting to negate in Python: heapq is a min-heap, so with more than k points, popping removes the nearest one."
+ },
+ "nearly-sorted-sort-a-k-sorted-array": {
+  "relates": "Uses a small heap like Kth Largest Element in an Array, but every popped value is written to the output instead of being discarded.",
+  "tests": "Whether you see that the next smallest value must be among the next k + 1 elements, which gives O(n log k).",
+  "trap": "Keeping only k elements in the heap: for [2, 1] with k = 1 you output 2 before 1 is seen; the heap needs k + 1."
+ },
+ "sort-characters-by-frequency": {
+  "relates": "Counts like Top K Frequent Elements, but has no k: every letter is output, so it is a sort by count, not a size-k heap.",
+  "tests": "Whether you notice that nothing can be thrown away, so sorting the distinct letters or using count buckets is the better tool.",
+  "trap": "Sorting the characters by count alone: \"abab\" stays \"abab\", but equal letters must be together, as in \"aabb\"."
+ },
+ "sort-array-by-increasing-frequency": {
+  "relates": "Does not need a size-k heap: like Sort Characters By Frequency it outputs everything, but the rarest first, with ties by larger value.",
+  "tests": "Whether you can express two opposite directions in one sort key: count ascending, value descending.",
+  "trap": "Ignoring the tie rule: in [2, 3, 1, 3, 2] both 2 and 3 occur twice, so the answer is [1, 3, 3, 2, 2]."
+ }
+}

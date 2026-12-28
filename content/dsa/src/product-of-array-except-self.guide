@@ -1,0 +1,125 @@
+=== meta
+{"entry": "productExceptSelf", "sample": [[2, 5, 3, 4]], "view": {"nums": ["i", "j"], "answer": ["i"], "before": ["i"], "after": ["i"]}}
+=== summary
+For each position, return the product of all the other numbers in the array. Do it in linear time and without division.
+=== spot
+"Everything except me" splits into what lies before me and what lies after me. Each side is a running product, so this is prefix and suffix totals with multiplication in place of addition.
+=== hints
+- Dividing the total product by each number is not allowed, and it would fail on zeros anyway. For one position i, which two stretches of the array make up its answer?
+- The product before i and the product after i. Going from i to i + 1, how much does the first one change? Both kinds can be kept as running products, one from each direction.
+- Go left to right, writing the product of everything before each position into the answer. Then go right to left with a running product of everything after the position, and multiply it into the answer already there.
+=== mistakes
+- Multiplying the current number into the running product before using it, so the position includes itself.
+- Starting a running product at 0. The product of nothing is 1.
+- Falling back on the total product and division. One zero makes you divide by zero, and with two zeros every answer is zero.
+=== followups
+- Division is allowed: count the zeros. With none, divide the total; with one, only that position is non-zero; with two or more, everything is zero.
+- The product may be huge: return it modulo a prime. This method still works as it is, while division would need modular inverses.
+- Answer many range-product queries on a fixed array: prefix products with division only work without zeros; otherwise use a sparse-table variant or a segment tree.
+=== cases
+[[1, 2, 3, 4]] => [24, 12, 8, 6]
+[[-1, 1, 0, -3, 3]] => [0, 0, 9, 0, 0]
+[[0, 4, 0]] => [0, 0, 0]
+[[7, -2]] => [-2, 7]
+[[1, 1, 1]] => [1, 1, 1]
+=== gen
+```python
+def gen(rng):
+    return [[rng.randint(-5, 5) for _ in range(rng.randint(2, 8))]]
+```
+=== approach | Brute force: multiply the others each time | O(n²) | O(1) besides the answer
+For each position, multiply every other number. Neighbouring positions share almost all of their factors, and none of that work is reused.
+```python
+def productExceptSelf(nums):
+    answer = [1] * len(nums)  #@a
+    for i in range(len(nums)):  #@b
+        for j in range(len(nums)):  #@c
+            if j != i:  #@d
+                answer[i] *= nums[j]  #@e
+    return answer  #@f
+```
+```cpp
+class Solution {
+public:
+    vector<int> productExceptSelf(vector<int>& nums) {
+        vector<int> answer(nums.size(), 1);  //@a
+        for (int i = 0; i < (int)nums.size(); i++) {  //@b
+            for (int j = 0; j < (int)nums.size(); j++) {  //@c
+                if (j != i)  //@d
+                    answer[i] *= nums[j];  //@e
+            }
+        }
+        return answer;  //@f
+    }
+};
+```
+=== approach | Prefix and suffix arrays | O(n) | O(n)
+`before[i]` is the product of everything left of i, and `after[i]` of everything right of it. Each is built from its neighbour in one step, and the answer is their product. Get this clear first; the last version only saves the two arrays.
+```python
+def productExceptSelf(nums):
+    n = len(nums)  #@a
+    before = [1] * n  #@b
+    after = [1] * n  #@c
+    for i in range(1, n):  #@d
+        before[i] = before[i - 1] * nums[i - 1]  #@e
+    for i in range(n - 2, -1, -1):  #@f
+        after[i] = after[i + 1] * nums[i + 1]  #@g
+    answer = [1] * n  #@h
+    for i in range(n):  #@i
+        answer[i] = before[i] * after[i]  #@j
+    return answer  #@k
+```
+```cpp
+class Solution {
+public:
+    vector<int> productExceptSelf(vector<int>& nums) {
+        int n = nums.size();  //@a
+        vector<int> before(n, 1);  //@b
+        vector<int> after(n, 1);  //@c
+        for (int i = 1; i < n; i++)  //@d
+            before[i] = before[i - 1] * nums[i - 1];  //@e
+        for (int i = n - 2; i >= 0; i--)  //@f
+            after[i] = after[i + 1] * nums[i + 1];  //@g
+        vector<int> answer(n, 1);  //@h
+        for (int i = 0; i < n; i++)  //@i
+            answer[i] = before[i] * after[i];  //@j
+        return answer;  //@k
+    }
+};
+```
+=== approach | Two passes over the answer array | O(n) | O(1) besides the answer
+Each prefix product is needed once, so keep only the running value and store partial results directly in the answer. The first pass leaves the left product in each position and the second multiplies in the right product.
+```python
+def productExceptSelf(nums):
+    n = len(nums)  #@a
+    answer = [1] * n  #@b
+    left_product = 1  #@c
+    for i in range(n):  #@d
+        answer[i] = left_product  #@e
+        left_product *= nums[i]  #@f
+    right_product = 1  #@g
+    for i in range(n - 1, -1, -1):  #@h
+        answer[i] *= right_product  #@i
+        right_product *= nums[i]  #@j
+    return answer  #@k
+```
+```cpp
+class Solution {
+public:
+    vector<int> productExceptSelf(vector<int>& nums) {
+        int n = nums.size();  //@a
+        vector<int> answer(n, 1);  //@b
+        int leftProduct = 1;  //@c
+        for (int i = 0; i < n; i++) {  //@d
+            answer[i] = leftProduct;  //@e
+            leftProduct *= nums[i];  //@f
+        }
+        int rightProduct = 1;  //@g
+        for (int i = n - 1; i >= 0; i--) {  //@h
+            answer[i] *= rightProduct;  //@i
+            rightProduct *= nums[i];  //@j
+        }
+        return answer;  //@k
+    }
+};
+```

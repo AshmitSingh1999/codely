@@ -1,0 +1,7 @@
+{
+  "candy": {
+    "relates": "It is the plain form: one pass for the left neighbour, one for the right, and the larger value satisfies both rules at the lowest cost.",
+    "tests": "Whether you can split a two-sided rule into two one-sided rules and prove that taking the max breaks neither.",
+    "trap": "Giving equal ratings equal candies: for [1, 2, 2] the answer is 4, because the last child can go back to 1."
+  }
+}

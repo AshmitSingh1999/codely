@@ -1,0 +1,74 @@
+{
+  "id": "graphs-flood-fill",
+  "idea": "Treat each cell as a node joined to its four neighbours. Starting from one cell and always moving to unmarked neighbours of the same kind reaches every cell connected to it and nothing else, so one fill marks exactly one region. Mark a cell when you add it, not later, so that it is handled once; the total work is O(rows * cols) no matter how many fills you start. Two questions decide the solution: where do the fills start, and what do you record about each region? If the condition is about touching the border, start from the border instead and see what is left unmarked.",
+  "signals": [
+    "Islands, rooms, or regions of connected cells in a grid",
+    "Count regions, or find the largest one",
+    "Regions that touch, or do not touch, the edge of the grid",
+    "Recolour everything connected to a given cell"
+  ],
+  "not_when": [
+    "You need the fewest steps between cells: use BFS level by level, because DFS does not find shortest paths.",
+    "Something spreads from many cells at once and time matters, as in Rotting Oranges: use multi-source BFS.",
+    "Land is added over time and you need the count after each step: use union-find."
+  ],
+  "template": {
+    "python": "def fill(grid, r, c, new):                 # repaint the region of (r, c); returns its size\n    rows, cols = len(grid), len(grid[0])\n    old = grid[r][c]\n    if old == new:\n        return 0                                 # otherwise cells would never look visited\n    grid[r][c] = new\n    stack, size = [(r, c)], 0\n    while stack:\n        r, c = stack.pop()\n        size += 1\n        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):\n            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == old:\n                grid[nr][nc] = new               # mark when added, so it is added once\n                stack.append((nr, nc))\n    return size\n\ndef count_islands(grid):                   # start a fill at every unseen land cell\n    count = 0\n    for r in range(len(grid)):\n        for c in range(len(grid[0])):\n            if grid[r][c] == \"1\":\n                fill(grid, r, c, \"0\")            # for the largest island: keep the max of the sizes\n                count += 1\n    return count\n\ndef capture_surrounded(grid):              # start from the border: what is left is enclosed\n    rows, cols = len(grid), len(grid[0])\n    for r in range(rows):\n        for c in range(cols):\n            on_border = r in (0, rows - 1) or c in (0, cols - 1)\n            if on_border and grid[r][c] == \"O\":\n                fill(grid, r, c, \"S\")            # S: safe, connected to the border\n    for r in range(rows):\n        for c in range(cols):\n            grid[r][c] = \"O\" if grid[r][c] == \"S\" else \"X\"\n",
+    "cpp": "int fill(vector<vector<char>>& grid, int r, int c, char fresh) {  // repaint the region of (r, c); returns its size\n    int rows = grid.size(), cols = grid[0].size();\n    char old = grid[r][c];\n    if (old == fresh) return 0;                  // otherwise cells would never look visited\n    grid[r][c] = fresh;\n    vector<pair<int, int>> stack = {{r, c}};\n    int size = 0;\n    while (!stack.empty()) {\n        auto [cr, cc] = stack.back();\n        stack.pop_back();\n        size++;\n        int next[4][2] = {{cr + 1, cc}, {cr - 1, cc}, {cr, cc + 1}, {cr, cc - 1}};\n        for (auto& [nr, nc] : next) {\n            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr][nc] == old) {\n                grid[nr][nc] = fresh;            // mark when added, so it is added once\n                stack.push_back({nr, nc});\n            }\n        }\n    }\n    return size;\n}\n\nint countIslands(vector<vector<char>>& grid) {  // start a fill at every unseen land cell\n    int count = 0;\n    for (int r = 0; r < (int)grid.size(); r++) {\n        for (int c = 0; c < (int)grid[0].size(); c++) {\n            if (grid[r][c] == '1') {\n                fill(grid, r, c, '0');           // for the largest island: keep the max of the sizes\n                count++;\n            }\n        }\n    }\n    return count;\n}\n\nvoid captureSurrounded(vector<vector<char>>& grid) {  // start from the border: what is left is enclosed\n    int rows = grid.size(), cols = grid[0].size();\n    for (int r = 0; r < rows; r++) {\n        for (int c = 0; c < cols; c++) {\n            bool onBorder = r == 0 || r == rows - 1 || c == 0 || c == cols - 1;\n            if (onBorder && grid[r][c] == 'O')\n                fill(grid, r, c, 'S');           // S: safe, connected to the border\n        }\n    }\n    for (int r = 0; r < rows; r++)\n        for (int c = 0; c < cols; c++)\n            grid[r][c] = grid[r][c] == 'S' ? 'O' : 'X';\n}\n"
+  },
+  "template_notes": "What varies: where fills start (one given cell, every unseen cell, or the border), when you may step to a neighbour (same colour, or height at least as large), and what a fill returns (nothing, a size, a label). What never varies: check the bounds, check the mark, mark when adding. You can mark by changing the grid, but ask whether the input may be modified; otherwise use a visited array. When later steps need to know which region a cell belongs to, write a region number into the cells and keep the size of each number.",
+  "pitfalls": [
+    "Repainting with the same colour in Flood Fill: cells never look visited and the loop does not end. Return early.",
+    "Recursive DFS on a large grid: a 300 by 300 region can go 90,000 calls deep, beyond Python's default limit of 1000. Use a stack or BFS.",
+    "Pacific Atlantic by following water down from every cell: that repeats work. Start at each ocean and climb to neighbours that are at least as high.",
+    "Making a Large Island adding the same island twice: a 0 can touch one island on several sides, so collect the region numbers in a set. If there is no 0, the answer is the whole grid."
+  ],
+  "base": "flood-fill",
+  "relations": [
+    {
+      "from": "flood-fill",
+      "to": "number-of-islands",
+      "change": "scan all cells; each new fill counts one"
+    },
+    {
+      "from": "flood-fill",
+      "to": "coloring-a-border",
+      "change": "recolour only cells beside another colour or edge"
+    },
+    {
+      "from": "number-of-islands",
+      "to": "max-area-of-island",
+      "change": "each fill returns its size; keep largest"
+    },
+    {
+      "from": "max-area-of-island",
+      "to": "making-a-large-island",
+      "change": "number the islands; each 0 joins its neighbours"
+    },
+    {
+      "from": "max-area-of-island",
+      "to": "island-perimeter",
+      "change": "add sides facing water; no fill needed"
+    },
+    {
+      "from": "number-of-islands",
+      "to": "surrounded-regions",
+      "change": "start fills at the border; flip unmarked cells"
+    },
+    {
+      "from": "surrounded-regions",
+      "to": "number-of-enclaves",
+      "change": "count the unmarked cells instead of flipping"
+    },
+    {
+      "from": "number-of-enclaves",
+      "to": "number-of-closed-islands",
+      "change": "land is 0; count regions, not cells"
+    },
+    {
+      "from": "surrounded-regions",
+      "to": "pacific-atlantic-water-flow",
+      "change": "two border fills, moving uphill; intersect them"
+    }
+  ]
+}

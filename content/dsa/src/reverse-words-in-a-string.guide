@@ -1,0 +1,115 @@
+=== meta
+{"entry": "reverseWords", "sample": [" go far  up "], "view": {"chars": ["read", "write", "word_start"]}}
+=== summary
+Return the words of a string in reverse order, joined by single spaces. The input may have extra spaces at the start, at the end or between words; the result must not.
+=== spot
+The words change places but each keeps its own spelling. Reversing everything and then reversing each word again does exactly that, and it is the standard way to reorder blocks in place.
+=== hints
+- Reverse the whole string on paper. Which part of the result is already right, and which part is wrong?
+- After a full reversal the words are in the correct order, but each one is spelled backwards. A second, smaller reversal repairs that.
+- Reverse all the characters. Then go through with one position for reading and one for writing: skip spaces, write a single space before every word except the first, copy the word forward, and reverse just that word. Cut off whatever is left after the last write.
+=== mistakes
+- Splitting on a single space with `s.split(" ")` in Python, which gives empty strings where there were several spaces. `s.split()` with no argument drops them.
+- Leaving a space at the end. Write the space before a word, and only when something has already been written.
+- Claiming O(1) space in Python. Strings cannot be changed in place there, so the list of characters costs O(n). In C++ the string itself can be edited.
+=== followups
+- The input is a character array with single spaces (LC 186): two rounds of reversal, with no compaction needed.
+- Reverse the letters of each word but keep the word order (LC 557): only the second step.
+- Rotate an array by k (LC 189): the same trick; reverse everything, then each of the two parts.
+=== cases
+["the sky is blue"] => "blue is sky the"
+["  hello world  "] => "world hello"
+["a good   example"] => "example good a"
+["one"] => "one"
+["  x "] => "x"
+["a b"] => "b a"
+[" go far  up "] => "up far go"
+=== gen
+```python
+def gen(rng):
+    out = " " * rng.randint(0, 2)
+    for _ in range(rng.randint(1, 5)):
+        out += "".join(rng.choice("abcXY12") for _ in range(rng.randint(1, 4)))
+        out += " " * rng.randint(1, 3)
+    return [out if rng.random() < 0.5 else out.rstrip()]
+```
+=== approach | Split, reverse the list, join | O(n) | O(n)
+Collect the words, reverse their order and join them with single spaces. This is what you would write at work, so say it first. An interviewer who wants more will ask for constant extra space.
+```python
+def reverseWords(s):
+    words = s.split()  #@a
+    words.reverse()  #@b
+    return " ".join(words)  #@c
+```
+```cpp
+class Solution {
+public:
+    string reverseWords(string s) {
+        istringstream in(s);  //@a
+        vector<string> words;  //@a
+        string word;  //@a
+        while (in >> word)  //@a
+            words.push_back(word);  //@a
+        reverse(words.begin(), words.end());  //@b
+        string joined;  //@c
+        for (const string& w : words) {  //@c
+            if (!joined.empty())  //@c
+                joined += ' ';  //@c
+            joined += w;  //@c
+        }
+        return joined;  //@c
+    }
+};
+```
+=== approach | Reverse everything, then each word | O(n) | O(1) in C++, O(n) in Python
+The time is the same as before; the gain is that no list of words is needed. Reverse all the characters so the words are in the right order, then compact them to the front and turn each one the right way round. Writing never overtakes reading: a space is written only after at least one space has been read, and letters are copied one for one.
+```python
+def reverseWords(s):
+    chars = list(s)  #@a
+    chars.reverse()  #@b
+    read = 0  #@c
+    write = 0  #@d
+    while read < len(chars):  #@e
+        if chars[read] == " ":  #@f
+            read += 1  #@g
+            continue  #@h
+        if write > 0:  #@i
+            chars[write] = " "  #@j
+            write += 1  #@k
+        word_start = write  #@l
+        while read < len(chars) and chars[read] != " ":  #@m
+            chars[write] = chars[read]  #@n
+            write += 1  #@o
+            read += 1  #@p
+        chars[word_start:write] = chars[word_start:write][::-1]  #@q
+    return "".join(chars[:write])  #@r
+```
+```cpp
+class Solution {
+public:
+    string reverseWords(string s) {  //@a
+        reverse(s.begin(), s.end());  //@b
+        int read = 0;  //@c
+        int write = 0;  //@d
+        while (read < (int)s.size()) {  //@e
+            if (s[read] == ' ') {  //@f
+                read++;  //@g
+                continue;  //@h
+            }
+            if (write > 0) {  //@i
+                s[write] = ' ';  //@j
+                write++;  //@k
+            }
+            int wordStart = write;  //@l
+            while (read < (int)s.size() && s[read] != ' ') {  //@m
+                s[write] = s[read];  //@n
+                write++;  //@o
+                read++;  //@p
+            }
+            reverse(s.begin() + wordStart, s.begin() + write);  //@q
+        }
+        s.resize(write);  //@r
+        return s;  //@r
+    }
+};
+```
