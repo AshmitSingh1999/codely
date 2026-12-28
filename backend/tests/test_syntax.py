@@ -35,3 +35,9 @@ def test_a_suggested_fix_is_tried_first(api, monkeypatch):  # noqa: F811
 
 def test_a_missing_colon_on_the_last_line():
     assert syntax.check("def f(n):\n    for i in range(n)", "python")[0]["fix"]["text"] == "    for i in range(n):"
+
+
+@pytest.mark.parametrize("line,col,message,want", [(5, 9, "expected ‘,’ or ‘;’ before ‘return’", (4, "        int x = 1;")), (4, 18, "expected ‘)’ before ‘;’ token", (4, "        int x = 1)"))])
+def test_missing_marks_that_gcc_only_names(line, col, message, want):
+    ls = ["", "", "", "        int x = 1", "        return x;"]
+    assert want in list(syntax._cpp_candidates({"line": line, "col": col, "message": message}, ls))

@@ -80,7 +80,33 @@ def _python(code):
     return [out]
 
 
+def _cpp_candidates(p, ls):
+    """g++ often says what is missing without offering the fix. Yields (line, new text)."""
+    m = re.search(r"expected (.+?)(?: before| at end| after|$)", p["message"])
+    if not m:
+        return
+    n, col = p["line"], p.get("col", 1)
+    for c in [c for c in ";)]}" if f"'{c}'" in re.sub("[‘’]", "'", m[1])][:2]:
+        before = next((k for k in range(n - 1, 0, -1) if ls[k - 1].strip()), 0)
+        if c == ";" and before and not ls[n - 1].encode()[:col - 1].strip():
+            yield before, ls[before - 1].rstrip() + ";"  # reported on the next line, missing on this one
+        b = ls[n - 1].encode()
+        yield n, (b[:col - 1].rstrip() + c.encode() + b[col - 1:]).decode(errors="replace")
+
+
 def _cpp(code):
+    out = _cpp_errors(code)
+    if out and "fix" not in out[0]:
+        ls = code.split("\n")
+        for n, text in _cpp_candidates(out[0], ls):
+            after = _cpp_errors(_swap(code, n, text))
+            if not after or (after[0]["line"] > out[0]["line"] and len(after) <= len(out)):
+                out[0] |= {"line": n, "fix": {"line": n, "old": ls[n - 1], "text": text}}
+                break
+    return [{k: v for k, v in p.items() if k != "col"} for p in out]
+
+
+def _cpp_errors(code):
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "solution.cpp").write_text(code + "\n")
         extra = ["-I", str(judge.CPP / "compat")] if sys.platform == "darwin" else []
@@ -91,8 +117,8 @@ def _cpp(code):
             return []
     ls, out = code.split("\n"), []
     for part in re.split(r"(?m)^(?=solution\.cpp:\d+:\d+: (?:fatal )?error: )", p.stderr)[1:]:
-        m = re.match(r"solution\.cpp:(\d+):\d+: (?:fatal )?error: (.+)", part)
-        item = {"line": min(int(m[1]), len(ls)), "message": m[2]}
+        m = re.match(r"solution\.cpp:(\d+):(\d+): (?:fatal )?error: (.+)", part)
+        item = {"line": min(int(m[1]), len(ls)), "col": int(m[2]), "message": m[3]}
         edits = [(int(x[1]), int(x[2]), int(x[3]), int(x[4]), re.sub(r"\\(.)", lambda c: {"n": "\n", "t": "\t"}.get(c[1], c[1]), x[5]))
                  for x in re.finditer(r'(?m)^fix-it:"solution\.cpp":\{(\d+):(\d+)-(\d+):(\d+)\}:"((?:[^"\\]|\\.)*)"', part)]
         if edits and len({n for a, _, b, _, _ in edits for n in (a, b)}) == 1 and edits[0][0] <= len(ls):
