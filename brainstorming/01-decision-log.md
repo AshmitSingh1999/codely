@@ -278,3 +278,12 @@ Listed in the approved plan; none was objected to.
 | Whiteboard with 2-3 points per question | Each card says how the question relates, what it tests and what to watch out for. |
 | Use the Crewdeck plugin | Interview pack follows its company-researcher and interview-coach instructions when the plugin is installed, and works without it. |
 | Make the repository public | Done at the owner's request. |
+
+## DSA only, with a live editor (28 Dec 2026)
+
+| Asked for | What was done |
+|---|---|
+| Focus only on DSA; remove system design, mock interviews, stories and the interview pack | Removed from the app and the plan. Anything already finished or written stays in the database and the Excel export. The month's must-dos now all fit at 7 hours a day. |
+| A built-in editor that runs my code, connected to Claude, with hints and thoughts while writing | Editor for Python and C++ with tests. Claude comments after a pause (at most every 20 seconds, can be switched off), gives hints and answers questions, and never writes the solution. |
+| A picture of whatever I am writing, in parallel | The code runs after each pause and every step is drawn. C++ is followed directly: a parser adds a recorder call before each statement. |
+| Get everything about the question, such as test cases, from LeetCode | Not downloaded: LeetCode's terms forbid scraping, its content is copyrighted, and its judge tests are not public. Instead, examples you copy from the page become tests, kept on your computer. |

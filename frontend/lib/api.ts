@@ -45,8 +45,15 @@ export type Card = { relates: string; tests: string; trap: string };
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Step = { l: number; f: string; d: number; v: Record<string, Json>; r?: Json };
 export type Trace = { steps: Step[]; result: Json; truncated: boolean };
+export type Problem = { line: number; message: string };
+export type Live = Trace & { error: string | null; line: number | null; problems?: Problem[]; printed: string; view: View };
+export type MyTest = { id: number; args: Json[]; want: Json };
+export type Case = { args: Json[]; want: Json; got: Json; ok?: boolean; ran: boolean; mine?: boolean; random?: boolean };
+export type Tested = { passed: number; total: number; cases: Case[]; fail: Case | null; error: string | null; line: number | null; problems?: Problem[]; printed: string };
+export type Thought = { mood: "good" | "think" | "bug"; say: string; line: number };
+export type View = Record<string, (string | string[])[]>;
 export type Approach = { name: string; time: string; space: string; idea: string; python: string; cpp: string; map: Record<string, number[]>; trace: Trace };
-export type Guide = { verified: boolean; problem: string | null; summary: string; spot: string; hints: string[]; mistakes: string[]; followups: string[]; approaches: Approach[]; sample: Json[]; view?: Record<string, (string | string[])[]>; tested?: { hand: number; random: number } };
+export type Guide = { verified: boolean; problem: string | null; summary: string; spot: string; hints: string[]; mistakes: string[]; followups: string[]; approaches: Approach[]; sample: Json[]; view?: View; tested?: { hand: number; random: number } };
 
 export const hrs = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`);
 export const day = (iso: string, o: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }) =>
@@ -56,10 +63,7 @@ export function href(i: { kind: string; ref: string; track?: string }) {
   switch (i.kind) {
     case "question": case "review": return `/questions/${i.ref}`;
     case "lesson": return `/patterns/${i.ref}`;
-    case "mock": return "/mock";
-    case "story": return "/stories";
-    case "found": return `/found/${i.ref}`;
-    default: return `/design/${i.kind.startsWith("hld") ? "hld" : "lld"}/${i.ref}`;
+    default: return `/found/${i.ref}`;
   }
 }
-export const KIND: Record<string, string> = { question: "Solve", review: "Review", lesson: "Pattern", mock: "Mock", story: "Story", found: "Read", hld_block: "HLD lesson", hld_design: "HLD design", lld_lesson: "LLD lesson", lld_problem: "LLD problem" };
+export const KIND: Record<string, string> = { question: "Solve", review: "Review", lesson: "Pattern", found: "Read" };

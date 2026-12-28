@@ -1,5 +1,5 @@
 """Child process: runs one stored solution on JSON inputs. Launched by tracer.py with python -I."""
-import collections, heapq, bisect, functools, itertools, json, math, random, resource, string, sys, typing  # noqa: E401,F401
+import collections, heapq, bisect, functools, io, itertools, json, math, operator, random, resource, string, sys, typing  # noqa: E401,F401
 
 FILE = "<solution>"
 MAX_ITEMS = 64
@@ -117,24 +117,35 @@ def snap(v, ids, depth=0):
     return None if callable(v) else str(v)[:60]
 
 
-class TooLong(Exception):
+class TooLong(BaseException):  # not an Exception, so "except Exception" in the code cannot swallow it
     pass
 
 
 def main():
     job = json.load(sys.stdin)
     resource.setrlimit(resource.RLIMIT_CPU, (job["cpu"], job["cpu"]))
+    if sys.platform == "linux":
+        resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))
+    emit, said = sys.stdout, io.StringIO()
+    if job.get("user"):
+        sys.stdout = said  # print() in your code must not mix with the results
     sys.setrecursionlimit(6000)
     ns = {"__name__": "solution", "ListNode": ListNode, "TreeNode": TreeNode, "collections": collections, "heapq": heapq,
           "bisect": bisect, "functools": functools, "itertools": itertools, "math": math, "random": random, "string": string}
     for mod, names in ((collections, "deque defaultdict Counter OrderedDict"), (heapq, "heappush heappop heapify heapreplace heappushpop"),
-                       (bisect, "bisect_left bisect_right"), (functools, "lru_cache cache cmp_to_key"), (typing, "List Optional Dict")):
+                       (bisect, "bisect_left bisect_right"), (functools, "lru_cache cache cmp_to_key"), (typing, "List Optional Dict Set Tuple Deque"), (operator, "itemgetter"), (math, "gcd sqrt ceil floor")):
         ns.update({n: getattr(mod, n) for n in names.split()})
     ns["inf"] = math.inf
     exec(compile(job["code"], FILE, "exec"), ns)
     if job.get("driver"):
         exec(compile(job["driver"], "<driver>", "exec"), ns)
-    fn, types, inplace = ns[job["entry"]], job.get("types") or [], job.get("inplace")
+    types, inplace = job.get("types") or [], job.get("inplace")
+    sol = ns.get("Solution")
+    if job["entry"] not in ns and not hasattr(sol, job["entry"]):
+        raise NameError(f"There is no function called {job['entry']}. Keep the name from the starting code")
+
+    def fn(*a):  # a plain function, or LeetCode's class Solution
+        return (ns.get(job["entry"]) or getattr(sol(), job["entry"]))(*a)
 
     def call(args):
         a = [CONV[types[i]](x) if i < len(types) and types[i] in CONV else x for i, x in enumerate(args)]
@@ -145,6 +156,17 @@ def main():
         res = [call(json.loads(json.dumps(c))) for c in job["cases"]]
         empty = [] if job.get("ret") in ("list", "tree") else None
         print(json.dumps([empty if r is None else r for r in res]))
+        return
+
+    if job["mode"] == "judge":  # one line per answer, so the ones before a crash still count
+        for c in job["cases"]:
+            try:
+                r = call(json.loads(json.dumps(c)))
+                print(json.dumps({"r": [] if r is None and job.get("ret") in ("list", "tree") else r}, default=str), file=emit, flush=True)
+            except Exception as e:
+                print(json.dumps({"error": f"{type(e).__name__}: {e}", "line": where(e), "printed": said.getvalue()[:4000]}), file=emit)
+                return
+        print(json.dumps({"end": True, "printed": said.getvalue()[:4000]}), file=emit)
         return
 
     steps, ids, cap, hold = [], {}, job["cap"], []
@@ -170,23 +192,36 @@ def main():
             steps.append(s)
         return tracer
 
-    truncated, result = False, None
+    truncated, result, error, line = False, None, None, None
     sys.settrace(tracer)
     try:
         result = call(job["cases"][0])
     except TooLong:
         truncated = True
+    except Exception as e:
+        if job["mode"] != "live":
+            raise
+        error, line = f"{type(e).__name__}: {e}", where(e)
     finally:
         sys.settrace(None)
     if result is None and job.get("ret") in ("list", "tree"):
         result = []
+    if job["mode"] == "live":
+        for s in steps:  # an empty Solution object says nothing
+            if isinstance(s["v"].get("self"), dict) and not s["v"]["self"].get("v"):
+                del s["v"]["self"]
+        print(json.dumps({"steps": steps, "result": result, "truncated": truncated, "error": error, "line": line, "printed": said.getvalue()[:4000]}, default=str), file=emit)
+        return
     print(json.dumps({"steps": steps, "result": result, "truncated": truncated}))
+
+
+def where(e):
+    import traceback
+    return next((f.lineno for f in reversed(traceback.extract_tb(e.__traceback__)) if f.filename == FILE), None)
 
 
 if __name__ == "__main__":
     try:
         main()
     except Exception as e:  # reported to the parent as data
-        import traceback
-        line = next((f.lineno for f in reversed(traceback.extract_tb(e.__traceback__)) if f.filename == FILE), None)
-        print(json.dumps({"error": f"{type(e).__name__}: {e}", "line": line}))
+        print(json.dumps({"steps": [], "error": f"{type(e).__name__}: {e}", "line": where(e)}), file=sys.__stdout__)

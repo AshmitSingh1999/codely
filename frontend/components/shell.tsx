@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, Building2, CalendarDays, Code2, Flame, Gauge, Layers, Mic, Network, Search, Settings2, Sun } from "lucide-react";
+import { CalendarDays, Code2, Flame, Gauge, Layers, Search, Settings2, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useState } from "react";
@@ -9,9 +9,9 @@ const Ctx = createContext<{ s: Settings; save: (x: Editable) => Promise<void> } 
 export const useSettings = () => useContext(Ctx)!;
 export const useLang = (): Lang => useSettings().s.language ?? "python";
 
-const NAV: [string, [string, string][]][] = [["Plan", [["/", "Today"], ["/plan", "Plan"], ["/progress", "Progress"]]], ["Learn", [["/patterns", "Patterns"], ["/questions", "Questions"], ["/design", "System design"]]], ["Practise", [["/mock", "Mock interview"], ["/stories", "Stories"], ["/interview", "Interview pack"]]], ["More", [["/research", "Research"], ["/settings", "Settings"]]]];
+const NAV: [string, [string, string][]][] = [["Plan", [["/", "Today"], ["/plan", "Plan"], ["/progress", "Progress"]]], ["Practise", [["/patterns", "Patterns"], ["/questions", "Questions"]]], ["More", [["/research", "Research"], ["/settings", "Settings"]]]];
 
-const ICON: Record<string, typeof Sun> = { "/": Sun, "/plan": CalendarDays, "/progress": Gauge, "/patterns": Layers, "/questions": Code2, "/design": Network, "/mock": Mic, "/stories": BookOpen, "/interview": Building2, "/research": Search, "/settings": Settings2 };
+const ICON: Record<string, typeof Sun> = { "/": Sun, "/plan": CalendarDays, "/progress": Gauge, "/patterns": Layers, "/questions": Code2, "/research": Search, "/settings": Settings2 };
 const Brand = () => <><span className="mark"><Flame size={17} aria-hidden="true" /></span>Prep Forge</>;
 
 export function LangPicker({ value, onPick }: { value: Lang | null; onPick: (l: Lang) => void }) {
@@ -41,7 +41,7 @@ function Setup({ s, save }: { s: Settings; save: (x: Editable) => Promise<void> 
       <p className="brand"><Brand /></p>
       <h1>Let&apos;s build your plan</h1>
       <p className="dim">You can change all of this later in Settings.</p>
-      <h3>Which language should solutions and dry runs use?</h3>
+      <h3>Which language do you write in?</h3>
       <LangPicker value={lang} onPick={setLang} />
       <h3><label htmlFor="h">Hours on a normal study day</label></h3>
       <input id="h" type="number" min={1} max={14} step={0.5} value={hours} onChange={(e) => setHours(+e.target.value)} />

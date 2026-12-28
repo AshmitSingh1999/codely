@@ -1,5 +1,7 @@
 // Shared test harness: reads one JSON argument list per line, calls the solution, prints JSON.
 #include <bits/stdc++.h>
+#include <fstream>
+#include <string_view>
 using namespace std;
 struct ListNode { int val; ListNode* next; ListNode(int v = 0, ListNode* n = nullptr) : val(v), next(n) {} };
 struct TreeNode { int val; TreeNode *left, *right; TreeNode(int v = 0, TreeNode* l = nullptr, TreeNode* r = nullptr) : val(v), left(l), right(r) {} };
@@ -43,11 +45,11 @@ inline void put(ostream& o, TreeNode* r) { vector<string> v; queue<TreeNode*> q;
   while (!v.empty() && v.back() == "null") v.pop_back(); o << '['; for (size_t i = 0; i < v.size(); i++) o << (i ? "," : "") << v[i]; o << ']'; }
 template <class T> void put(ostream& o, const vector<T>& v) { o << '['; for (size_t i = 0; i < v.size(); i++) { if (i) o << ','; put(o, (T)v[i]); } o << ']'; }
 template <class T> struct Ty { using type = T; };
-template <class C, class R, class... A> void loop(R (C::*f)(A...), int inplace) {
+template <class C, class R, class... A> void loop(R (C::*f)(A...), int inplace, ostream& o = cout) {
   string line; while (getline(cin, line)) { if (line.empty()) continue; In in{line}; in.need('['); bool first = true;
     auto next = [&](auto tag) { if (!first) in.need(','); first = false; return Rd<typename decltype(tag)::type>::get(in); };
     tuple<decay_t<A>...> args{next(Ty<decay_t<A>>{})...};
-    C obj; if constexpr (is_void_v<R>) { apply([&](auto&... a) { (obj.*f)(a...); }, args); (void)inplace; put(cout, get<0>(args)); }
-    else put(cout, apply([&](auto&... a) { return (obj.*f)(a...); }, args));
-    cout << "\n"; } }
+    C obj; if constexpr (is_void_v<R>) { apply([&](auto&... a) { (obj.*f)(a...); }, args); (void)inplace; put(o, get<0>(args)); }
+    else put(o, apply([&](auto&... a) { return (obj.*f)(a...); }, args));
+    o << endl; } }
 }  // namespace hz

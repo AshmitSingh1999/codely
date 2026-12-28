@@ -70,14 +70,3 @@ One entry for every question that `pipeline/related.py <pattern-id>` lists. Each
 - `trap`: the concrete mistake people make on this question, with the input or line where it bites.
 All three must be specific to that question: a sentence that would also fit its neighbour is not good enough.
 Check with `backend/.venv/bin/python pipeline/verify_cards.py [pattern-id ...]`.
-
-## 3. Design content: `content/hld/<id>.md`, `content/lld/<id>.md`
-
-Markdown. First line `# Title`. Diagrams as ```mermaid fences. Every file ends with `## Rubric` (5-8 `- ` bullets, each a thing an
-interviewer would tick) and `## Sources` (links you actually opened or found by search).
-
-- HLD building blocks: the problem, options with a comparison table, how to choose, numbers worth knowing (say when approximate),
-  failure modes, what a senior candidate says about it, 3 practice prompts. 700-1100 words.
-- HLD designs: Requirements, Estimates, API, Data model, High-level design (diagram), Deep dives (2-3), Trade-offs, Follow-ups.
-- LLD: code comes in pairs: a `python` fence immediately followed by a `cpp` fence. Each fence is a complete program that runs on its
-  own, contains asserts, and exits 0. `backend/.venv/bin/python pipeline/verify_lessons.py` runs them all.

@@ -15,44 +15,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 from app import tracer  # noqa: E402
+from app.judge import close, same  # noqa: E402
 import guides  # noqa: E402
 
 SRC, OUT = ROOT / "content" / "dsa" / "src", ROOT / "content" / "dsa"
 RANDOM_CASES = 200
 
 
-def norm(v, mode):
-    if mode in ("sorted", "sorted2") and isinstance(v, list):
-        if mode == "sorted2":
-            v = [sorted(x, key=repr) if isinstance(x, list) else x for x in v]
-        return sorted(v, key=lambda x: json.dumps(x))
-    return v
-
-
-def close(a, b):
-    if isinstance(a, float) or isinstance(b, float):
-        return isinstance(a, (int, float)) and isinstance(b, (int, float)) and abs(a - b) < 1e-5
-    if isinstance(a, list) and isinstance(b, list):
-        return len(a) == len(b) and all(map(close, a, b))
-    return type(a) is type(b) and a == b
-
-
-def same(g, args, got, want):
-    if g.get("check"):
-        ns = {}
-        exec(g["check"], ns)
-        return ns["check"](args, got, want)
-    m = g.get("compare", "exact")
-    return close(norm(got, m), norm(want, m))
-
-
 def run_cpp(g, ap, cases, tmp):
     src, exe = Path(tmp) / "a.cpp", Path(tmp) / "a"
     entry = g.get("cpp_entry", f"Solution::{g['entry']}")
-    src.write_text(f'#include "{ROOT}/pipeline/harness.hpp"\n{ap["cpp"]}\n{g.get("cpp_driver") or ""}\n'
+    src.write_text(f'#include "{ROOT}/backend/app/cpp/harness.hpp"\n{ap["cpp"]}\n{g.get("cpp_driver") or ""}\n'
                    f"int main() {{ hz::loop(&{entry}, 0); }}\n")
     c = subprocess.run(["clang++", "-std=c++17", "-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined",
-                        "-I", str(ROOT / "pipeline" / "compat"), "-o", str(exe), str(src)], capture_output=True, text=True)
+                        "-I", str(ROOT / "backend/app/cpp/compat"), "-o", str(exe), str(src)], capture_output=True, text=True)
     if c.returncode:
         raise guides.GuideError("C++ does not compile: " + "\n".join(c.stderr.splitlines()[:6]))
     r = subprocess.run([str(exe)], input="\n".join(json.dumps(x) for x in cases), capture_output=True, text=True, timeout=60)

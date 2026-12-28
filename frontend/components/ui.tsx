@@ -5,7 +5,7 @@ import python from "highlight.js/lib/languages/python";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { BookOpen, Boxes, Code2, Crosshair, GitBranch, Lightbulb, Mic, Network, Newspaper, RotateCcw, TriangleAlert } from "lucide-react";
+import { Code2, Crosshair, GitBranch, Lightbulb, Newspaper, RotateCcw, TriangleAlert } from "lucide-react";
 import { call, Card, Lang } from "@/lib/api";
 import { useLang } from "./shell";
 
@@ -13,7 +13,7 @@ hljs.registerLanguage("python", python);
 hljs.registerLanguage("cpp", cpp);
 
 export const Diff = ({ d }: { d?: string }) => (d ? <span className={`diff ${d.toLowerCase()}`}>{d}</span> : null);
-const ICONS = { question: Code2, review: RotateCcw, lesson: Lightbulb, mock: Mic, story: BookOpen, found: Newspaper, hld_block: Network, hld_design: Network, lld_lesson: Boxes, lld_problem: Boxes };
+const ICONS = { question: Code2, review: RotateCcw, lesson: Lightbulb, found: Newspaper };
 export function KindIcon({ kind, track }: { kind: string; track: string }) {
   const I = ICONS[kind as keyof typeof ICONS] ?? Code2;
   return <span className={`ico ${kind === "review" ? "review" : track}`} aria-hidden="true"><I size={16} /></span>;
@@ -60,22 +60,6 @@ export function Code({ code, lang, active = [], follow = false }: { code: string
   );
 }
 
-let seq = 0;
-function Mermaid({ code }: { code: string }) {
-  const [svg, setSvg] = useState("");
-  const [bad, setBad] = useState(false);
-  useEffect(() => {
-    let live = true;
-    import("mermaid").then(async ({ default: m }) => {
-      m.initialize({ startOnLoad: false, theme: "dark", securityLevel: "strict", fontFamily: "inherit" });
-      try { const r = await m.render(`mm${++seq}`, code); if (live) setSvg(r.svg); } catch { if (live) setBad(true); }
-    });
-    return () => { live = false; };
-  }, [code]);
-  if (bad) return <><p className="dim">This diagram could not be drawn. Its source:</p><pre className="code plain">{code}</pre></>;
-  return <div className="mermaid" dangerouslySetInnerHTML={{ __html: svg }} />;
-}
-
 /** Markdown. Adjacent python/cpp fences collapse to the chosen language. */
 export function Md({ children }: { children: string }) {
   const lang = useLang();
@@ -92,7 +76,6 @@ export function Md({ children }: { children: string }) {
         a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
         code: ({ className, children }) => {
           const l = /language-(\w+)/.exec(className ?? "")?.[1], s = String(children);
-          if (l === "mermaid") return <Mermaid code={s} />;
           if (l === "python" || l === "cpp") return <Code code={s} lang={l} />;
           return s.includes("\n") ? <pre className="code plain">{s}</pre> : <code>{s}</code>;
         },

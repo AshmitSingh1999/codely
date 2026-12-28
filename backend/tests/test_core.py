@@ -26,20 +26,21 @@ def test_month_stays_inside_the_hour_budget(con):
     assert len(f["calendar"]) == 30
     assert all(day["minutes"] <= 7 * 60 for day in f["calendar"])
     assert [d["number"] for d in f["calendar"] if d["light"]] == [7, 14, 21, 28]
-    placed = [(i["kind"], i["ref"]) for d in f["calendar"] for i in d["items"] if i["kind"] not in ("review", "mock")]
+    placed = [(i["kind"], i["ref"]) for d in f["calendar"] for i in d["items"] if i["kind"] not in ("review",)]
     assert len(placed) == len(set(placed))
-    total = db.one(con, "SELECT COUNT(*) n FROM queue WHERE status='todo' AND priority!=4")["n"]
-    assert len(placed) + len(f["unfit"]) == total
+    must = {(q["kind"], q["ref"]) for q in db.rows(con, "SELECT kind,ref FROM queue WHERE status='todo' AND priority!=4")}
+    assert must <= set(placed) and f["unfit"] == []  # at 7 hours a day every must-do fits
 
 
 def test_everything_is_scheduled_after_the_month(con):
+    db.set_setting(con, "hours", 5)
     f = planner.forecast(con, D1)
-    placed = [(i["kind"], i["ref"]) for d in f["calendar"] + f["later"] for i in d["items"] if i["kind"] not in ("review", "mock")]
+    placed = [(i["kind"], i["ref"]) for d in f["calendar"] + f["later"] for i in d["items"] if i["kind"] not in ("review",)]
     todo = {(q["kind"], q["ref"]) for q in db.rows(con, "SELECT * FROM queue WHERE status='todo'")}
     assert len(placed) == len(set(placed)) and set(placed) == todo
     assert db.one(con, "SELECT COUNT(*) n FROM queue WHERE kind='question'")["n"] == 350
     assert f["later"][0]["date"] == (END + timedelta(days=1)).isoformat()
-    assert all(d["minutes"] <= 7 * 60 for d in f["later"])
+    assert all(d["minutes"] <= 5 * 60 for d in f["later"])
 
 
 def test_after_the_target_date_the_plan_continues(con):
@@ -49,24 +50,18 @@ def test_after_the_target_date_the_plan_continues(con):
 
 
 def test_items_you_added_are_never_offered_for_dropping_first(con):
+    db.set_setting(con, "hours", 3)
     con.execute("UPDATE queue SET priority=9, seq=0 WHERE ref='two-sum'")
     importer.build_dsa_queue(con)
     assert db.one(con, "SELECT priority p FROM queue WHERE ref='two-sum'")["p"] == 9
     assert "two-sum" not in [q["ref"] for q in planner.drop_proposal(con, D1)]
 
 
-def test_phase_split(con):
-    cal = planner.forecast(con, D1)["calendar"]
-    dsa = lambda d: sum(i["minutes"] for i in d["items"] if i["track"] == "dsa")
-    assert dsa(cal[1]) > 4.5 * 60
-    assert dsa(cal[15]) <= 3 * 60 + 60
-
-
 def test_drops_are_only_proposed(con):
+    db.set_setting(con, "hours", 3)
     p = planner.drop_proposal(con, D1)
     assert p and db.one(con, "SELECT COUNT(*) n FROM queue WHERE status='dropped'")["n"] == 0
-    dsa = [q for q in p if q["track"] == "dsa"]
-    assert [q["priority"] for q in dsa] == sorted((q["priority"] for q in dsa), reverse=True)
+    assert [q["priority"] for q in p] == sorted((q["priority"] for q in p), reverse=True)
     before = planner.forecast(con, D1)["unfit_minutes"]
     planner.drop(con, [q["id"] for q in p])
     assert planner.forecast(con, D1)["unfit_minutes"] <= max(60, before * 0.1)
@@ -109,7 +104,21 @@ def test_nothing_is_lost_on_short_days(con, hours):
     db.set_setting(con, "hours", hours)
     f = planner.forecast(con, D1)
     assert f["unplanned"] == 0
-    placed = [(i["kind"], i["ref"]) for d in f["calendar"] + f["later"] for i in d["items"] if i["kind"] not in ("review", "mock")]
+    placed = [(i["kind"], i["ref"]) for d in f["calendar"] + f["later"] for i in d["items"] if i["kind"] not in ("review",)]
     assert len(placed) == len(set(placed)) == db.one(con, "SELECT COUNT(*) n FROM queue WHERE status='todo'")["n"]
     # Only a single session longer than the whole day may exceed it.
     assert all(d["minutes"] <= hours * 60 or sum(i["kind"] != "review" for i in d["items"]) == 1 for d in f["calendar"] + f["later"])
+
+
+def test_design_mocks_and_stories_leave_the_plan_but_history_stays(con):
+    add = "INSERT INTO queue(track,kind,ref,title,minutes,priority,seq,status) VALUES(?,?,?,?,60,1,1,?)"
+    con.execute(add, ("hld", "hld_design", "a", "Old design", "todo"))
+    con.execute(add, ("lld", "lld_lesson", "b", "Finished lesson", "done"))
+    con.execute("INSERT INTO notes VALUES('story','s','my words','now')")
+    planner.check_in(con, D1, 7)
+    con.execute("INSERT INTO day_items(date,pos,track,kind,ref,title,minutes) VALUES(?,99,'hld','hld_design','a','Old design',60)", (D1.isoformat(),))
+    planner.retire_other_tracks(con)
+    assert [r["ref"] for r in db.rows(con, "SELECT ref FROM queue WHERE track!='dsa'")] == ["b"]
+    assert all(i["track"] == "dsa" for i in planner.get_day(con, D1)["items"])
+    assert db.one(con, "SELECT body FROM notes WHERE kind='story'")["body"] == "my words"
+    assert all(i["track"] == "dsa" for d in planner.forecast(con, D1)["calendar"] for i in d["items"])

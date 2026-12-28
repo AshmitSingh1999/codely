@@ -130,7 +130,7 @@ function Var(p: Parameters<typeof Value>[0]) {
   return <div className="var"><span className="vname">{p.name}</span><Value {...p} /></div>;
 }
 
-function State({ steps, i, view }: { steps: Step[]; i: number; view: Guide["view"] }) {
+export function State({ steps, i, view }: { steps: Step[]; i: number; view: Guide["view"] }) {
   const s = steps[i];
   // The most recent step of each calling frame, outermost first.
   const callers = useMemo(() => {

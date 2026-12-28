@@ -1,13 +1,20 @@
 # Prep Forge
 
-A study app that runs on your own computer. It plans each day toward your interview, teaches coding questions by pattern with step-by-step
-dry runs, covers system design, and researches what is being asked now. Solutions come in Python and C++; you choose.
+A coding-interview study app that runs on your own computer. It plans each day, teaches questions by pattern, and gives you an editor that
+shows what your code is doing while you write it, with Claude beside you for hints. Python or C++; you choose.
 
-![Today: the plan for the day](docs/today.png)
+![The editor, the live picture and Claude's comments](docs/editor.png)
 
-| Pattern maps: how questions relate, what they test, where people slip | Dry runs that quiz you on the next step |
+| Pattern maps: how questions relate, what they test, where people slip | Dry runs of tested solutions that quiz you on the next step |
 |---|---|
 | ![Pattern map](docs/map.png) | ![Dry run in quiz mode](docs/dry-run.png) |
+
+- **Write and see.** Pause for a moment and your half-finished code runs on a small input. Every variable, array, tree and list is drawn, step by step,
+  up to the line where it stops or crashes.
+- **Run tests.** 170 questions come with hand-written cases plus 60 random ones. For any other question, paste the examples from its page and they become
+  your tests, stored only on your computer.
+- **Claude while you write.** A short thought when you pause, a hint when you ask, answers about your own code. It never writes the solution. Turn it off
+  for interview conditions.
 
 ## Install
 
@@ -41,7 +48,7 @@ Run these inside the `prep-forge` folder.
 
 ### Optional: turn on the AI features
 
-Research, Interview pack and mock feedback use Claude through your own account and count towards its usage. Sign in once:
+Claude's comments in the editor and the Research page use Claude through your own account and count towards its usage. Sign in once:
 
 ```
 docker compose exec app claude auth login
@@ -56,7 +63,8 @@ Everything else works without this.
   `docker compose up -d` again and open http://localhost:4000.
 - **The page does not load:** give it half a minute, then check `docker compose ps`. It should say `healthy`.
 
-Your progress stays on your computer. The app has no login, so it accepts connections only from the computer it runs on.
+Your progress and code stay on your computer; only what you use Claude for is sent to it. The app has no login, so it accepts connections only from the
+computer it runs on. Code you write runs as a normal program, inside the container if you use Docker, so paste only code you trust.
 
 ## Run it without Docker
 
@@ -72,9 +80,9 @@ Progress is in `data/prep.db`. This is separate from the Docker copy, so pick on
 | Path | What |
 |---|---|
 | `brainstorming/` | Original brief, every design decision, tracker inventory, research on common prep problems |
-| `backend/app/` | FastAPI: importer, planner, reviews, tracer, Claude CLI wrapper |
+| `backend/app/` | FastAPI: importer, planner, reviews, editor engine (`judge.py`, `cpptrace.py`), Claude CLI wrapper |
 | `frontend/` | Next.js interface |
-| `content/` | Tracker workbook, question guides, pattern lessons, map cards, design lessons |
+| `content/` | Tracker workbook, question guides, pattern lessons, map cards |
 | `Dockerfile`, `compose.yaml`, `docker/` | The Docker setup |
 | `pipeline/` | Content formats (`FORMAT.md`) and the checks every guide must pass |
 
@@ -85,7 +93,7 @@ For changing the code. Run `./start.sh` once first; it creates the Python enviro
 ```
 (cd backend && .venv/bin/python -m pytest -q)      # app
 backend/.venv/bin/python pipeline/verify.py        # question guides (needs clang++)
-backend/.venv/bin/python pipeline/verify_lessons.py  # pattern and design lessons
+backend/.venv/bin/python pipeline/verify_lessons.py  # pattern lessons
 backend/.venv/bin/python pipeline/verify_cards.py    # question cards on the maps
 ```
 

@@ -1,9 +1,6 @@
-"""Checks pattern lessons and runs every LLD program."""
+"""Checks the pattern lessons."""
 import json
-import re
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,38 +36,13 @@ def pattern(con, p):
     compile(d["template"]["python"], "template", "exec")
 
 
-def markdown(p):
-    t = p.read_text()
-    if not t.startswith("# ") or "\n## Rubric\n" not in t or "\n## Sources\n" not in t:
-        return "needs a title, ## Rubric and ## Sources"
-    if p.parent.name != "lld":
-        return None
-    blocks = re.findall(r"^```(python|cpp)\n(.*?)^```", t, re.S | re.M)
-    if not blocks or [b[0] for b in blocks] != ["python", "cpp"] * (len(blocks) // 2):
-        return "code must come in python/cpp pairs"
-    for i, (lang, code) in enumerate(blocks):
-        if "assert" not in code:
-            return f"block {i + 1} ({lang}) has no asserts"
-        with tempfile.TemporaryDirectory() as tmp:
-            f = Path(tmp) / ("a.py" if lang == "python" else "a.cpp")
-            f.write_text(code)
-            if lang == "cpp":
-                c = subprocess.run(["clang++", "-std=c++17", "-pthread", "-I", str(ROOT / "pipeline/compat"), "-fsanitize=address,undefined",
-                                    str(f), "-o", f"{tmp}/a"], capture_output=True, text=True)
-                if c.returncode:
-                    return f"block {i + 1} does not compile: {c.stderr[:400]}"
-            r = subprocess.run([sys.executable, str(f)] if lang == "python" else [f"{tmp}/a"], capture_output=True, text=True, timeout=30)
-            if r.returncode:
-                return f"block {i + 1} ({lang}) failed: {r.stderr[-400:]}"
-
-
 con = db.connect()
-files = [*(ROOT / "content/patterns").glob("*.json"), *(ROOT / "content/hld").glob("*.md"), *(ROOT / "content/lld").glob("*.md")]
+files = list((ROOT / "content/patterns").glob("*.json"))
 if sys.argv[1:]:
     files = [f for f in files if f.stem in sys.argv[1:]]
 for f in sorted(files):
     try:
-        why = pattern(con, f) if f.suffix == ".json" else markdown(f)
+        why = pattern(con, f)
     except Exception as e:
         why = f"{type(e).__name__}: {e}"
     if why:

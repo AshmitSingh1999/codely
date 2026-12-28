@@ -5,15 +5,15 @@ import { call, useApi } from "@/lib/api";
 
 export type Finding = { title: string; why: string; kind: string; when?: string; company?: string; sources: { title: string; url: string }[]; added?: boolean };
 type Job = { id: number; kind: string; param: string | null; status: string; created: string; error: string | null; result: { summary: string; findings: Finding[] } | null };
-const MODES: Record<string, [string, string]> = { design: ["Design questions", "Recent HLD and LLD questions, and engineering articles worth reading"], experiences: ["Interview experiences", "Fresh senior-level reports, by company and round"], dsa: ["Coding questions", "What is being asked now, matched to your tracker"], company: ["Company briefing", "Loop format and question themes for one company"] };
-const KINDS: Record<string, string> = { dsa: "Coding", hld: "System design", lld: "Low-level design", article: "Article", process: "Process" };
+const MODES: Record<string, [string, string]> = { dsa: ["Coding questions", "What is being asked now, matched to your tracker"], experiences: ["Interview reports", "Fresh first-hand reports of senior coding rounds"], company: ["One company", "Its coding rounds and the themes that come up"] };
+const KINDS: Record<string, string> = { dsa: "Coding", article: "Article", process: "Process" };
 const web = (u: string) => /^https?:\/\//i.test(u);
 
 export function Sources({ f }: { f: Finding }) { return <p className="small">{f.sources.filter((s) => web(s.url)).map((s) => <a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.title || s.url} ↗</a>)}</p>; }
 
 export default function Research() {
   const { data, error, reload } = useApi<Job[]>("/research");
-  const [mode, setMode] = useState("design");
+  const [mode, setMode] = useState("dsa");
   const [company, setCompany] = useState("");
   const [err, setErr] = useState("");
   const running = !!data?.some((j) => j.status === "running");

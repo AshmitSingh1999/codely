@@ -6,7 +6,8 @@ export API_PORT=8321
 for p in 3210 $API_PORT; do
   if lsof -nP -iTCP:$p -sTCP:LISTEN >/dev/null 2>&1; then echo "Port $p is already in use. Is Prep Forge already running at http://localhost:3210 ?"; exit 1; fi
 done
-if [ ! -x backend/.venv/bin/uvicorn ]; then python3 -m venv backend/.venv; backend/.venv/bin/pip install -q -r backend/requirements.txt; fi
+[ -x backend/.venv/bin/python ] || python3 -m venv backend/.venv
+[ backend/.venv/installed -nt backend/requirements.txt ] || { backend/.venv/bin/pip install -q -r backend/requirements.txt && touch backend/.venv/installed; }
 [ frontend/node_modules/.package-lock.json -nt frontend/package-lock.json ] || (cd frontend && npm ci)
 trap 'kill 0' EXIT
 (cd backend && exec .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port $API_PORT --log-level warning) &
