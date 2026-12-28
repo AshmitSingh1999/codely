@@ -1,6 +1,5 @@
 import io
 import json
-import time
 
 import openpyxl
 import pytest
@@ -34,6 +33,7 @@ def test_day_flow(api):
 
 
 def test_drop_needs_a_call(api):
+    api.put("/api/settings", json={"hours": 3})
     p = api.get("/api/plan").json()
     assert p["proposal"] and not p["dropped"]
     after = api.post("/api/plan/drop", json={"ids": [x["id"] for x in p["proposal"]]}).json()
@@ -84,9 +84,9 @@ def test_export_neutralises_formulas(api):
 def test_research_findings_can_join_the_plan(api, monkeypatch):
     res = {"summary": "s", "findings": [
         {"title": "Two Sum again", "why": "w", "kind": "dsa", "leetcode_url": "https://leetcode.com/problems/two-sum/", "sources": [{"title": "t", "url": "https://x.y"}]},
-        {"title": "Design a thing", "why": "w", "kind": "hld", "sources": [{"title": "t", "url": "https://x.y"}]}]}
+        {"title": "Read a thing", "why": "w", "kind": "article", "sources": [{"title": "t", "url": "https://x.y"}]}]}
     monkeypatch.setattr(agent, "ask", lambda *a, **k: res)
-    jid = api.post("/api/research", json={"mode": "design"}).json()["id"]
+    jid = api.post("/api/research", json={"mode": "dsa"}).json()["id"]
     for _ in range(100):
         j = api.get("/api/research").json()[0]
         if j["status"] != "running":
@@ -94,25 +94,9 @@ def test_research_findings_can_join_the_plan(api, monkeypatch):
     assert j["status"] == "done"
     assert api.post("/api/research/add", json={"job": jid, "index": 0}).json() == {"kind": "question", "ref": "two-sum"}
     r = api.post("/api/research/add", json={"job": jid, "index": 1}).json()
-    assert api.get(f"/api/found/{r['ref']}").json()["title"] == "Design a thing"
+    assert api.get(f"/api/found/{r['ref']}").json()["title"] == "Read a thing"
     items = api.post("/api/today/check-in", json={"hours": 7}).json()["items"]
     assert ("found", r["ref"]) in [(i["kind"], i["ref"]) for i in items]
-
-
-def test_mock_feedback(api, monkeypatch):
-    seen = {}
-    monkeypatch.setattr(agent, "ask", lambda prompt, *a, **k: seen.setdefault("p", prompt) and {"overall": "ok"})
-    m = api.post("/api/mocks").json()
-    assert m["q1"] != m["q2"] and api.post("/api/mocks").status_code == 409
-    assert api.post(f"/api/mocks/{m['id']}/feedback").status_code == 400
-    api.put(f"/api/mocks/{m['id']}", json={"answers": {"q1": "def f(): pass"}, "finish": True})
-    assert api.post(f"/api/mocks/{m['id']}/feedback").status_code == 200
-    for _ in range(200):
-        if api.get("/api/mocks").json()[0]["job"]["status"] == "done":
-            break
-        time.sleep(0.01)
-    assert api.get("/api/mocks").json()[0]["job"]["result"] == {"overall": "ok"}
-    assert "def f(): pass" in seen["p"]
 
 
 def test_plan_dates_can_be_chosen(api):
@@ -120,7 +104,6 @@ def test_plan_dates_can_be_chosen(api):
     assert (s["start"], s["end"]) == ("2027-03-01", "2027-03-20")
     p = api.get("/api/plan").json()
     assert p["calendar"][0]["date"] == "2027-03-01" and len(p["calendar"]) == 20
-    assert any(i["kind"] == "story" for d in p["calendar"] for i in d["items"])
     assert api.put("/api/settings", json={"end": "2027-03-02"}).status_code == 400
     assert api.get("/api/settings").json()["end"] == "2027-03-20"
 
@@ -131,34 +114,83 @@ def test_today_follows_the_browser_time_zone(api):
     assert api.get("/api/today", headers={"x-timezone": "../etc/passwd"}).status_code == 200
 
 
-def test_interview_pack(api, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
-    assert api.get("/api/interview").json() == {"crew": [], "packs": []}
-    (tmp_path / "plugins").mkdir()
-    (tmp_path / "crew/agents").mkdir(parents=True)
-    (tmp_path / "crew/agents/interview-coach.md").write_text("---\nname: x\n---\n\nCOACH RULES")
-    (tmp_path / "plugins/installed_plugins.json").write_text(json.dumps({"plugins": {"crewdeck@crewdeck": [{"installPath": str(tmp_path / "crew")}]}}))
-    seen = []
-    monkeypatch.setattr(agent, "ask", lambda prompt, schema, web: seen.append((web, prompt)) or {"summary": "ok"})
-    assert api.post("/api/interview", json={"company": " ", "role": "SDE-3"}).status_code == 400
-    api.post("/api/interview", json={"company": "Acme", "role": "SDE-3", "background": "built a queue"})
-    for _ in range(200):
-        if (j := api.get("/api/interview").json()["packs"][0])["status"] != "running":
-            break
-        time.sleep(0.01)
-    assert j["status"] == "done" and j["param"] == "Acme, SDE-3"
-    (web1, research), (web2, prepare) = seen
-    assert web1 and not web2 and "built a queue" not in research  # the session with web access never sees the resume
-    assert "COACH RULES" in prepare and "name: x" not in prepare and "built a queue" in prepare
-
-
-def test_mocks_never_run_out_of_designs(api):
-    for _ in range(17):
-        m = api.post("/api/mocks").json()
-        api.put(f"/api/mocks/{m['id']}", json={"answers": {}, "finish": True})
-    assert m["design"]
-
-
 def test_export_survives_control_characters(api):
     api.put("/api/notes/question/two-sum", json={"body": "pasted\x0bfrom a pdf"})
     assert api.get("/api/export.xlsx").status_code == 200
+
+
+def test_drafts_and_starting_code(api):
+    q = api.get("/api/questions/two-sum").json()
+    assert "twoSum" in q["starters"]["cpp"] and "seen" not in q["starters"]["cpp"] and q["drafts"] == {}
+    api.put("/api/questions/two-sum/draft", json={"language": "cpp", "code": "// mine"})
+    assert api.get("/api/questions/two-sum").json()["drafts"]["cpp"]["code"] == "// mine"
+    api.put("/api/questions/two-sum/draft", json={"language": "cpp", "code": q["starters"]["cpp"]})  # back to the start: nothing to keep
+    assert api.get("/api/questions/two-sum").json()["drafts"] == {}
+
+
+def test_live_view_and_tests_over_http(api):
+    u, code = "/api/questions/two-sum", "def twoSum(nums, target):\n    return [0, 1]\n"
+    r = api.post(f"{u}/live", json={"language": "python", "code": code, "args": [[2, 7], 9]}).json()
+    assert r["result"] == [0, 1] and r["steps"] and r["error"] is None
+    assert api.post(f"{u}/live", json={"language": "python", "code": code, "args": [[2, 7]]}).status_code == 400
+    r = api.post(f"{u}/live", json={"language": "python", "code": "def twoSum(:", "args": [[2, 7], 9]}).json()
+    assert r["line"] == 1 and r["problems"]
+    t = api.post(f"{u}/test", json={"language": "python", "code": code}).json()
+    assert 0 < t["passed"] < t["total"] and t["fail"]["got"] == [0, 1]
+
+
+def test_pasted_examples_become_tests(api):
+    text = "Example 1:\nInput: head = [1,2,3], k = 2\nOutput: [2,3,1]\nExplanation: turn it.\nExample 2:\nInput: head = [], k = 0\nOutput: []"
+    u = "/api/questions/rotate-list"
+    assert api.get(u).json()["content"] is None  # no guide, so these are its only tests
+    assert api.post(f"{u}/test", json={"language": "python", "code": "x = 1"}).json()["error"].startswith("This question has no tests")
+    got = api.post(f"{u}/tests", json={"text": text}).json()
+    assert [t["args"] for t in got] == [[[1, 2, 3], 2], [[], 0]]
+    assert len(api.post(f"{u}/tests", json={"text": text}).json()) == 2  # pasting twice adds nothing
+    code = """class Solution:
+    def rotateRight(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        if not head: return None
+        a = []
+        while head: a.append(head.val); head = head.next
+        k %= len(a)
+        out = cur = ListNode()
+        for x in a[-k:] + a[:-k]: cur.next = ListNode(x); cur = cur.next
+        return out.next
+"""
+    t = api.post(f"{u}/test", json={"language": "python", "code": code}).json()
+    assert (t["passed"], t["total"]) == (2, 2)
+    assert api.post(f"{u}/tests", json={"text": "hello"}).status_code == 400
+    assert len(api.delete(f"{u}/tests/{got[0]['id']}").json()) == 1
+
+
+def test_coach_sees_the_code_and_the_tested_solution(api, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(agent, "ask", lambda prompt, schema, web, **k: seen.update(p=prompt, web=web, **k) or {"mood": "think", "say": "What does seen hold?", "line": 2})
+    r = api.post("/api/questions/two-sum/coach", json={"language": "python", "code": "def twoSum(nums, target):\n    seen = {}", "want": "hint", "said": ["old hint"]})
+    assert r.json()["line"] == 2 and "2:     seen = {}" in seen["p"] and "old hint" in seen["p"] and "tested_solution" in seen["p"]
+    assert seen["web"] is False and seen["quick"]
+
+    def down(*a, **k):
+        raise RuntimeError("Not signed in")
+    monkeypatch.setattr(agent, "ask", down)
+    assert api.post("/api/questions/two-sum/coach", json={"language": "python", "code": "x", "want": "auto"}).status_code == 503
+
+
+def test_a_stale_tab_cannot_overwrite_newer_code(api):
+    u, d = "/api/questions/two-sum", {"language": "python"}
+    assert api.put(f"{u}/draft", json=d | {"code": "a = 1", "tab": "A"}).status_code == 200
+    seen = api.get(u).json()["drafts"]["python"]["seen"]
+    assert api.put(f"{u}/draft", json=d | {"code": "a = 2", "tab": "A"}).status_code == 200
+    assert api.put(f"{u}/draft", json=d | {"code": "b = 1", "tab": "B", "seen": seen}).status_code == 409
+    assert api.get(u).json()["drafts"]["python"]["code"] == "a = 2"
+    assert api.put(f"{u}/draft", json=d | {"code": "b = 1", "tab": "B", "seen": seen, "force": True}).status_code == 200
+
+
+def test_a_logic_fix_is_offered_only_if_more_tests_pass(api, monkeypatch):
+    code = "def twoSum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        if target - x in seen:\n            return [i, i]\n        seen[x] = i\n"
+    monkeypatch.setattr(agent, "ask", lambda *a, **k: {"mood": "bug", "say": "Both are i.", "line": 5, "edits": [{"line": 5, "text": "            return [seen[target - x], i]"}, {"line": 99, "text": "x"}]})
+    r = api.post("/api/questions/two-sum/coach", json={"language": "python", "code": code, "want": "auto"}).json()
+    assert [f["line"] for f in r["fixes"]] == [5] and r["fixes"][0]["old"] == "            return [i, i]"
+    p = {"language": "python", "code": code, "beat": 0}
+    assert api.post("/api/questions/two-sum/prove", json=p | {"fixes": r["fixes"]}).json() == {"ok": True, "passed": 64, "total": 64}
+    assert not api.post("/api/questions/two-sum/prove", json=p | {"fixes": [{"line": 5, "text": "            return ["}]}).json()["ok"]

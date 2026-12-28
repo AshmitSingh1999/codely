@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import agent, catalog, db, importer, planner, reviews, tracer
+from . import agent, catalog, db, importer, judge, planner, reviews, syntax, tracer
 
 MISTAKES = {"PATTERN": "Did not see the pattern", "MISFIRE": "Picked the wrong pattern", "TRANSLATE": "Knew it, could not code it",
             "EDGE": "Missed an edge case", "COMPLEXITY": "Too slow or too much memory"}
@@ -26,9 +26,9 @@ async def lifespan(_):
         con.executescript(db.SCHEMA)
         if not db.one(con, "SELECT 1 x FROM questions LIMIT 1"):
             importer.run(con, db.CONTENT / "tracker.xlsx")
-            planner.seed_design(con)
             if date.today() > planner.START:  # installed later: a 30-day plan from today
                 planner.set_dates(con, date.today(), date.today() + timedelta(days=29))
+        planner.retire_other_tracks(con)
         importer.build_dsa_queue(con)  # picks up queue changes from newer versions; keeps progress
     agent.recover()
     yield
@@ -37,7 +37,7 @@ async def lifespan(_):
 ZONE = ContextVar("zone", default=None)  # the browser's time zone; in Docker the server's own clock is UTC
 
 
-app = FastAPI(title="Prep Forge", lifespan=lifespan)
+app = FastAPI(title="Codely", lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -136,8 +136,8 @@ def check_in(c: CheckIn):
 
 @app.post("/api/items/complete")
 def complete(i: Item):
-    if i.kind in ("question", "review", "mock"):
-        raise HTTPException(400, "Log an attempt (or finish the mock) to complete this.")
+    if i.kind in ("question", "review"):
+        raise HTTPException(400, "Log an attempt to complete this.")
     with db.session() as con:
         start, _ = planner.dates(con)
         (planner.complete if i.done else planner.uncomplete)(con, i.kind, i.ref, max(today(), start))
@@ -244,7 +244,9 @@ def question(qid: str):
         if g:
             for k in ("gen", "check", "py_driver", "cpp_driver"):
                 g.pop(k, None)
+        drafts = {r["language"]: {"code": r["code"], "seen": r["updated"]} for r in db.rows(con, "SELECT language,code,updated FROM drafts WHERE question_id=?", qid)}
         return {**_with_status(con, [q])[0], "content": g, "card": (catalog.load("cards", q["pattern_id"]) or {}).get(qid), "note_mine": note_body(con, "question", qid),
+                "starters": judge.starters(qid), "drafts": drafts, "tests": my_tests(con, qid),
                 "review": db.one(con, "SELECT * FROM reviews WHERE question_id=?", qid),
                 "attempts": db.rows(con, "SELECT * FROM attempts WHERE question_id=? ORDER BY id DESC", qid)}
 
@@ -298,29 +300,197 @@ def trace(qid: str, t: TraceIn):
         raise HTTPException(400, f"The solution could not run on that input. {e}") from None
 
 
-# ---------- design ----------
-KINDS = {"hld_block": "hld", "hld_design": "hld", "lld_lesson": "lld", "lld_problem": "lld"}
+# ---------- the editor ----------
+Lang = Literal["python", "cpp"]
 
 
-@app.get("/api/design")
-def design():
+class Draft(BaseModel):
+    language: Lang
+    code: str = Field(max_length=40_000)
+    warm: bool = False
+
+
+class Save(Draft):
+    tab: str = Field("", max_length=40)  # which page is writing
+    seen: str = Field("", max_length=100)  # the version it started from
+    force: bool = False
+
+
+class Live(Draft):
+    args: list
+
+
+class Coach(Draft):
+    want: Literal["auto", "hint", "ask"]
+    question: str = Field("", max_length=1000)
+    said: list[str] = Field([], max_length=12)
+    result: str = Field("", max_length=1500)  # what the last run or test showed
+    minutes: int = 0
+
+
+class Paste(BaseModel):
+    text: str = Field(max_length=20_000)
+
+
+def my_tests(con, qid):
+    return [{"id": r["id"], "args": json.loads(r["args"]), "want": json.loads(r["want"])} for r in db.rows(con, "SELECT * FROM mytests WHERE question_id=? ORDER BY id", qid)]
+
+
+def known(qid):
     with db.session() as con:
-        out = db.rows(con, "SELECT track,kind,ref,title,minutes,status FROM queue WHERE track IN ('hld','lld') ORDER BY seq")
-        for x in out:
-            x["ready"] = (db.CONTENT / KINDS[x["kind"]] / f"{x['ref']}.md").exists()
-        return out
+        return db.one(con, "SELECT q.*,p.name pattern FROM questions q JOIN patterns p ON p.id=q.pattern_id WHERE q.id=?", qid) or missing("Question")
 
 
-@app.get("/api/design/{track}/{ref}")
-def design_page(track: Literal["hld", "lld"], ref: str):
+@app.put("/api/questions/{qid}/draft")
+def save_draft(qid: str, d: Save):
+    """Refuses to write over newer code from another tab."""
+    known(qid)
     with db.session() as con:
-        x = db.one(con, "SELECT * FROM queue WHERE track=? AND ref=?", track, ref) or missing("Lesson")
-        p = db.CONTENT / track / f"{x['ref']}.md"
-        return {**x, "body": p.read_text() if p.exists() else None, "note": note_body(con, track, ref),
-                "scores": json.loads(note_body(con, "rubric", f"{track}/{ref}") or "{}")}
+        old = db.one(con, "SELECT code,updated FROM drafts WHERE question_id=? AND language=?", qid, d.language)
+        if old and d.tab and not d.force and old["updated"] != d.seen and old["updated"].partition("|")[2] != d.tab and old["code"] != d.code:
+            raise HTTPException(409, "This code was changed in another tab.")
+        if d.code.strip() in ("", judge.starters(qid)[d.language].strip()):
+            con.execute("DELETE FROM drafts WHERE question_id=? AND language=?", (qid, d.language))
+        else:
+            con.execute("INSERT INTO drafts VALUES(?,?,?,?) ON CONFLICT(question_id,language) DO UPDATE SET code=excluded.code,updated=excluded.updated",
+                        (qid, d.language, d.code, f"{datetime.now().isoformat()}|{d.tab}"))
+    return {"ok": True}
 
 
-# ---------- notes, canvases, stories ----------
+@app.post("/api/questions/{qid}/live")
+def run_live(qid: str, x: Live):
+    known(qid)
+    if len(json.dumps(x.args)) > 4000:
+        raise HTTPException(400, "That input is too long to follow step by step. Keep it small.")
+    g = catalog.load("dsa", qid)
+    if g and g["verified"] and len(x.args) != len(g["sample"]):
+        raise HTTPException(400, f"This question takes {len(g['sample'])} input{'s' if len(g['sample']) > 1 else ''}, one per line, but got {len(x.args)}.")
+    try:
+        return judge.live(qid, x.code, x.language, x.args)
+    except judge.Problem as e:
+        return {"steps": [], "result": None, "truncated": False, "error": str(e), "line": e.lines[0]["line"] if e.lines else None, "problems": e.lines, "printed": "", "view": {}}
+
+
+@app.post("/api/questions/{qid}/test")
+def run_tests(qid: str, x: Draft):
+    known(qid)
+    with db.session() as con:
+        mine = [(t["args"], t["want"]) for t in my_tests(con, qid)]
+    try:
+        return judge.test(qid, x.code, x.language, mine)
+    except judge.Problem as e:
+        return {"passed": 0, "total": 0, "cases": [], "fail": None, "error": str(e), "line": e.lines[0]["line"] if e.lines else None, "problems": e.lines, "printed": ""}
+
+
+@app.post("/api/check")
+def check(x: Draft):
+    """Also gets Claude ready, so that a comment comes quickly; that costs nothing."""
+    if x.warm:
+        agent.warm()
+    try:
+        return syntax.check(x.code, x.language)
+    except judge.Problem:
+        return []
+
+
+class Broken(Draft):
+    line: int = Field(ge=1)
+    message: str = Field(max_length=500)
+
+
+@app.post("/api/fix")
+def fix(x: Broken):
+    """For errors the compiler has no fix for. The suggestion is tried first and thrown away if it does not help."""
+    ls = x.code.split("\n")
+    try:
+        r = agent.fix_line({"language": "C++" if x.language == "cpp" else "Python", "error": f"line {x.line}: {x.message}",
+                            "code": "\n".join(f"{i}: {s}" for i, s in enumerate(ls, 1))})
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+    n, text = r["line"], r["text"].rstrip()
+    good = 1 <= n <= len(ls) and text != ls[n - 1] and text.count("\n") <= 2 and syntax.better(x.code, x.language, n, text)
+    return {"why": r["why"], "fix": {"line": n, "old": ls[n - 1], "text": text} if good else None}
+
+
+@app.post("/api/questions/{qid}/tests")
+def add_tests(qid: str, p: Paste):
+    """Examples you copied from the question page. They are stored in your own database only."""
+    known(qid)
+    try:
+        got = judge.examples(p.text)
+    except judge.Problem as e:
+        raise HTTPException(400, str(e)) from None
+    g = catalog.load("dsa", qid)
+    if g and g["verified"] and any(len(a) != len(g["sample"]) for a, _ in got):
+        raise HTTPException(400, f"This question takes {len(g['sample'])} inputs here, in this shape: {json.dumps(g['sample'])}")
+    with db.session() as con:
+        have = [(t["args"], t["want"]) for t in my_tests(con, qid)]
+        for a, w in got:
+            if (a, w) not in have and len(have) < 50:
+                con.execute("INSERT INTO mytests(question_id,args,want) VALUES(?,?,?)", (qid, json.dumps(a), json.dumps(w)))
+                have.append((a, w))
+        return my_tests(con, qid)
+
+
+@app.delete("/api/questions/{qid}/tests/{tid}")
+def remove_test(qid: str, tid: int):
+    with db.session() as con:
+        con.execute("DELETE FROM mytests WHERE id=? AND question_id=?", (tid, qid))
+        return my_tests(con, qid)
+
+
+@app.post("/api/questions/{qid}/coach")
+def coach(qid: str, c: Coach):
+    q = known(qid)
+    g = catalog.load("dsa", qid)
+    g = g if g and g["verified"] else None
+    facts = {"question": q["title"], "difficulty": q["difficulty"], "language": "C++" if c.language == "cpp" else "Python", "minutes": c.minutes,
+             "their_code": "\n".join(f"{i}: {x}" for i, x in enumerate(c.code.split("\n"), 1)), "last_run": c.result, "already_said": c.said[:3], "their_question": c.question}
+    if g:
+        a = g["approaches"][-1]
+        facts |= {"what_it_asks": g["summary"], "tested_solution": a[c.language]}
+    else:
+        facts["note"] = "There is no written guide. If you do not know this exact question well, coach only on the code itself."
+    try:
+        r = agent.coach({k: v for k, v in facts.items() if v}, c.want)
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+    ls, fixes = c.code.split("\n"), {}
+    for e in r["edits"]:
+        n, text = (e.get("line"), e.get("text")) if isinstance(e, dict) else (None, None)
+        if isinstance(n, int) and isinstance(text, str) and 1 <= n <= len(ls) and text.rstrip() != ls[n - 1].rstrip():
+            fixes[n] = {"line": n, "old": ls[n - 1], "text": text.rstrip()}
+    return {"mood": r["mood"], "say": r["say"], "line": r["line"], "fixes": list(fixes.values()) if len(fixes) <= 4 else []}
+
+
+class Change(BaseModel):
+    line: int = Field(ge=1)
+    text: str = Field(max_length=2000)
+
+
+class Proof(Draft):
+    fixes: list[Change] = Field(min_length=1, max_length=4)
+    beat: int = Field(ge=0)
+
+
+@app.post("/api/questions/{qid}/prove")
+def prove(qid: str, x: Proof):
+    """Runs the tests with a suggested correction in place. The editor offers it only if more of them pass."""
+    known(qid)
+    ls = x.code.split("\n")
+    for f in x.fixes:
+        if f.line <= len(ls):
+            ls[f.line - 1] = f.text
+    with db.session() as con:
+        mine = [(t["args"], t["want"]) for t in my_tests(con, qid)]
+    try:
+        r = judge.test(qid, "\n".join(ls), x.language, mine)
+    except judge.Problem:
+        return {"ok": False, "passed": 0, "total": 0}
+    return {"ok": r["passed"] > x.beat, "passed": r["passed"], "total": r["total"]}
+
+
+# ---------- notes and canvases ----------
 class Body(BaseModel):
     body: str = Field(max_length=200_000)
 
@@ -337,18 +507,11 @@ def notes(kind: str):
 
 
 @app.put("/api/notes/{kind}/{ref:path}")
-def save_note(kind: Literal["question", "pattern", "hld", "lld", "story", "rubric"], ref: str, b: Body):
+def save_note(kind: Literal["question", "pattern"], ref: str, b: Body):
     with db.session() as con:
         con.execute("""INSERT INTO notes VALUES(?,?,?,?) ON CONFLICT(kind,ref) DO UPDATE SET body=excluded.body,updated=excluded.updated""",
                     (kind, ref, b.body, datetime.now().isoformat(timespec="seconds")))
     return {"ok": True}
-
-
-@app.get("/api/stories")
-def stories():
-    with db.session() as con:
-        return db.rows(con, """SELECT q.ref,q.title,q.status,COALESCE(n.body,'') body FROM queue q
-                               LEFT JOIN notes n ON n.kind='story' AND n.ref=q.ref WHERE q.kind='story' ORDER BY q.seq""")
 
 
 def tree_for(con, pid):
@@ -467,7 +630,8 @@ def export():
                 LEFT JOIN notes n ON n.kind='question' AND n.ref=q.id WHERE q.section!='Not in plan' OR r.question_id IS NOT NULL ORDER BY q.row""",
             "Attempts": """SELECT a.date Date,q.title Problem,a.minutes Minutes,a.outcome Outcome,a.hint_level 'Hints used',a.mistake 'Mistake type',
                 a.trigger_note 'Trigger',a.note Notes FROM attempts a JOIN questions q ON q.id=a.question_id ORDER BY a.id""",
-            "Notes": "SELECT kind Kind,ref Item,body Note,updated Updated FROM notes WHERE kind!='rubric' ORDER BY kind,ref"}
+            "Notes": "SELECT kind Kind,ref Item,body Note,updated Updated FROM notes WHERE kind!='rubric' ORDER BY kind,ref",
+            "My code": "SELECT q.title Problem,d.language Language,d.code Code,substr(d.updated,1,19) Updated FROM drafts d JOIN questions q ON q.id=d.question_id ORDER BY q.row"}
         wb.remove(wb.active)
         for name, sql in sheets.items():
             ws = wb.create_sheet(name)
@@ -479,21 +643,13 @@ def export():
     buf = io.BytesIO()
     wb.save(buf)
     return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="prep-forge-{today().isoformat()}.xlsx"'})
+                    headers={"Content-Disposition": f'attachment; filename="codely-{today().isoformat()}.xlsx"'})
 
 
 # ---------- research ----------
 class Research(BaseModel):
-    mode: Literal["design", "experiences", "dsa", "company"]
+    mode: Literal["dsa", "experiences", "company"]
     company: str = Field("", max_length=80)
-
-
-class Pack(BaseModel):
-    company: str = Field(min_length=1, max_length=80)
-    role: str = Field(min_length=1, max_length=120)
-    stage: str = Field("", max_length=120)
-    posting: str = Field("", max_length=12000)
-    background: str = Field("", max_length=12000)
 
 
 def _job(r):
@@ -503,7 +659,7 @@ def _job(r):
 @app.get("/api/research")
 def digests():
     with db.session() as con:
-        js = [_job(j) for j in db.rows(con, "SELECT * FROM jobs WHERE kind LIKE 'research:%' ORDER BY id DESC LIMIT 30")]
+        js = [_job(j) for j in db.rows(con, "SELECT * FROM jobs WHERE kind LIKE 'research:%' AND kind!='research:design' ORDER BY id DESC LIMIT 30")]
         added = {r["ref"] for r in db.rows(con, "SELECT ref FROM queue WHERE kind IN ('found','question') AND priority!=4 AND status!='dropped'")}
         for j in js:
             for i, f in enumerate((j["result"] or {}).get("findings", [])):
@@ -519,27 +675,6 @@ def run_research(r: Research):
         if db.one(con, "SELECT 1 x FROM jobs WHERE status='running' AND kind LIKE 'research:%'"):
             raise HTTPException(409, "A research run is already in progress.")
     return {"id": agent.research(r.mode, r.company.strip(), today().isoformat())}
-
-
-@app.get("/api/interview")
-def packs():
-    with db.session() as con:
-        return {"crew": sorted(agent.crew()), "packs": [_job(j) for j in db.rows(con, "SELECT * FROM jobs WHERE kind='interview' ORDER BY id DESC LIMIT 20")]}
-
-
-@app.post("/api/interview")
-def run_pack(p: Pack):
-    if not p.company.strip() or not p.role.strip():
-        raise HTTPException(400, "Type the company and the role first.")
-    with db.session() as con:
-        if db.one(con, "SELECT 1 x FROM jobs WHERE status='running' AND kind='interview'"):
-            raise HTTPException(409, "An interview pack is already being prepared.")
-        stories = db.rows(con, "SELECT q.title,n.body FROM notes n JOIN queue q ON q.kind='story' AND q.ref=n.ref WHERE n.kind='story' AND n.body!=''")
-        topics = db.rows(con, """SELECT q.topic,COUNT(*) attempts,SUM(a.outcome='cold') solved_alone FROM attempts a
-                                 JOIN questions q ON q.id=a.question_id GROUP BY q.topic""")
-        _, end = planner.dates(con)
-    return {"id": agent.interview_pack({**p.model_dump(), "stories": stories, "practice_so_far": topics,
-                                        "today": today().isoformat(), "plan_ends": end.isoformat()})}
 
 
 def found_ref(con, job, i, f):
@@ -562,12 +697,11 @@ def add_finding(a: Add):
         f = fs[a.index] if a.index < len(fs) else missing("Finding")
         kind, ref = found_ref(con, a.job, a.index, f)
         q = db.one(con, "SELECT * FROM questions WHERE id=?", ref) if kind == "question" else None
-        dsa = f["kind"] == "dsa"
-        seq = (db.one(con, f"SELECT MIN(seq) s FROM queue WHERE status='todo' AND track{'=' if dsa else '!='}'dsa'")["s"] or 1)
-        # Goes to the front of its track, and survives queue rebuilds (priority 9 is skipped by them).
+        seq = db.one(con, "SELECT MIN(seq) s FROM queue WHERE status='todo'")["s"] or 1
+        # Goes to the front, and survives queue rebuilds (priority 9 is skipped by them).
         con.execute("""INSERT INTO queue(track,kind,ref,title,minutes,priority,seq) VALUES(?,?,?,?,?,9,?)
                        ON CONFLICT(kind,ref) DO UPDATE SET status=CASE status WHEN 'done' THEN 'done' ELSE 'todo' END, seq=excluded.seq, priority=9""",
-                    ("dsa" if dsa else "hld" if f["kind"] != "lld" else "lld", kind, ref, q["title"] if q else f["title"],
+                    ("dsa", kind, ref, q["title"] if q else f["title"],
                      importer.MINUTES[q["difficulty"]] if q else 30, seq - 1))
         return {"kind": kind, "ref": ref}
 
@@ -581,69 +715,3 @@ def found(ref: str):
         if not i.isdigit() or int(i) >= len(fs):
             missing("Finding")
         return fs[int(i)]
-
-
-# ---------- mocks ----------
-@app.get("/api/mocks")
-def mocks():
-    with db.session() as con:
-        out = db.rows(con, "SELECT * FROM mocks ORDER BY id DESC")
-        for m in out:
-            m["answers"], m["scores"] = json.loads(m["answers"]), json.loads(m["scores"])
-            m["questions"] = [db.one(con, "SELECT id,title,url,difficulty FROM questions WHERE id=?", m[k]) for k in ("q1", "q2")]
-            m["design_title"] = db.one(con, "SELECT title FROM queue WHERE kind='hld_design' AND ref=?", m["design"])["title"]
-            j = db.one(con, "SELECT * FROM jobs WHERE id=?", m["job_id"]) if m["job_id"] else None
-            m["job"] = _job(j) if j else None
-        return out
-
-
-@app.post("/api/mocks")
-def new_mock():
-    with db.session() as con:
-        if db.one(con, "SELECT 1 x FROM mocks WHERE finished=0"):
-            raise HTTPException(409, "Finish the open mock first.")
-        # Unseen, free, and not already waiting in the plan, from patterns already studied where possible.
-        qs = db.rows(con, """SELECT q.id,q.topic FROM questions q WHERE q.difficulty='Medium' AND q.premium=0 AND q.url LIKE '%leetcode%'
-            AND q.section!='Not in plan' AND q.id NOT IN (SELECT question_id FROM attempts) AND q.id NOT IN (SELECT q1 FROM mocks)
-            AND q.id NOT IN (SELECT q2 FROM mocks) AND q.id NOT IN (SELECT ref FROM queue WHERE kind='question' AND priority!=4)
-            ORDER BY (SELECT COUNT(*) FROM queue k WHERE k.kind='lesson' AND k.ref=q.pattern_id AND k.status='done') DESC, RANDOM()""")
-        if len(qs) < 2:
-            raise HTTPException(409, "You have seen every Medium question outside your plan. Pick two from Questions and time yourself.")
-        a = qs[0]
-        b = next((q for q in qs[1:] if q["topic"] != a["topic"]), qs[1])
-        d = db.one(con, """SELECT ref FROM queue q WHERE kind='hld_design'
-                           ORDER BY (SELECT COUNT(*) FROM mocks m WHERE m.design=q.ref), status='done' DESC, seq LIMIT 1""")
-        con.execute("INSERT INTO mocks(date,q1,q2,design) VALUES(?,?,?,?)", (today().isoformat(), a["id"], b["id"], d["ref"]))
-    return mocks()[0]
-
-
-class MockSave(BaseModel):
-    answers: dict[str, str]
-    scores: dict[str, int] = {}
-    finish: bool = False
-
-
-@app.put("/api/mocks/{mid}")
-def save_mock(mid: int, m: MockSave):
-    with db.session() as con:
-        if not db.one(con, "SELECT 1 x FROM mocks WHERE id=?", mid):
-            missing("Mock")
-        con.execute("UPDATE mocks SET answers=?,scores=?,finished=MAX(finished,?) WHERE id=?",
-                    (json.dumps(m.answers), json.dumps(m.scores), int(m.finish), mid))
-        if m.finish:
-            con.execute("UPDATE day_items SET done=1 WHERE kind='mock' AND date=?", (today().isoformat(),))
-    return {"ok": True}
-
-
-@app.post("/api/mocks/{mid}/feedback")
-def mock_feedback(mid: int):
-    m = next((x for x in mocks() if x["id"] == mid), None) or missing("Mock")
-    if not any(v.strip() for v in m["answers"].values()):
-        raise HTTPException(400, "Paste your code or design notes first.")
-    if m["job"] and m["job"]["status"] == "running":
-        raise HTTPException(409, "Feedback is already being written.")
-    parts = [{"question": q["title"], "link": q["url"], "answer": m["answers"].get(k, "")} for k, q in zip(("q1", "q2"), m["questions"])]
-    jid = agent.mock_review({"coding": parts, "design": {"question": m["design_title"], "answer": m["answers"].get("design", "")}})
-    with db.session() as con:
-        con.execute("UPDATE mocks SET job_id=? WHERE id=?", (jid, mid))
-    return {"id": jid}

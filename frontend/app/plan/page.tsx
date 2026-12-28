@@ -8,8 +8,8 @@ import { PaceLine } from "../page";
 type Day = { date: string; number: number; light: boolean; minutes: number; items: { track: string; kind: string; ref: string; title: string; minutes: number }[] };
 type Plan = { calendar: Day[]; later: Day[]; unplanned: number; unfit_minutes: number; proposal: QueueItem[]; dropped: QueueItem[]; pace: Pace; today: string };
 
-const LOAD: [string, string][] = [["review", "Reviews"], ["dsa", "Coding"], ["hld", "System design"], ["lld", "Low-level design"], ["mock", "Mocks and stories"]];
-const lane = (i: { kind: string; track: string }) => (i.kind === "review" ? "review" : i.track === "behavioral" ? "mock" : i.track);
+const LOAD: [string, string][] = [["review", "Reviews"], ["dsa", "New work"]];
+const lane = (i: { kind: string }) => (i.kind === "review" ? "review" : "dsa");
 function Cal({ days, today }: { days: Day[]; today: string }) {
   const weeks = [...new Set(days.map((d) => Math.ceil(d.number / 7)))], most = Math.max(1, ...days.map((d) => d.minutes));
   return <>{weeks.map((w) => { const ds = days.filter((d) => Math.ceil(d.number / 7) === w); return <section key={w} className="week"><h2>Week {w} <span className="dim">{day(ds[0].date, { day: "numeric", month: "short" })} to {day(ds[ds.length - 1].date, { day: "numeric", month: "short" })}</span></h2>

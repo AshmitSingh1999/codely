@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Player } from "@/components/player";
+import { Workbench } from "@/components/workbench";
 import { useLang, useSettings } from "@/components/shell";
 import { Code, Diff, Load, Md, Note, Points } from "@/components/ui";
-import { call, day, Guide, Q, useApi } from "@/lib/api";
+import { call, day, Draft, Guide, Lang, MyTest, Q, useApi } from "@/lib/api";
 
 type Attempt = { id: number; date: string; minutes: number; outcome: string; mistake: string | null; note: string };
-type Full = Q & { content: Guide | null; note_mine: string; review: { due: string; interval: number } | null; attempts: Attempt[]; spot: string | null; action: string | null; premium: number };
+type Full = Q & { starters: Record<Lang, string>; drafts: Partial<Record<Lang, Draft>>; tests: MyTest[]; content: Guide | null; note_mine: string; review: { due: string; interval: number } | null; attempts: Attempt[]; spot: string | null; action: string | null; premium: number };
 type Clock = { start: number | null; acc: number };
 const LIMIT: Record<string, number> = { Easy: 20, Medium: 35, Hard: 50 };
 const OUT = { cold: "Solved it alone", hint: "Needed a hint", failed: "Could not solve it" };
@@ -29,6 +30,8 @@ function Practice({ q, onLogged }: { q: Full; onLogged: () => void }) {
   const clock = useClock(q.id);
   const [hints, setHints] = useState(0);
   const [open, setOpen] = useState(false);
+  const [helped, setHelped] = useState(false);
+  const onHelped = useCallback(() => setHelped(true), []);
   const [outcome, setOutcome] = useState<keyof typeof OUT | null>(null);
   const [mins, setMins] = useState<number | null>(null);
   const [mistake, setMistake] = useState("");
@@ -38,27 +41,30 @@ function Practice({ q, onLogged }: { q: Full; onLogged: () => void }) {
   const m = Math.floor(clock.ms / 60000), limit = LIMIT[q.difficulty];
   const minutes = mins ?? Math.max(1, Math.round(clock.ms / 60000));
   // Opening the solution may just mean comparing answers, so then the outcome has to be chosen.
-  const picked = outcome ?? (open ? null : hints ? "hint" : "cold");
+  const picked = outcome ?? (open ? null : hints || helped ? "hint" : "cold");
   const log = async () => {
     try {
-      const r = await call<{ due: string; interval: number }>(`/questions/${q.id}/attempts`, "POST", { minutes, outcome: picked, hint_level: open ? 4 : hints, mistake: picked === "cold" ? null : mistake || null, trigger_note: trigger });
-      clock.reset(); setErr(""); setMsg(`Logged. It comes back on ${day(r.due)}.`); setMins(null); setOutcome(null); setMistake(""); onLogged();
+      const r = await call<{ due: string; interval: number }>(`/questions/${q.id}/attempts`, "POST", { minutes, outcome: picked, hint_level: open ? 4 : Math.max(hints, helped ? 1 : 0), mistake: picked === "cold" ? null : mistake || null, trigger_note: trigger });
+      clock.reset(); setErr(""); setMsg(`Logged. It comes back on ${day(r.due)}.`); setMins(null); setOutcome(null); setMistake(""); setHelped(false); onLogged();
     } catch (e) { setErr((e as Error).message); }
   };
   const lang = useLang();
+  const [drafts, setDrafts] = useState(q.drafts); // kept here so that switching language and back finds what you wrote
+  const onDraft = useCallback((l: Lang, d: Draft) => setDrafts((x) => ({ ...x, [l]: d })), []);
   const [tab, setTab] = useState(1);
   const idx = g ? Math.min(tab, g.approaches.length - 1) : 0;
   return (
     <>
-      <section className="panel practice">
-        <div className="row"><span className={`clock${m >= limit ? " over" : ""}`} aria-label="Time spent">{String(m).padStart(2, "0")}:{String(Math.floor(clock.ms / 1000) % 60).padStart(2, "0")}</span>
+      <div className="row timer"><span className={`clock${m >= limit ? " over" : ""}`} aria-label="Time spent">{String(m).padStart(2, "0")}:{String(Math.floor(clock.ms / 1000) % 60).padStart(2, "0")}</span>
           <button className="primary" onClick={clock.toggle}>{clock.running ? "Pause" : clock.ms ? "Resume" : "Start timer"}</button>
-          <a className="btn" href={q.url} target="_blank" rel="noreferrer">Open question ↗</a>
+          <a className="btn" href={q.url} target="_blank" rel="noreferrer">Read the full question ↗</a>
           <span className="dim">{m >= limit ? `Past the ${limit}-minute target. Stop and read the solution.` : m >= limit / 2 ? "Stuck? Take a hint now rather than burning the rest of the time." : `Aim for ${limit} minutes.`}</span></div>
         {!!q.premium && <p className="dim">This one needs LeetCode Premium. {q.note}</p>}
+        <Workbench key={lang} q={q} kept={drafts[lang]} onDraft={onDraft} lang={lang} minutes={m} onStart={() => { if (!clock.running && !clock.ms) clock.toggle(); }} onHelped={onHelped} />
+      <section className="panel practice">
         {g?.verified && <div className="hints">{g.hints.slice(0, hints).map((h, i) => <div key={i} className="hint"><b>Hint {i + 1}</b><Md>{h}</Md></div>)}
           <div className="row">{hints < 3 && <button onClick={() => setHints(hints + 1)}>Show hint {hints + 1} of 3</button>}{!open && <button onClick={() => setOpen(true)}>Show the solution</button>}</div></div>}
-        <fieldset><legend>Log this attempt</legend>
+        <fieldset><legend>Log this attempt</legend>{helped && !outcome && !open && <p className="dim small">Claude helped along the way, so this starts as “Needed a hint”. Change it if that is not fair.</p>}
           <div className="row"><div className="seg" role="radiogroup" aria-label="How did it go?">{(Object.keys(OUT) as (keyof typeof OUT)[]).map((o) => <button key={o} role="radio" aria-checked={picked === o} className={picked === o ? "on" : ""} onClick={() => setOutcome(o)}>{OUT[o]}</button>)}</div>
             <label className="inline">Minutes <input type="number" min={1} max={600} value={minutes} onChange={(e) => setMins(+e.target.value)} /></label></div>
           {picked && picked !== "cold" && <label className="inline">What went wrong? <select value={mistake} onChange={(e) => setMistake(e.target.value)}><option value="">Choose one</option>{Object.entries(s.mistakes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}

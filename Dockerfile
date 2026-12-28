@@ -1,4 +1,4 @@
-# Prep Forge in one container: the interface on 3210, the API inside only.
+# Codely in one container: the interface on 3210, the API inside only.
 FROM node:24-trixie-slim AS web
 WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./
@@ -7,7 +7,7 @@ COPY frontend ./
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build && mkdir -p public
 
-# Claude Code, for Research, Interview pack and mock feedback. Everything else works without signing in.
+# Claude Code, for the coach and Research. Everything else works without signing in.
 FROM node:24-trixie-slim AS claude
 ARG CLAUDE_CODE_VERSION=2.1.352
 RUN npm install -g --no-audit --no-fund @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}
@@ -15,6 +15,8 @@ RUN npm install -g --no-audit --no-fund @anthropic-ai/claude-code@${CLAUDE_CODE_
 FROM python:3.14-slim-trixie
 COPY --from=web /usr/local/bin/node /usr/local/bin/node
 COPY --from=claude /usr/local/bin/claude /usr/local/bin/claude
+# g++ runs the C++ you write in the editor.
+RUN apt-get update && apt-get install -y --no-install-recommends g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY backend/requirements.txt backend/
 RUN pip install --no-cache-dir --root-user-action=ignore -r backend/requirements.txt tzdata

@@ -8,7 +8,7 @@ import { call, day, href, hrs, Item, KIND, Pace, QueueItem, useApi } from "@/lib
 
 type Today = { date: string; number: number; total: number; light: boolean; hours: number | null; items: Item[]; starts_in: number; pace: Pace; due: number; proposal: QueueItem[]; preview?: Omit<Item, "id" | "done">[] };
 
-const BLOCKS: [string, (i: Pick<Item, "kind" | "track">) => boolean][] = [["Mock interview", (i) => i.kind === "mock"], ["Reviews", (i) => i.kind === "review"], ["Coding", (i) => i.track === "dsa" && i.kind !== "review"], ["Design and stories", () => true]];
+const BLOCKS: [string, (i: Pick<Item, "kind" | "track">) => boolean][] = [["Reviews", (i) => i.kind === "review"], ["New work", () => true]];
 function blocks<T extends Pick<Item, "kind" | "track">>(items: T[]): [string, T[]][] {
   const at = (i: T) => BLOCKS.findIndex(([, f]) => f(i));
   return BLOCKS.map(([name], n): [string, T[]] => [name, items.filter((i) => at(i) === n)]).filter(([, x]) => x.length > 0);
@@ -38,7 +38,7 @@ export default function TodayPage() {
       <header className="hero">
         <div><p className="eyebrow">{day(t.date, { weekday: "long", day: "numeric", month: "long" })}{t.light && ", light day"}</p>
           <h1>{started ? <>Day {t.number}<small> of {t.total}</small></> : "Day 1 starts soon"}</h1>
-          <p className="lede">{!started ? "Plan it now, or start early if you like." : t.light ? "One mock interview, reviews and catch-up." : t.hours === null ? "Tell me your hours and the day plans itself." : left.length ? `${left.length} ${left.length === 1 ? "thing" : "things"} left, about ${hrs(mins(left))}.` : "Everything for today is done."}</p>
+          <p className="lede">{!started ? "Plan it now, or start early if you like." : t.light ? "Reviews and catch-up, with room to breathe." : t.hours === null ? "Tell me your hours and the day plans itself." : left.length ? `${left.length} ${left.length === 1 ? "thing" : "things"} left, about ${hrs(mins(left))}.` : "Everything for today is done."}</p>
           <div className="strip" role="img" aria-label={`Day ${t.number} of ${t.total}`}>{Array.from({ length: Math.min(t.total, 120) }, (_, n) => <i key={n} className={`${n + 1 < t.number ? "past" : n + 1 === t.number ? "now" : ""}${(n + 1) % 7 === 0 ? " light" : ""}`} />)}</div></div>
         <Ring value={t.hours === null ? 0 : total ? done / total : 0}><strong>{t.hours === null ? t.pace.days_left : `${total ? Math.round((done / total) * 100) : 0}%`}</strong><span>{t.hours === null ? "days left" : "of today"}</span></Ring>
       </header>
@@ -55,7 +55,7 @@ export default function TodayPage() {
         {next && <Link href={href(next)} className="next"><KindIcon kind={next.kind} track={next.track} /><div><span>Up next</span><strong>{next.title}</strong><span>{KIND[next.kind]}, about {hrs(next.minutes)}</span></div><b className="btn primary">{next.kind === "question" || next.kind === "review" ? "Start solving" : "Open"}<ArrowRight size={16} aria-hidden="true" /></b></Link>}
         <div className="row between"><h2>Today&apos;s plan</h2><button onClick={() => setEdit(true)}>Change hours</button></div>
         {blocks(t.items).map(([name, list]) => <section key={name} className="group"><h3>{name} <span className="dim">{list.filter((i) => i.done).length} of {list.length} done</span></h3><ol className="items">{list.map((i) => {
-          const manual = !["question", "review", "mock"].includes(i.kind);
+          const manual = !["question", "review"].includes(i.kind);
           return <li key={i.id} className={i.done ? "done" : ""}>
             {manual ? <input type="checkbox" checked={!!i.done} onChange={() => tick(i)} aria-label={`Mark ${i.title} done`} /> : <span className={`tick${i.done ? " on" : ""}`} title={i.done ? "Done" : "Completes when you log it"}>{!!i.done && <Check size={12} aria-label="Done" />}</span>}
             <KindIcon kind={i.kind} track={i.track} /><Link href={href(i)}>{i.title}</Link><span className="dim small">{KIND[i.kind]}</span><Diff d={i.difficulty} /><span className="num dim">{hrs(i.minutes)}</span></li>;

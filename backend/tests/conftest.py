@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import db, importer, planner  # noqa: E402
+from app import db, importer  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -13,7 +13,6 @@ def seeded(tmp_path_factory):
     con = db.connect(p)
     with con:
         importer.run(con, db.CONTENT / "tracker.xlsx")
-        planner.seed_design(con)
     con.close()
     return p
 

@@ -42,9 +42,13 @@ CREATE TABLE IF NOT EXISTS canvases(id TEXT PRIMARY KEY, data TEXT NOT NULL, upd
 CREATE TABLE IF NOT EXISTS jobs(
   id INTEGER PRIMARY KEY, kind TEXT NOT NULL, param TEXT, status TEXT NOT NULL, created TEXT NOT NULL,
   finished TEXT, result TEXT, error TEXT);
+-- No longer used; kept so that older databases keep their history.
 CREATE TABLE IF NOT EXISTS mocks(
   id INTEGER PRIMARY KEY, date TEXT NOT NULL, q1 TEXT NOT NULL, q2 TEXT NOT NULL, design TEXT NOT NULL,
   answers TEXT NOT NULL DEFAULT '{}', scores TEXT NOT NULL DEFAULT '{}', job_id INTEGER, finished INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS drafts(question_id TEXT NOT NULL, language TEXT NOT NULL, code TEXT NOT NULL, updated TEXT NOT NULL,
+  PRIMARY KEY(question_id, language));
+CREATE TABLE IF NOT EXISTS mytests(id INTEGER PRIMARY KEY, question_id TEXT NOT NULL, args TEXT NOT NULL, want TEXT NOT NULL);
 """
 
 
