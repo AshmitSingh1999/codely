@@ -2,35 +2,40 @@
 import { CircleCheck, FlaskConical, Lightbulb, Play, Send, Sparkles, TriangleAlert } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { call, Case, Fix, Guide, Json, Lang, Live, MyTest, Problem, Tested, Thought } from "@/lib/api";
+import { call, Case, Draft, Failed, Fix, Guide, Json, Lang, Live, MyTest, Problem, Tested, Thought } from "@/lib/api";
 import type { Inline } from "./editor";
 import { State, text } from "./player";
 
 const Editor = dynamic(() => import("./editor").then((m) => m.Editor), { ssr: false, loading: () => <div className="editor" /> });
-const REST = 4500, GAP = 20000; // ms: how long you must pause, and the least time between two unasked comments
 const lines = (args: Json[]) => args.map((x) => JSON.stringify(x)).join("\n");
 const bare = (s: string) => s.replace(/\s+/g, "");
 function read(input: string): Json[] | null {
   try { return input.split("\n").filter((x) => x.trim()).map((x) => JSON.parse(x)); } catch { return null; }
 }
 
-/** Saves the code as you type, and once more if you leave quickly. */
-function useDraft(qid: string, lang: Lang, code: string, initial: string) {
-  const saved = useRef(initial), latest = useRef(initial);
+/** Saves the code as you type, and once more if you leave quickly. Never writes over newer code from another tab without asking. */
+const TAB = Math.random().toString(36).slice(2);
+function useDraft(qid: string, lang: Lang, code: string, initial: Draft) {
+  const saved = useRef(initial.code), latest = useRef(code), force = useRef(false), clash = useRef(false);
   const [state, setState] = useState("");
-  const path = `/questions/${qid}/draft`;
+  const [other, setOther] = useState(false);
+  const seen = initial.seen, path = `/questions/${qid}/draft`;
+  const save = useCallback(async (text: string) => {
+    try { await call(path, "PUT", { language: lang, code: text, tab: TAB, seen, force: force.current }); saved.current = text; force.current = false; setState("Saved"); }
+    catch (e) { if (e instanceof Failed && e.status === 409) { clash.current = true; setOther(true); setState(""); } else setState(`Not saved: ${(e as Error).message}`); }
+  }, [lang, path, seen]);
   useEffect(() => {
     latest.current = code;
-    if (code === saved.current) return;
-    const id = setTimeout(() => call(path, "PUT", { language: lang, code }).then(() => { saved.current = code; setState("Saved"); }, (e) => setState(`Not saved: ${e.message}`)), 700);
+    if (code === saved.current || other) return;
+    const id = setTimeout(() => void save(code), 600);
     return () => clearTimeout(id);
-  }, [code, lang, path]);
+  }, [code, other, save]);
   useEffect(() => {
-    const flush = () => { if (latest.current !== saved.current) void call(path, "PUT", { language: lang, code: latest.current }, true).catch(() => {}); };
+    const flush = () => { if (latest.current !== saved.current && !clash.current) void call(path, "PUT", { language: lang, code: latest.current, tab: TAB, seen }, true).catch(() => {}); };
     window.addEventListener("pagehide", flush);
     return () => { window.removeEventListener("pagehide", flush); flush(); };
-  }, [lang, path]);
-  return state;
+  }, [lang, path, seen]);
+  return { state, other, mine: () => { force.current = true; clash.current = false; setOther(false); } };
 }
 
 function Row({ c, onWatch }: { c: Case; onWatch: (a: Json[]) => void }) {
@@ -53,21 +58,24 @@ function Tests({ qid, res, busy, mine, setMine, hasGuide, onWatch }: { qid: stri
       {pick !== null && res.cases[pick] && <Row c={res.cases[pick]} onWatch={onWatch} />}
       {res.printed && <><h4>Printed</h4><pre className="code plain">{res.printed}</pre></>}</>}
     <details className="mine" open={!hasGuide && !mine.length}><summary>Your tests{mine.length > 0 && ` (${mine.length})`}</summary>
-      <p className="dim small">Copy the examples from the question page, from “Input:” to the end of “Output:”, and paste them here. They stay on this computer.</p>
+      <p className="dim small">Copy the examples from the question page, from “Input:” to the end of “Output:”, and paste them here. They stay on this computer.{!hasGuide && " Your answer has to match exactly, so another valid order counts as different."}</p>
       {mine.map((m) => <div key={m.id} className="row small"><code>{m.args.map(text).join(", ")} → {text(m.want)}</code><button className="link" onClick={() => onWatch(m.args)}>Watch</button><button className="link" onClick={() => call<MyTest[]>(`/questions/${qid}/tests/${m.id}`, "DELETE").then(setMine, (e) => setMsg(e.message))}>Remove</button></div>)}
       <textarea className="mono" rows={3} value={paste} onChange={(e) => setPaste(e.target.value)} spellCheck={false} aria-label="Examples to add" placeholder={"Input: nums = [2,7,11,15], target = 9\nOutput: [0,1]"} />
       <div className="row"><button disabled={!paste.trim()} onClick={add}>Add as tests</button><span className="dim small" role="status">{msg}</span></div></details>
   </div>;
 }
 
-export function Workbench({ q, lang, minutes, onStart, onHelped }: {
-  q: { id: string; url: string; content: Guide | null; starters: Record<Lang, string>; drafts: Partial<Record<Lang, string>>; tests: MyTest[] };
+export function Workbench({ q, kept, onDraft, lang, minutes, onStart, onHelped }: {
+  q: { id: string; url: string; content: Guide | null; starters: Record<Lang, string>; tests: MyTest[] };
+  kept?: Draft; onDraft: (l: Lang, d: Draft) => void;
   lang: Lang; minutes: number; onStart: () => void; onHelped: () => void;
 }) {
   const guide = q.content?.verified ? q.content : null;
   const start = q.starters[lang];
-  const [code, setCode] = useState(q.drafts[lang] ?? start);
-  const draft = useDraft(q.id, lang, code, q.drafts[lang] ?? start);
+  const [code, setCode] = useState(kept?.code ?? start);
+  const [initial] = useState<Draft>(kept ?? { code: start, seen: "" });
+  const draft = useDraft(q.id, lang, code, initial);
+  const change = (v: string) => { setCode(v); onDraft(lang, { code: v, seen: initial.seen }); };
   const touched = bare(code) !== bare(start);
   const [mine, setMine] = useState(q.tests);
 
@@ -89,11 +97,11 @@ export function Workbench({ q, lang, minutes, onStart, onHelped }: {
       try {
         const r = await call<Live>(`/questions/${q.id}/live`, "POST", { language: lang, code, args });
         if (me !== turn.current) return;
-        setDown(""); setFresh(r);
+        setDown(""); setFresh({ ...r, code });
         if (r.steps.length) { setShown(r); setPos(null); setPlay(false); }
       } catch (e) { if (me === turn.current) setDown((e as Error).message); }
       if (me === turn.current) setDrawing(false);
-    }, 700);
+    }, 350);
     return () => clearTimeout(id);
   }, [code, lang, args, q.id, touched]);
   const steps = shown?.steps ?? [], last = steps.length - 1, at = Math.max(0, Math.min(pos ?? last, last));
@@ -106,85 +114,100 @@ export function Workbench({ q, lang, minutes, onStart, onHelped }: {
   const go = (n: number) => { setPlay(false); setPos(Math.max(0, Math.min(last, n))); };
   const watch = (a: Json[]) => { setInput(lines(a)); setPos(null); document.getElementById("picture")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
 
-  // ---- tests ----
-  const [res, setRes] = useState<Tested | null>(null);
+  // ---- tests: run by themselves once the code gives an answer, so mistakes in the logic show up without asking ----
+  const [res, setRes] = useState<(Tested & { code: string }) | null>(null);
   const [testing, setTesting] = useState(false);
-  const test = async () => {
-    if (testing) return;
+  const canTest = !!guide || mine.length > 0;
+  const current = res?.code === code ? res : null, passed = !!current && !current.error && current.total > 0 && current.passed === current.total;
+  const newest = useRef(code);
+  useEffect(() => { newest.current = code; });
+  const test = useCallback(async () => {
+    const mark = (r: Tested) => { if (newest.current === code) setRes({ ...r, code }); };
     setTesting(true);
-    try { setRes(await call<Tested>(`/questions/${q.id}/test`, "POST", { language: lang, code })); }
-    catch (e) { setRes({ passed: 0, total: 0, cases: [], fail: null, error: (e as Error).message, line: null, printed: "" }); }
+    try { mark(await call<Tested>(`/questions/${q.id}/test`, "POST", { language: lang, code })); }
+    catch (e) { mark({ passed: 0, total: 0, cases: [], fail: null, error: (e as Error).message, line: null, printed: "" }); }
     setTesting(false);
-  };
+  }, [code, lang, q.id]);
+  const run = fresh?.code === code ? fresh : null, answers = !!run && run.steps.length > 0 && !midway;
+  const due = answers && canTest && touched && !current && !testing;
+  useEffect(() => { if (!due) return; const id = setTimeout(() => void test(), 50); return () => clearTimeout(id); }, [due, test]);
 
-  // ---- the coach ----
+  // ---- syntax, checked almost at once and without Claude ----
   const [auto, setAuto] = useState(() => localStorage.getItem("coach") !== "off");
-  const [said, setSaid] = useState<(Thought & { id: number; q?: string; at?: string })[]>([]);
+  const [found, setFound] = useState<{ code: string; list: Problem[] }>({ code: "", list: [] });
+  useEffect(() => {
+    let live = true;
+    const id = setTimeout(() => call<Problem[]>("/check", "POST", { language: lang, code, warm: auto && touched }).then((list) => { if (live) setFound({ code, list }); }, () => {}), 150);
+    return () => { live = false; clearTimeout(id); };
+  }, [code, lang, auto, touched]);
+  const checked = found.code === code, first = found.list[0], clean = checked && (!first || !!first.calm);
+
+  // ---- Claude: asked only when there is something the checks above cannot say ----
+  const [said, setSaid] = useState<(Thought & { id: number; q?: string; at?: string; proof?: string })[]>([]);
   const [hidden, setHidden] = useState("");
   const [thinking, setThinking] = useState(false);
   const [ask, setAsk] = useState("");
   const [trouble, setTrouble] = useState("");
-  const sent = useRef({ code: bare(q.drafts[lang] ?? start), at: 0 });
-  const status = useMemo(() => [fresh?.error && `Live run: ${fresh.error}`, fresh && !fresh.error && !fresh.truncated && `Live run on ${input.replace(/\n/g, ", ")} returned ${text(fresh.result)}${fresh.ok === undefined ? "" : fresh.ok ? ", which is correct" : `; the correct answer is ${text(fresh.want!)}`}`, res && `Tests: ${res.passed} of ${res.total} passed. ${res.error ?? ""}${res.fail ? ` First failing: input ${JSON.stringify(res.fail.args)}, expected ${JSON.stringify(res.fail.want)}, got ${JSON.stringify(res.fail.got)}` : ""}`].filter(Boolean).join("\n").slice(0, 1400), [fresh, res, input]);
-  const coach = useCallback(async (want: "auto" | "hint" | "ask", question = "") => {
+  const sent = useRef({ code: bare(code), at: 0 });
+  const status = [run?.error && `Run on ${input.replace(/\n/g, ", ")}: ${run.error}${run.line ? ` (line ${run.line})` : ""}`, run && !run.error && !run.truncated && `Run on ${input.replace(/\n/g, ", ")} returned ${text(run.result)}${run.ok === undefined ? "" : run.ok ? ", correct" : `; correct answer ${text(run.want!)}`}`,
+    current && `Tests: ${current.passed} of ${current.total} passed. ${current.error ?? ""}${current.fail ? ` First failing: input ${JSON.stringify(current.fail.args)}, expected ${JSON.stringify(current.fail.want)}, got ${current.fail.ran ? JSON.stringify(current.fail.got) : "nothing"}` : ""}`].filter(Boolean).join("\n").slice(0, 900);
+  const coach = async (want: "auto" | "hint" | "ask", question = "") => {
     setThinking(true); setTrouble("");
     sent.current = { code: bare(code), at: Date.now() };
     try {
-      const r = await call<Thought>(`/questions/${q.id}/coach`, "POST", { language: lang, code, want, question, minutes, result: status, said: said.slice(0, 8).map((x) => x.say) });
-      setSaid((x) => [{ ...r, id: Date.now(), q: question || undefined, at: code.split("\n")[r.line - 1] }, ...x].slice(0, 30));
-      if (want !== "auto") { setAsk(""); }
+      const r = await call<Thought>(`/questions/${q.id}/coach`, "POST", { language: lang, code, want, question, minutes, result: status, said: said.slice(0, 3).map((x) => x.say) });
+      const id = Date.now(), fixes = r.fixes ?? [];
+      if (want !== "auto") setAsk("");
       if (want !== "auto" || r.mood !== "good") onHelped();
+      if (want !== "auto" || newest.current === code) setSaid((x) => [{ ...r, fixes: [], id, q: question || undefined, at: code.split("\n")[r.line - 1] }, ...x].slice(0, 30));
+      if (fixes.length && canTest && newest.current === code) { // offered only once the tests agree
+        const p = await call<{ ok: boolean; passed: number; total: number }>(`/questions/${q.id}/prove`, "POST", { language: lang, code, fixes, beat: current?.passed ?? 0 });
+        if (p.ok) setSaid((x) => x.map((y) => (y.id === id ? { ...y, fixes, proof: `${p.passed} of ${p.total} pass` } : y)));
+      }
     } catch (e) { setTrouble((e as Error).message); if (want === "auto") setAuto(false); }
-    sent.current.at = Date.now();
     setThinking(false);
-  }, [code, lang, q.id, minutes, status, said, onHelped]);
-  const latest = useRef(coach);
-  useEffect(() => { latest.current = coach; });
-  useEffect(() => {
-    if (!auto || !touched || thinking || bare(code) === sent.current.code) return;
-    const id = setTimeout(() => { if (document.visibilityState === "visible") void latest.current("auto"); }, Math.max(REST, GAP - (Date.now() - sent.current.at)));
-    return () => clearTimeout(id);
-  }, [code, auto, touched, thinking]);
-
-  // ---- syntax, checked almost at once; Claude is asked only when the compiler has no fix of its own ----
-  const [found, setFound] = useState<{ code: string; list: Problem[] }>({ code: "", list: [] });
+  };
   const [mended, setMended] = useState<{ code: string; why: string; fix: Fix | null } | null>(null);
-  useEffect(() => {
-    let live = true;
-    const id = setTimeout(() => call<Problem[]>("/check", "POST", { language: lang, code }).then((list) => { if (live) setFound({ code, list }); }, () => {}), 250);
-    return () => { live = false; clearTimeout(id); };
-  }, [code, lang]);
-  const first = found.list[0];
-  const stuck = touched && found.code === code && !!first && !first.fix && !first.calm && mended?.code !== code;
-  const mend = useCallback(async () => {
+  const mend = async () => {
+    setThinking(true);
+    sent.current = { code: bare(code), at: Date.now() };
     try { const r = await call<{ why: string; fix: Fix | null }>("/fix", "POST", { language: lang, code, line: first.line, message: first.message.slice(0, 500) }); setMended({ code, ...r }); }
     catch (e) { setTrouble((e as Error).message); setAuto(false); }
-  }, [lang, code, first]);
+    setThinking(false);
+  };
+  const wrong = !!current && !passed && current.total > 0; // worth asking at once, unless Claude just saw that the code is only half written
+  const need = !auto || !touched || thinking || !checked ? "" : !clean ? (!first.fix && mended?.code !== code ? "mend" : "") : wrong && (!said[0] || said[0].proof) ? "wrong" : passed || testing || due || (args?.length && !run && !down) ? "" : "think";
+  const latest = useRef({ coach, mend });
+  useEffect(() => { latest.current = { coach, mend }; });
   useEffect(() => {
-    if (!stuck || !auto) return;
-    const id = setTimeout(() => void mend(), 1500);
+    const now = bare(code), was = sent.current;
+    if (!need || now === was.code || (need === "think" && Math.abs(now.length - was.code.length) < 12)) return;
+    const [rest, gap] = need === "wrong" ? [100, 4000] : need === "mend" ? [1000, 8000] : [1200, 12000];
+    const id = setTimeout(() => { if (document.visibilityState === "visible") void (need === "mend" ? latest.current.mend() : latest.current.coach("auto")); }, Math.max(rest, gap - (Date.now() - was.at)));
     return () => clearTimeout(id);
-  }, [stuck, auto, mend]);
+  }, [code, need]);
+
   const problems = found.list;
   const notes = useMemo(() => {
     const out: Inline[] = [];
-    if (first && found.code) {
-      const m = mended?.code === found.code ? mended : null;
-      out.push({ key: `p${first.line}${first.message}`, line: first.line, kind: first.calm ? "think" : "fix", text: m?.why ?? first.message, fix: first.fix ?? m?.fix, claude: !!m });
+    if (found.code) for (const [i, p] of found.list.slice(0, 3).entries()) {
+      const m = !i && mended?.code === found.code ? mended : null, fix = p.fix ?? m?.fix;
+      out.push({ key: `p${p.line}${p.message}`, line: p.line, kind: p.calm ? "think" : "fix", text: (m?.why ?? p.message).replace(/`/g, ""), fixes: fix ? [fix] : [], claude: !!m });
     }
     const c = said[0];
-    if (c && c.line > 0 && String(c.id) !== hidden) out.push({ key: String(c.id), line: c.line, at: c.at, kind: c.mood, text: c.say.replace(/`/g, ""), claude: true });
+    if (c && c.line > 0 && String(c.id) !== hidden) out.push({ key: String(c.id), line: c.line, at: c.at, kind: c.mood, text: c.say.replace(/`/g, ""), fixes: c.fixes, proof: c.proof, claude: true });
     return out;
-  }, [first, found.code, mended, said, hidden]);
+  }, [found, mended, said, hidden]);
   const now = !stale && touched && steps.length ? steps[at].l : 0;
   return (
     <div className="bench">
       <section className="panel write" aria-label="Your code">
-        <div className="controls"><strong>{lang === "cpp" ? "C++" : "Python"}</strong><span className="dim small" role="status">{draft}</span><span className="push" />
-          {touched && <button className="link" onClick={() => { setCode(start); setRes(null); }}>Start over</button>}
-          <button className="primary" disabled={testing} onClick={test} title="Ctrl or Cmd + Enter"><FlaskConical size={15} aria-hidden="true" />{testing ? "Running…" : "Run tests"}</button></div>
-        <Editor value={code} lang={lang} onChange={(v) => { setCode(v); if (bare(v) !== bare(start)) onStart(); }} onRun={test} now={now} problems={problems} notes={notes} onClose={setHidden} label={`${lang === "cpp" ? "C++" : "Python"} editor. Press Escape, then Tab, to leave it.`} />
-        <Tests qid={q.id} res={res} busy={testing} mine={mine} setMine={(m) => { setMine(m); if (!input.trim() && m.length) setInput(lines(m[0].args)); }} hasGuide={!!guide} onWatch={watch} />
+        <div className="controls"><strong>{lang === "cpp" ? "C++" : "Python"}</strong><span className="dim small" role="status">{draft.state}</span><span className="push" />
+          {touched && <button className="link" onClick={() => { turn.current++; change(start); setRes(null); setFresh(null); setShown(null); setDrawing(false); }}>Start over</button>}
+          <button className="primary" disabled={testing} onClick={() => void test()} title="Ctrl or Cmd + Enter"><FlaskConical size={15} aria-hidden="true" />{testing ? "Running…" : "Run tests"}</button></div>
+        {draft.other && <p className="warn" role="alert">You changed this code in another tab, so nothing here is being saved. <button onClick={() => location.reload()}>Load the other version</button> <button onClick={draft.mine}>Keep this one</button></p>}
+        <Editor value={code} lang={lang} onChange={(v) => { change(v); if (bare(v) !== bare(start)) onStart(); }} onRun={() => { if (!testing) void test(); }} now={now} problems={problems} notes={notes} onClose={setHidden} label={`${lang === "cpp" ? "C++" : "Python"} editor. Press Escape, then Tab, to leave it.`} />
+        <Tests qid={q.id} res={current} busy={testing && !current} mine={mine} setMine={(m) => { setMine(m); if (!input.trim() && m.length) setInput(lines(m[0].args)); }} hasGuide={!!guide} onWatch={watch} />
       </section>
       <div className="side">
         <section className="panel picture" id="picture" aria-label="What your code does">
@@ -203,12 +226,12 @@ export function Workbench({ q, lang, minutes, onStart, onHelped }: {
           <div className="controls"><strong><Sparkles size={15} aria-hidden="true" /> Claude</strong><span className="dim small">{thinking ? "Reading your code…" : ""}</span><span className="push" />
             <label className="check"><input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); setTrouble(""); localStorage.setItem("coach", e.target.checked ? "on" : "off"); }} />Comment while I write</label></div>
           <div aria-live="polite">{said.slice(0, 1).map((x) => <Said key={x.id} x={x} />)}</div>
-          {!said.length && !trouble && <p className="empty">{auto ? "Pause for a few seconds while writing and a short thought appears here. It never writes the code for you." : "Ask for a hint or type a question."}</p>}
+          {!said.length && !trouble && <p className="empty">{auto ? "Pause while writing and a short thought appears here. When your finished code gives a wrong answer, you get the mistake and a tested fix." : "Ask for a hint or type a question."}</p>}
           {trouble && <p className="warn" role="alert">{trouble}</p>}
           <form className="row" onSubmit={(e) => { e.preventDefault(); if (ask.trim()) void coach("ask", ask.trim()); }}><button type="button" disabled={thinking} onClick={() => coach("hint")}><Lightbulb size={15} aria-hidden="true" />Give me a hint</button>
             <input className="grow" value={ask} maxLength={1000} onChange={(e) => setAsk(e.target.value)} placeholder="Ask about your code" aria-label="Ask about your code" /><button disabled={thinking || !ask.trim()} aria-label="Ask"><Send size={15} aria-hidden="true" /></button></form>
           {said.length > 1 && <details><summary>Earlier ({said.length - 1})</summary>{said.slice(1).map((x) => <Said key={x.id} x={x} />)}</details>}
-          <p className="dim small">Your code goes to Claude through your own login and counts towards its usage.</p>
+          <p className="dim small">Checking, tests and the picture run on your computer. Claude is asked only when they are not enough, through your own login.</p>
         </section>
       </div>
     </div>

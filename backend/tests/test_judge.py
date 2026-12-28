@@ -78,3 +78,33 @@ def test_a_live_run_says_what_the_right_answer_is():
     r = judge.live("two-sum", "def twoSum(nums, target):\n    return [0, 2]\n", "python", [[2, 7, 11], 9])
     assert r["want"] == [0, 1] and r["ok"] is False
     assert judge.live("two-sum", "def twoSum(nums, target):\n    return [0, 1]\n", "python", [[2, 7, 11], 9])["ok"] is True
+
+
+@pytest.mark.parametrize("body,want", [
+    ("#define rep(i,n) for(int i=0;i<(n);i++)", 9), ("#define rep(i,n) for(int i=0;i<(n);i++)\n#define two(i,j) rep(i,3) rep(j,3)", 9)])
+def test_loops_hidden_in_macros_keep_their_meaning(body, want):
+    use = "two(i,j) c++;" if "two" in body else "rep(i,3) rep(j,3) c++;"
+    code = f"{body}\nclass Solution {{\npublic:\n    int f(vector<int>& nums) {{\n        int c = 0;\n        {use}\n        return c;\n    }}\n}};"
+    r = judge.live("no-such-question", code, "cpp", [[1]])
+    assert r["result"] == want and r["steps"][-1]["l"] == code[:code.index("return c")].count("\n") + 1
+
+
+@pytest.mark.parametrize("head,body,want", [
+    ("int f(vector<int>& nums)", "int n = nums.size(); int dp[n + 1]; memset(dp, 0, sizeof dp); dp[n] = 4; return dp[n];", 4),
+    ("int f(vector<int>& nums)", "int n = nums.size(); bool g[n][n]; memset(g, 0, sizeof g); g[0][1] = true; return g[0][1];", 1),
+    ("int f(vector<int>& nums)", "auto k = [n = (int)nums.size()](int x) { int y = x + n; return y; }; return k(1);", 3),
+    ("int f(vector<int>& nums) const", "return nums[0];", 5), ("static int f(vector<int>& nums)", "return nums[0];", 5),
+    ("uint32_t f(vector<int>& nums)", "return 4294967295u;", 4294967295), ("double f(vector<int>& nums)", "return INFINITY;", "inf"),
+    ("string f(vector<int>& nums)", "return \"a\\nb\";", "a\nb")])
+def test_ordinary_cpp_can_be_followed(head, body, want):
+    r = judge.live("no-such-question", f"class Solution {{\npublic:\n    {head} {{\n        {body}\n    }}\n}};", "cpp", [[5, 6]])
+    assert not r["error"] and r["result"] == want
+
+
+@pytest.mark.parametrize("lang,code,why", [
+    ("cpp", "class Solution {\npublic:\n    int f(vector<int>& nums) {\n        vector<vector<int>> v; while (true) v.push_back(vector<int>(1000000, 1));\n    }\n};", "memory"),
+    ("python", "def f(nums):\n    a = []\n    while True:\n        a.append([1] * 1000000)\n", "memory"),
+    ("cpp", "class Solution {\npublic:\n    int f(vector<int>& nums) {\n        while (true) cout << string(100000, 'x');\n    }\n};", "Printed")])
+def test_runaway_programs_are_stopped_early(lang, code, why):
+    r = judge.test("no-such-question", code, lang, [([[1]], 1)])
+    assert why in r["error"]

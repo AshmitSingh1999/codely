@@ -2,7 +2,6 @@
 import ast
 import re
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
@@ -64,6 +63,18 @@ def _py_candidates(e, s):
 
 
 def _python(code):
+    """The first error, and those that show up once it is fixed."""
+    out = []
+    while len(out) < 5:
+        now = _python_first(code)
+        out += now
+        if not now or "fix" not in now[0]:
+            break
+        code = _swap(code, now[0]["fix"]["line"], now[0]["fix"]["text"])
+    return [p for i, p in enumerate(out) if i == 0 or not p.get("calm")]
+
+
+def _python_first(code):
     e = _py_error(code)
     if not e:
         return []
@@ -109,14 +120,12 @@ def _cpp(code):
 def _cpp_errors(code):
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "solution.cpp").write_text(code + "\n")
-        extra = ["-I", str(judge.CPP / "compat")] if sys.platform == "darwin" else []
         try:
-            p = subprocess.run([judge._compiler(), "-std=c++20", "-w", "-fsyntax-only", "-fdiagnostics-parseable-fixits", *extra, "-include", str(judge.CPP / "harness.hpp"), "solution.cpp"],
-                               capture_output=True, text=True, timeout=20, cwd=tmp, errors="replace")
+            _, err = judge.tool([judge._compiler(), "-std=c++20", "-w", "-fsyntax-only", "-fdiagnostics-parseable-fixits", *judge._extra(), "-include", str(judge.ready_header("harness.hpp", ()) / "harness.hpp"), "solution.cpp"], 20, tmp)
         except subprocess.TimeoutExpired:
             return []
     ls, out = code.split("\n"), []
-    for part in re.split(r"(?m)^(?=solution\.cpp:\d+:\d+: (?:fatal )?error: )", p.stderr)[1:]:
+    for part in re.split(r"(?m)^(?=solution\.cpp:\d+:\d+: (?:fatal )?error: )", err)[1:]:
         m = re.match(r"solution\.cpp:(\d+):(\d+): (?:fatal )?error: (.+)", part)
         item = {"line": min(int(m[1]), len(ls)), "col": int(m[2]), "message": m[3]}
         edits = [(int(x[1]), int(x[2]), int(x[3]), int(x[4]), re.sub(r"\\(.)", lambda c: {"n": "\n", "t": "\t"}.get(c[1], c[1]), x[5]))

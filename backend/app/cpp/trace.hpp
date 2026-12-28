@@ -86,6 +86,10 @@ template <class T> string snap(const T& v, int d) {
   else return UNKNOWN;
 }
 
+/// Arrays whose size is only known while running: their type cannot be passed on, but a pointer and the sizes can.
+template <class T> vector<remove_cv_t<T>> arr(T* p, size_t n) { return vector<remove_cv_t<T>>(p, p + min(n, ITEMS)); }
+template <class T> vector<vector<remove_cv_t<T>>> grid(T* p, size_t n, size_t m) { vector<vector<remove_cv_t<T>>> r; for (size_t i = 0; i < min(n, ITEMS); i++) r.push_back(arr(p + i * m, m)); return r; }
+
 struct Frame { const char* was; Frame(const char* f) : was(fn) { fn = f; depth++; } ~Frame() { fn = was; depth--; } };
 
 template <class... A> string vars(const char* names, const A&... a) {
@@ -102,7 +106,7 @@ template <class... A> void step(int line, const char* names, const A&... a) { ad
 template <class T, class F> T ret(T v, int line, F now) { add(line, now(), ",\"r\":" + snap(v)); return v; }
 [[noreturn]] inline void no_return() { fail(string(fn) + " reached its end without returning a value."); }
 
-template <class C, class R, class... A> void run(R (C::*f)(A...), int out) {
+template <class F> void run(F f, int out) {
   fd = out; static char alt[65536]; stack_t st{}; st.ss_sp = alt; st.ss_size = sizeof alt; sigaltstack(&st, nullptr);
   for (int s : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGTRAP, SIGABRT}) { struct sigaction a{}; a.sa_handler = crash; a.sa_flags = SA_ONSTACK; sigaction(s, &a, nullptr); }
   try { ostringstream o; loop(f, 0, o); string r = o.str(); while (!r.empty() && r.back() == '\n') r.pop_back(); cout.flush(); finish(("\"result\":" + (r.empty() ? string("null") : r)).c_str()); }

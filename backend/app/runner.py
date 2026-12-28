@@ -72,7 +72,7 @@ def out(v):
         return sorted(out(x) for x in v)
     if isinstance(v, float) and math.isinf(v):
         return "inf" if v > 0 else "-inf"
-    return v
+    return "nan" if isinstance(v, float) and math.isnan(v) else v
 
 
 def snap(v, ids, depth=0):
@@ -82,7 +82,7 @@ def snap(v, ids, depth=0):
     if v is None or isinstance(v, (bool, int, str)):
         return v
     if isinstance(v, float):
-        return ("∞" if v > 0 else "-∞") if math.isinf(v) else round(v, 6)
+        return ("∞" if v > 0 else "-∞") if math.isinf(v) else "not a number" if math.isnan(v) else round(v, 6)
     if depth > 5:
         return "…"
     go = lambda x: snap(x, ids, depth + 1)
@@ -169,13 +169,14 @@ def main():
         print(json.dumps({"end": True, "printed": said.getvalue()[:4000]}), file=emit)
         return
 
-    steps, ids, cap, hold = [], {}, job["cap"], []
+    steps, ids, cap, hold, size = [], {}, job["cap"], [], 0
 
     def tracer(frame, event, arg):
+        nonlocal size
         if frame.f_code.co_filename != FILE or frame.f_code.co_name.startswith("<"):
             return None
         if event in ("line", "return"):
-            if len(steps) >= cap:
+            if len(steps) >= cap or size > 5_000_000:
                 raise TooLong
             loc = {}
             for k, v in frame.f_locals.items():
@@ -190,6 +191,8 @@ def main():
             if event == "return":
                 s["r"] = snap(arg, ids)
             steps.append(s)
+            if job["mode"] == "live":
+                size += len(json.dumps(s, default=str))
         return tracer
 
     truncated, result, error, line = False, None, None, None

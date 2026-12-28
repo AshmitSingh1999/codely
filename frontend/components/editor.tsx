@@ -1,4 +1,5 @@
 "use client";
+import { acceptCompletion, completionStatus } from "@codemirror/autocomplete";
 import { indentWithTab } from "@codemirror/commands";
 import { cpp } from "@codemirror/lang-cpp";
 import { python } from "@codemirror/lang-python";
@@ -28,17 +29,23 @@ function comment(text: string, pad: string, mark: string, width: number) {
   return out.map((x) => `${pad}${mark} ${x}`).join("\n");
 }
 /** Something shown under a line of code without being part of it. */
-export type Inline = { key: string; line: number; at?: string; kind: "fix" | "bug" | "think" | "good"; text: string; fix?: Fix | null; claude?: boolean };
+export type Inline = { key: string; line: number; at?: string; kind: "fix" | "bug" | "think" | "good"; text: string; fixes?: Fix[]; proof?: string; claude?: boolean };
 class Note extends WidgetType {
   constructor(readonly n: Inline, readonly pad: string, readonly mark: string, readonly act: (what: "apply" | "keep" | "close", n: Inline) => void) { super(); }
-  eq(o: Note) { return o.n.key === this.n.key && o.n.text === this.n.text && o.n.fix?.text === this.n.fix?.text; }
+  eq(o: Note) { return o.n.key === this.n.key && o.n.text === this.n.text && o.n.proof === this.n.proof && JSON.stringify(o.n.fixes) === JSON.stringify(this.n.fixes); }
   ignoreEvent() { return true; }
   toDOM() {
     const wrap = document.createElement("div"), box = document.createElement("div"); wrap.className = "cm-notewrap"; wrap.append(box); box.className = `cm-note ${this.n.kind}`; box.setAttribute("role", "note");
     const say = document.createElement("span"); say.textContent = `${this.mark} ${this.n.claude ? "Claude: " : ""}${this.n.text}`; box.style.paddingLeft = `min(${this.pad.replace(/\t/g, "    ").length + 1}ch, 30%)`; box.append(say);
     const button = (t: string, what: "apply" | "keep" | "close", label?: string) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; if (label) b.setAttribute("aria-label", label); b.onmousedown = (e) => e.preventDefault(); b.onclick = () => this.act(what, this.n); return b; };
-    if (this.n.fix) { const row = document.createElement("div"), c = document.createElement("code"); row.className = "cm-fix"; c.textContent = this.n.fix.text.trim(); c.title = this.n.fix.line === this.n.line ? "" : `Line ${this.n.fix.line}`; row.append(this.n.fix.line === this.n.line ? "" : `line ${this.n.fix.line}: `, c, button("Fix it", "apply")); box.append(row); }
-    else if (this.n.claude && this.n.kind !== "fix") box.append(button("Keep", "keep", "Keep this as a comment in the code"), button("×", "close", "Hide this comment"));
+    const fixes = this.n.fixes ?? [];
+    fixes.forEach((f, i) => {
+      const row = document.createElement("div"), c = document.createElement("code"); row.className = "cm-fix"; c.textContent = f.text.trim() || "(remove this line)";
+      row.append(f.line === this.n.line ? "" : `line ${f.line}: `, c);
+      if (i === fixes.length - 1) { const b = button("Fix it", "apply", "Fix it. The Tab key does the same."), k = document.createElement("kbd"); k.textContent = "Tab"; b.append(k); row.append(b, this.n.proof ?? ""); }
+      box.append(row);
+    });
+    if (this.n.claude && this.n.kind !== "fix") box.append(button("Keep", "keep", "Keep this as a comment in the code"), button("×", "close", "Hide this comment"));
     return wrap;
   }
 }
@@ -65,13 +72,19 @@ const noteField = StateField.define<DecorationSet>({
   },
   provide: (f) => EditorView.decorations.from(f),
 });
-/** Swaps the broken line for the fixed one, if it still reads as it did. */
-function apply(v: EditorView, f: Fix) {
-  if (f.line > v.state.doc.lines) return;
-  const l = v.state.doc.line(f.line);
-  if (l.text !== f.old) return;
-  v.dispatch({ changes: { from: l.from, to: l.to, insert: f.text }, userEvent: "input.fix" });
+/** Swaps the wrong lines for the right ones, where they still read as they did. One undo brings them back. */
+function apply(v: EditorView, fixes: Fix[]) {
+  const seen = new Set<number>(), changes = fixes.flatMap((f) => {
+    if (f.line > v.state.doc.lines || seen.has(f.line)) return [];
+    const l = v.state.doc.line(f.line);
+    if (l.text !== f.old) return [];
+    seen.add(f.line);
+    return [f.text.trim() || l.to === v.state.doc.length ? { from: l.from, to: l.to, insert: f.text } : { from: l.from, to: l.to + 1 }];
+  });
+  if (!changes.length) return false;
+  v.dispatch({ changes, userEvent: "input.fix" });
   v.focus();
+  return true;
 }
 const theme = EditorView.theme({
   "&": { height: "100%", fontSize: "13.5px", backgroundColor: "transparent" }, "&.cm-focused": { outline: "none" },
@@ -85,7 +98,7 @@ const theme = EditorView.theme({
 const colours = HighlightStyle.define([
   { tag: [t.keyword, t.controlKeyword, t.modifier, t.operatorKeyword], color: "#c792ea" }, { tag: [t.typeName, t.className, t.standard(t.typeName)], color: "#7fd6ff" },
   { tag: [t.function(t.variableName), t.function(t.definition(t.variableName)), t.function(t.propertyName)], color: "#82aaff" }, { tag: [t.string, t.character], color: "#a8e08f" },
-  { tag: [t.number, t.bool, t.null], color: "#ffb26b" }, { tag: t.comment, color: "#7d788c", fontStyle: "italic" }, { tag: [t.processingInstruction, t.meta], color: "#ffcb6b" },
+  { tag: [t.number, t.bool, t.null], color: "#8fe3d0" }, { tag: t.comment, color: "#7d788c", fontStyle: "italic" }, { tag: [t.processingInstruction, t.meta], color: "#ffcb6b" },
 ]);
 
 export function Editor({ value, lang, onChange, onRun, now, problems, notes, onClose, label }: { value: string; lang: Lang; onChange: (v: string) => void; onRun: () => void; now: number; problems: Problem[]; notes: Inline[]; onClose: (key: string) => void; label: string }) {
@@ -95,7 +108,7 @@ export function Editor({ value, lang, onChange, onRun, now, problems, notes, onC
   useEffect(() => { on.current = { onChange, onRun, onClose, notes }; });
   useEffect(() => {
     const v = new EditorView({ parent: box.current!, state: EditorState.create({ doc: first.current, extensions: [
-      Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => { on.current.onRun(); return true; } }, { key: "Mod-.", run: (v) => { const f = on.current.notes.find((n) => n.fix)?.fix; if (f) apply(v, f); return !!f; } }])),
+      Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => { on.current.onRun(); return true; } }, { key: "Tab", run: (v) => { if (completionStatus(v.state) === "active") return acceptCompletion(v); const ns = on.current.notes.filter((n) => n.fixes?.length), ok = apply(v, ns.flatMap((n) => n.fixes!)); if (ok) ns.forEach((n) => on.current.onClose(n.key)); return ok; } }])),
       basicSetup, keymap.of([indentWithTab]), indentUnit.of("    "), EditorState.tabSize.of(4), lang === "cpp" ? cpp() : python(), nowLine, noteField, theme, syntaxHighlighting(colours),
       EditorView.contentAttributes.of({ "aria-label": label }), EditorView.updateListener.of((u) => { if (u.docChanged) on.current.onChange(u.state.doc.toString()); }),
     ] }) });
@@ -111,7 +124,7 @@ export function Editor({ value, lang, onChange, onRun, now, problems, notes, onC
     view.current?.dispatch({ effects: setNotes.of({ notes, mark, act: (what, n) => {
       const v = view.current;
       if (!v) return;
-      if (what === "apply" && n.fix) { apply(v, n.fix); return; }
+      if (what === "apply") apply(v, n.fixes ?? []);
       if (what === "keep") {
         const doc = v.state.doc;
         let line = Math.min(n.line, doc.lines);

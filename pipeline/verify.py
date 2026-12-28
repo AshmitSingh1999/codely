@@ -27,7 +27,7 @@ def run_cpp(g, ap, cases, tmp):
     entry = g.get("cpp_entry", f"Solution::{g['entry']}")
     src.write_text(f'#include "{ROOT}/backend/app/cpp/harness.hpp"\n{ap["cpp"]}\n{g.get("cpp_driver") or ""}\n'
                    f"int main() {{ hz::loop(&{entry}, 0); }}\n")
-    c = subprocess.run(["clang++", "-std=c++17", "-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined",
+    c = subprocess.run(["clang++", "-std=c++20", "-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined",
                         "-I", str(ROOT / "backend/app/cpp/compat"), "-o", str(exe), str(src)], capture_output=True, text=True)
     if c.returncode:
         raise guides.GuideError("C++ does not compile: " + "\n".join(c.stderr.splitlines()[:6]))

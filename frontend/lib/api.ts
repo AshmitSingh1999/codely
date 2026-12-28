@@ -1,6 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
+/** An error that says which status the server gave. */
+export class Failed extends Error { constructor(message: string, readonly status: number) { super(message); } }
+
 export async function call<T = unknown>(path: string, method = "GET", body?: unknown, closing = false): Promise<T> {
   let r: Response;
   try {
@@ -13,7 +16,7 @@ export async function call<T = unknown>(path: string, method = "GET", body?: unk
   try { data = JSON.parse(text); } catch { /* proxy error page */ }
   if (!r.ok) {
     const d = (data as { detail?: unknown } | null)?.detail;
-    throw new Error(typeof d === "string" ? d : r.status >= 500 ? "The app's server is not responding. Check that start.sh or Docker is still running." : "That input was not accepted.");
+    throw new Failed(typeof d === "string" ? d : r.status >= 500 ? "The app's server is not responding. Check that start.sh or Docker is still running." : "That input was not accepted.", r.status);
   }
   return data as T;
 }
@@ -42,16 +45,17 @@ export type QueueItem = { id: number; track: string; kind: string; ref: string; 
 export type Pace = { done_hours: number; total_hours: number; delta_hours: number; days_left: number; end: string };
 export type Q = { id: string; lc: string; title: string; difficulty: string; section: string; topic: string; role?: string | null; status: Status; guide: "ready" | "flagged" | "none"; due?: string | null; note?: string | null; url: string; pattern?: string; pattern_id: string; card?: Card | null; time?: string; space?: string; tested?: number };
 export type Card = { relates: string; tests: string; trap: string };
+export type Draft = { code: string; seen: string };
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Step = { l: number; f: string; d: number; v: Record<string, Json>; r?: Json };
 export type Trace = { steps: Step[]; result: Json; truncated: boolean };
 export type Fix = { line: number; old: string; text: string };
 export type Problem = { line: number; message: string; calm?: boolean; fix?: Fix | null };
-export type Live = Trace & { error: string | null; line: number | null; problems?: Problem[]; printed: string; view: View; want?: Json; ok?: boolean };
+export type Live = Trace & { error: string | null; line: number | null; problems?: Problem[]; printed: string; view: View; code?: string; want?: Json; ok?: boolean };
 export type MyTest = { id: number; args: Json[]; want: Json };
 export type Case = { args: Json[]; want: Json; got: Json; ok?: boolean; ran: boolean; mine?: boolean; random?: boolean };
 export type Tested = { passed: number; total: number; cases: Case[]; fail: Case | null; error: string | null; line: number | null; problems?: Problem[]; printed: string };
-export type Thought = { mood: "good" | "think" | "bug"; say: string; line: number };
+export type Thought = { mood: "good" | "think" | "bug"; say: string; line: number; fixes?: Fix[] };
 export type View = Record<string, (string | string[])[]>;
 export type Approach = { name: string; time: string; space: string; idea: string; python: string; cpp: string; map: Record<string, number[]>; trace: Trace };
 export type Guide = { verified: boolean; problem: string | null; summary: string; spot: string; hints: string[]; mistakes: string[]; followups: string[]; approaches: Approach[]; sample: Json[]; view?: View; tested?: { hand: number; random: number } };

@@ -37,7 +37,7 @@ async def lifespan(_):
 ZONE = ContextVar("zone", default=None)  # the browser's time zone; in Docker the server's own clock is UTC
 
 
-app = FastAPI(title="Prep Forge", lifespan=lifespan)
+app = FastAPI(title="Codely", lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -244,7 +244,7 @@ def question(qid: str):
         if g:
             for k in ("gen", "check", "py_driver", "cpp_driver"):
                 g.pop(k, None)
-        drafts = {r["language"]: r["code"] for r in db.rows(con, "SELECT language,code FROM drafts WHERE question_id=?", qid)}
+        drafts = {r["language"]: {"code": r["code"], "seen": r["updated"]} for r in db.rows(con, "SELECT language,code,updated FROM drafts WHERE question_id=?", qid)}
         return {**_with_status(con, [q])[0], "content": g, "card": (catalog.load("cards", q["pattern_id"]) or {}).get(qid), "note_mine": note_body(con, "question", qid),
                 "starters": judge.starters(qid), "drafts": drafts, "tests": my_tests(con, qid),
                 "review": db.one(con, "SELECT * FROM reviews WHERE question_id=?", qid),
@@ -307,6 +307,13 @@ Lang = Literal["python", "cpp"]
 class Draft(BaseModel):
     language: Lang
     code: str = Field(max_length=40_000)
+    warm: bool = False
+
+
+class Save(Draft):
+    tab: str = Field("", max_length=40)  # which page is writing
+    seen: str = Field("", max_length=100)  # the version it started from
+    force: bool = False
 
 
 class Live(Draft):
@@ -335,14 +342,18 @@ def known(qid):
 
 
 @app.put("/api/questions/{qid}/draft")
-def save_draft(qid: str, d: Draft):
+def save_draft(qid: str, d: Save):
+    """Refuses to write over newer code from another tab."""
     known(qid)
     with db.session() as con:
+        old = db.one(con, "SELECT code,updated FROM drafts WHERE question_id=? AND language=?", qid, d.language)
+        if old and d.tab and not d.force and old["updated"] != d.seen and old["updated"].partition("|")[2] != d.tab and old["code"] != d.code:
+            raise HTTPException(409, "This code was changed in another tab.")
         if d.code.strip() in ("", judge.starters(qid)[d.language].strip()):
             con.execute("DELETE FROM drafts WHERE question_id=? AND language=?", (qid, d.language))
         else:
             con.execute("INSERT INTO drafts VALUES(?,?,?,?) ON CONFLICT(question_id,language) DO UPDATE SET code=excluded.code,updated=excluded.updated",
-                        (qid, d.language, d.code, datetime.now().isoformat(timespec="seconds")))
+                        (qid, d.language, d.code, f"{datetime.now().isoformat()}|{d.tab}"))
     return {"ok": True}
 
 
@@ -373,6 +384,9 @@ def run_tests(qid: str, x: Draft):
 
 @app.post("/api/check")
 def check(x: Draft):
+    """Also gets Claude ready, so that a comment comes quickly; that costs nothing."""
+    if x.warm:
+        agent.warm()
     try:
         return syntax.check(x.code, x.language)
     except judge.Problem:
@@ -430,17 +444,50 @@ def coach(qid: str, c: Coach):
     q = known(qid)
     g = catalog.load("dsa", qid)
     g = g if g and g["verified"] else None
-    facts = {"question": q["title"], "difficulty": q["difficulty"], "language": "C++" if c.language == "cpp" else "Python", "minutes_so_far": c.minutes,
-             "their_code": "\n".join(f"{i}: {x}" for i, x in enumerate(c.code.split("\n"), 1)), "last_run": c.result, "you_already_said": c.said, "their_question": c.question}
+    facts = {"question": q["title"], "difficulty": q["difficulty"], "language": "C++" if c.language == "cpp" else "Python", "minutes": c.minutes,
+             "their_code": "\n".join(f"{i}: {x}" for i, x in enumerate(c.code.split("\n"), 1)), "last_run": c.result, "already_said": c.said[:3], "their_question": c.question}
     if g:
         a = g["approaches"][-1]
-        facts |= {"what_it_asks": g["summary"], "common_mistakes": g["mistakes"], "tested_solution": {"idea": a["idea"], "time": a["time"], "code": a[c.language]}}
+        facts |= {"what_it_asks": g["summary"], "tested_solution": a[c.language]}
     else:
         facts["note"] = "There is no written guide. If you do not know this exact question well, coach only on the code itself."
     try:
-        return agent.coach(facts, c.want)
+        r = agent.coach({k: v for k, v in facts.items() if v}, c.want)
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
+    ls, fixes = c.code.split("\n"), {}
+    for e in r["edits"]:
+        n, text = (e.get("line"), e.get("text")) if isinstance(e, dict) else (None, None)
+        if isinstance(n, int) and isinstance(text, str) and 1 <= n <= len(ls) and text.rstrip() != ls[n - 1].rstrip():
+            fixes[n] = {"line": n, "old": ls[n - 1], "text": text.rstrip()}
+    return {"mood": r["mood"], "say": r["say"], "line": r["line"], "fixes": list(fixes.values()) if len(fixes) <= 4 else []}
+
+
+class Change(BaseModel):
+    line: int = Field(ge=1)
+    text: str = Field(max_length=2000)
+
+
+class Proof(Draft):
+    fixes: list[Change] = Field(min_length=1, max_length=4)
+    beat: int = Field(ge=0)
+
+
+@app.post("/api/questions/{qid}/prove")
+def prove(qid: str, x: Proof):
+    """Runs the tests with a suggested correction in place. The editor offers it only if more of them pass."""
+    known(qid)
+    ls = x.code.split("\n")
+    for f in x.fixes:
+        if f.line <= len(ls):
+            ls[f.line - 1] = f.text
+    with db.session() as con:
+        mine = [(t["args"], t["want"]) for t in my_tests(con, qid)]
+    try:
+        r = judge.test(qid, "\n".join(ls), x.language, mine)
+    except judge.Problem:
+        return {"ok": False, "passed": 0, "total": 0}
+    return {"ok": r["passed"] > x.beat, "passed": r["passed"], "total": r["total"]}
 
 
 # ---------- notes and canvases ----------
@@ -584,7 +631,7 @@ def export():
             "Attempts": """SELECT a.date Date,q.title Problem,a.minutes Minutes,a.outcome Outcome,a.hint_level 'Hints used',a.mistake 'Mistake type',
                 a.trigger_note 'Trigger',a.note Notes FROM attempts a JOIN questions q ON q.id=a.question_id ORDER BY a.id""",
             "Notes": "SELECT kind Kind,ref Item,body Note,updated Updated FROM notes WHERE kind!='rubric' ORDER BY kind,ref",
-            "My code": "SELECT q.title Problem,d.language Language,d.code Code,d.updated Updated FROM drafts d JOIN questions q ON q.id=d.question_id ORDER BY q.row"}
+            "My code": "SELECT q.title Problem,d.language Language,d.code Code,substr(d.updated,1,19) Updated FROM drafts d JOIN questions q ON q.id=d.question_id ORDER BY q.row"}
         wb.remove(wb.active)
         for name, sql in sheets.items():
             ws = wb.create_sheet(name)
@@ -596,7 +643,7 @@ def export():
     buf = io.BytesIO()
     wb.save(buf)
     return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="prep-forge-{today().isoformat()}.xlsx"'})
+                    headers={"Content-Disposition": f'attachment; filename="codely-{today().isoformat()}.xlsx"'})
 
 
 # ---------- research ----------

@@ -26,7 +26,7 @@ export function Points({ card }: { card: Card }) {
 }
 export function Ring({ value, size = 132, children }: { value: number; size?: number; children: React.ReactNode }) {
   const r = size / 2 - 8, c = 2 * Math.PI * r;
-  return <div className="ring" style={{ width: size, height: size }}><svg width={size} height={size} aria-hidden="true"><defs><linearGradient id="ember" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ffb057" /><stop offset="1" stopColor="#ff5470" /></linearGradient></defs>
+  return <div className="ring" style={{ width: size, height: size }}><svg width={size} height={size} aria-hidden="true"><defs><linearGradient id="ember" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#9a86ff" /><stop offset="1" stopColor="#45c8ff" /></linearGradient></defs>
     <circle cx={size / 2} cy={size / 2} r={r} /><circle className="on" cx={size / 2} cy={size / 2} r={r} strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, Math.max(0, value)))} /></svg><div>{children}</div></div>;
 }
 export const Load = ({ error }: { error: string | null }) => (error ? <p className="error" role="alert">{error}</p> : <p className="dim">Loading…</p>);

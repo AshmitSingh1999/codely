@@ -4,11 +4,13 @@ It runs as an ordinary program on your own computer (or inside the container), w
 as running your file in a terminal; the server only accepts requests from its own pages.
 """
 import ast
+import atexit
 import json
 import os
 import random
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -125,11 +127,40 @@ class Problem(Exception):
         self.lines = list(lines)
 
 
+MEMORY = 1536  # MB
+
+
+def _used(pid):
+    """MB of memory a process holds now."""
+    try:
+        if sys.platform == "linux":
+            return int(Path(f"/proc/{pid}/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE") >> 20
+        return int(subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True, timeout=5).stdout or 0) >> 10
+    except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
+        return 0
+
+
+def _kill(p):
+    try:
+        os.killpg(p.pid, 9)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
 def _exec(cmd, stdin, timeout, cwd):
-    """Returns (exit code or None on timeout, stdout, stderr). Output goes to files, so a flood cannot fill memory."""
+    """Returns (exit code or None on timeout, stdout, stderr). Output goes to files, with a size limit, and memory is watched from outside."""
     with open(Path(cwd) / "out", "w+b") as o, open(Path(cwd) / "err", "w+b") as e:
-        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=o, stderr=e, cwd=cwd, start_new_session=True,
-                             env={"PATH": os.environ.get("PATH", ""), "ASAN_OPTIONS": "detect_leaks=0:handle_abort=1:hard_rss_limit_mb=2048", "UBSAN_OPTIONS": "print_stacktrace=1"})
+        p = subprocess.Popen(["/bin/sh", "-c", 'ulimit -c 0; ulimit -f 65536; exec "$0" "$@"', *cmd], stdin=subprocess.PIPE, stdout=o, stderr=e, cwd=cwd, start_new_session=True,
+                             env={"PATH": os.environ.get("PATH", ""), "ASAN_OPTIONS": "detect_leaks=0:handle_abort=1", "UBSAN_OPTIONS": "print_stacktrace=1"})
+        done, greedy = threading.Event(), threading.Event()
+
+        def watch():
+            while not done.wait(0.15):
+                if _used(p.pid) > MEMORY:
+                    greedy.set()
+                    _kill(p)
+                    return
+        threading.Thread(target=watch, daemon=True).start()
         try:
             p.communicate(stdin.encode(), timeout=timeout)
             code = p.returncode
@@ -138,13 +169,28 @@ def _exec(cmd, stdin, timeout, cwd):
         except BrokenPipeError:
             code = p.wait()
         finally:
-            try:
-                os.killpg(p.pid, 9)
-            except (ProcessLookupError, PermissionError):
-                pass
+            done.set()
+            _kill(p)
             p.wait()
         o.seek(0), e.seek(0)
-        return code, o.read(8_000_000).decode(errors="replace"), e.read(20_000).decode(errors="replace")
+        err = e.read(20_000).decode(errors="replace")
+        if greedy.is_set():
+            code, err = -9, "MemoryError out-of-memory"
+        elif code == -signal.SIGXFSZ:
+            err = "too much output"
+        return code, o.read(8_000_000).decode(errors="replace"), err
+
+
+def tool(cmd, timeout, cwd=None):
+    """Runs a compiler. On a timeout the whole group goes, because clang and g++ do the work in a child."""
+    p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace", cwd=cwd, start_new_session=True)
+    try:
+        err = p.communicate(timeout=timeout)[1]
+    except subprocess.TimeoutExpired:
+        _kill(p)
+        p.communicate()
+        raise
+    return p.returncode, err
 
 
 def _py_job(g, code, mode, cases):
@@ -209,27 +255,52 @@ def _compiler():
     return exe
 
 
-def _compile(source, flags, tmp, only=False):
+_ready, _building = {}, threading.Lock()
+
+
+def ready_header(header, flags):
+    """The folder with this header already compiled for these flags. Reading the standard library is most of the time a compile takes."""
+    key = (header, *flags)
+    with _building:
+        if key not in _ready:
+            d = Path(tempfile.mkdtemp(prefix="codely-"))
+            atexit.register(shutil.rmtree, d, True)
+            for f in CPP.glob("*.hpp"):
+                shutil.copy(f, d)
+            exe = _compiler()
+            done = d / f"{header}.gch"  # both compilers look for this name
+            try:
+                if tool([exe, "-std=c++20", "-w", *flags, *_extra(), "-x", "c++-header", str(d / header), "-o", str(done)], 120)[0]:
+                    done.unlink(missing_ok=True)
+            except subprocess.TimeoutExpired:
+                done.unlink(missing_ok=True)
+            _ready[key] = d
+        return _ready[key]
+
+
+def _extra():
+    return ["-I", str(CPP / "compat")] if sys.platform == "darwin" else []
+
+
+def _compile(source, header, flags, tmp, only=False):
     src, exe = Path(tmp) / "main.cpp", Path(tmp) / "a"
     src.write_text(source)
-    extra = ["-I", str(CPP / "compat")] if sys.platform == "darwin" else []
     try:
-        p = subprocess.run([_compiler(), "-std=c++20", "-w", *flags, *extra, "-I", str(CPP), *(["-fsyntax-only"] if only else ["-o", str(exe)]), str(src)],
-                           capture_output=True, text=True, timeout=60, errors="replace")
+        failed, err = tool([_compiler(), "-std=c++20", "-w", *flags, *_extra(), "-include", str(ready_header(header, tuple(flags)) / header), *(["-fsyntax-only"] if only else ["-o", str(exe)]), str(src)], 60)
     except subprocess.TimeoutExpired:
         raise Problem("Compiling took more than a minute, so it was stopped.") from None
-    if p.returncode == 0:
+    if not failed:
         return exe
-    lines = [{"line": int(m[1]), "message": m[2]} for m in re.finditer(r"^solution\.cpp:(\d+):\d+: (?:fatal )?error: (.+)$", p.stderr, re.M)]
+    lines = [{"line": int(m[1]), "message": m[2]} for m in re.finditer(r"^solution\.cpp:(\d+):\d+: (?:fatal )?error: (.+)$", err, re.M)]
     if lines:
         raise Problem(f"Line {lines[0]['line']}: {lines[0]['message']}", lines[:8])
-    first = next((x for x in p.stderr.splitlines() if "error" in x), "")
+    first = next((x for x in err.splitlines() if "error" in x), "")
     if "Solution" in first or "no member" in first or "undeclared" in first:
         raise Problem("The tests could not find what they call. Keep the class and method names from the starting code. " + first.split("error: ")[-1])
     raise Problem("This does not compile together with the tests. " + first.split("error: ")[-1])
 
 
-def _cpp_source(g, code, header, call, written=None):
+def _cpp_source(g, code, call, written=None):
     """`written`: the code before recorder calls were added, if they were."""
     entry = g.get("cpp_entry", f"Solution::{g['entry']}") if g else None
     if not entry:
@@ -238,17 +309,23 @@ def _cpp_source(g, code, header, call, written=None):
             raise Problem("Paste the class Solution from the question page first, then write inside its method.")
         entry = f"Solution::{name}"
     driver = (g.get("cpp_driver") or "") if g else ""
-    return f'#include "{header}"\n#line 1 "solution.cpp"\n{code}\n#line 1 "tests.cpp"\n{driver}\nint main(int, char** v) {{ {call.format("&" + entry)} }}\n'
+    return f'#line 1 "solution.cpp"\n{code}\n#line 1 "tests.cpp"\n{driver}\nint main(int, char** v) {{ {call.format("&" + entry)} }}\n'
 
 
 OUTSIDE = "Used an index outside the array, or read from an empty container."
+
+
+def _assertion(err):
+    """A failed check: the library's own, or an assert() in the code."""
+    m = re.search(r"^.*Assertion.*$", err, re.M)
+    return m and ("Your assert() failed." if "solution.cpp" in m[0] else OUTSIDE)
 
 
 def _crash(err, exit_code):
     """The one useful line of a sanitizer report, and where it happened."""
     line = re.search(r"solution\.cpp:(\d+)", err)
     line = int(line[1]) if line else None
-    for pat, why in ((r"Assertion .* failed", OUTSIDE), (r"stack-overflow", "The recursion never stopped (stack overflow)."), (r"heap-buffer-overflow|container-overflow|stack-buffer-overflow|global-buffer-overflow", "Read or wrote outside an array."),
+    for pat, why in ((r"Assertion", _assertion(err)), (r"too much output", "Printed far too much. Look for a print inside an endless loop."), (r"stack-overflow", "The recursion never stopped (stack overflow)."), (r"heap-buffer-overflow|container-overflow|stack-buffer-overflow|global-buffer-overflow", "Read or wrote outside an array."),
                      (r"heap-use-after-free", "Used memory after it was deleted, or an iterator after its container changed."),
                      (r"rss limit|out-of-memory|allocation-size-too-big|bad_alloc", "Ran out of memory."),
                      (r"null pointer", "Used a null pointer."), (r"reached the end of a value-returning function|end of a value", "The function ended without returning a value.")):
@@ -266,14 +343,14 @@ def _answers(g, code, lang, cases, tmp):
     """(answers so far, why it stopped or None, line, what it printed). One line of output per finished case."""
     if lang == "python":
         _py_parse(code)
-        exit_code, out, err = _py_run(_py_job(g, code, "judge", cases), 10, tmp)
+        exit_code, out, err = _py_run(_py_job(g, code, "judge", cases), 5, tmp)
         rows = [json.loads(x) for x in out.splitlines() if x.endswith("}")]
         end = next((r for r in rows if "r" not in r), {})
-        why = "Too slow: stopped after 10 seconds." if exit_code is None else end.get("error") or (None if end else "Ran out of memory." if "MemoryError" in err else err.strip()[-200:] or "Stopped by a resource limit.")
+        why = "Too slow: stopped after 5 seconds." if exit_code is None else end.get("error") or (None if end else "Ran out of memory." if "MemoryError" in err else err.strip()[-200:] or "Stopped by a resource limit.")
         return [r["r"] for r in rows if "r" in r], why, end.get("line"), end.get("printed", "")
-    exe = _compile(_cpp_source(g, code, "harness.hpp", "ofstream o(v[1]); hz::loop({}, 0, o);"), ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-D_GLIBCXX_ASSERTIONS"], tmp)
+    exe = _compile(_cpp_source(g, code, "ofstream o(v[1]); hz::loop({}, 0, o);"), "harness.hpp", ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-D_GLIBCXX_ASSERTIONS"], tmp)
     res = Path(tmp) / "res"
-    exit_code, out, err = _exec([str(exe), str(res)], "\n".join(json.dumps(c) for c in cases), 10, tmp)
+    exit_code, out, err = _exec([str(exe), str(res)], "\n".join(json.dumps(c) for c in cases), 5, tmp)
     got = []
     for x in (res.read_text().splitlines() if res.exists() else []):
         try:
@@ -283,7 +360,7 @@ def _answers(g, code, lang, cases, tmp):
     if exit_code == 0 and len(got) == len(cases):
         return got, None, None, out[:4000]
     if exit_code is None:
-        return got, "Too slow: stopped after 10 seconds.", None, out[:4000]
+        return got, "Too slow: stopped after 5 seconds.", None, out[:4000]
     return got, *_crash(err, exit_code), out[:4000]
 
 
@@ -343,11 +420,11 @@ def live(qid, code, lang, args):
             exit_code, out, err = _py_run(_py_job(g, code, "live", [args]), 5, tmp)
             view = _py_pointers(tree)
         else:
-            source = lambda c: _cpp_source(g, c, "trace.hpp", "(void)v; hz::run({}, 3);", code)
+            source = lambda c: _cpp_source(g, c, "(void)v; hz::run({}, 3);", code)
             try:
-                exe = _compile(source(cpptrace.record(code)), ["-O0", "-ftrivial-auto-var-init=zero", "-D_GLIBCXX_ASSERTIONS", "-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST"], tmp)
+                exe = _compile(source(cpptrace.record(code)), "trace.hpp", ["-O0", "-ftrivial-auto-var-init=zero", "-D_GLIBCXX_ASSERTIONS", "-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST"], tmp)
             except Problem:
-                _compile(source(code), [], tmp, only=True)  # the message for the code as written; raises if that is what is wrong
+                _compile(source(code), "trace.hpp", [], tmp, only=True)  # the message for the code as written; raises if that is what is wrong
                 raise Problem("This compiles, but the step-by-step view cannot follow it. Run the tests instead.") from None
             exit_code, out, err = _cpp_live(exe, args, tmp)
             view = cpptrace.pointers(code)
@@ -356,11 +433,14 @@ def live(qid, code, lang, args):
     try:
         t = json.loads(out["steps"] if isinstance(out, dict) else out)
     except ValueError:
+        for mark, why in (("MemoryError", "Ran out of memory."), ("too much output", "Printed far too much. Look for a print inside an endless loop.")):
+            if mark in err:
+                raise Problem(why) from None
         if "parse error" in err:
             raise Problem("That input does not match what the function takes. Write one value per line, in order.") from None
         raise Problem((err.strip() or "The program ended early.")[-300:]) from None
-    if "Assertion" in err and t.get("error"):
-        t["error"] = OUTSIDE
+    if _assertion(err) and t.get("error"):
+        t["error"] = _assertion(err)
     if "MemoryError" in str(t.get("error")):
         t["error"] = "Ran out of memory."
     printed = out["printed"] if isinstance(out, dict) else t.get("printed", "")

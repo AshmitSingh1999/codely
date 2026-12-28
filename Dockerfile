@@ -1,4 +1,4 @@
-# Prep Forge in one container: the interface on 3210, the API inside only.
+# Codely in one container: the interface on 3210, the API inside only.
 FROM node:24-trixie-slim AS web
 WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./

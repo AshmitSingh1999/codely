@@ -123,7 +123,7 @@ def test_drafts_and_starting_code(api):
     q = api.get("/api/questions/two-sum").json()
     assert "twoSum" in q["starters"]["cpp"] and "seen" not in q["starters"]["cpp"] and q["drafts"] == {}
     api.put("/api/questions/two-sum/draft", json={"language": "cpp", "code": "// mine"})
-    assert api.get("/api/questions/two-sum").json()["drafts"] == {"cpp": "// mine"}
+    assert api.get("/api/questions/two-sum").json()["drafts"]["cpp"]["code"] == "// mine"
     api.put("/api/questions/two-sum/draft", json={"language": "cpp", "code": q["starters"]["cpp"]})  # back to the start: nothing to keep
     assert api.get("/api/questions/two-sum").json()["drafts"] == {}
 
@@ -174,3 +174,23 @@ def test_coach_sees_the_code_and_the_tested_solution(api, monkeypatch):
         raise RuntimeError("Not signed in")
     monkeypatch.setattr(agent, "ask", down)
     assert api.post("/api/questions/two-sum/coach", json={"language": "python", "code": "x", "want": "auto"}).status_code == 503
+
+
+def test_a_stale_tab_cannot_overwrite_newer_code(api):
+    u, d = "/api/questions/two-sum", {"language": "python"}
+    assert api.put(f"{u}/draft", json=d | {"code": "a = 1", "tab": "A"}).status_code == 200
+    seen = api.get(u).json()["drafts"]["python"]["seen"]
+    assert api.put(f"{u}/draft", json=d | {"code": "a = 2", "tab": "A"}).status_code == 200
+    assert api.put(f"{u}/draft", json=d | {"code": "b = 1", "tab": "B", "seen": seen}).status_code == 409
+    assert api.get(u).json()["drafts"]["python"]["code"] == "a = 2"
+    assert api.put(f"{u}/draft", json=d | {"code": "b = 1", "tab": "B", "seen": seen, "force": True}).status_code == 200
+
+
+def test_a_logic_fix_is_offered_only_if_more_tests_pass(api, monkeypatch):
+    code = "def twoSum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        if target - x in seen:\n            return [i, i]\n        seen[x] = i\n"
+    monkeypatch.setattr(agent, "ask", lambda *a, **k: {"mood": "bug", "say": "Both are i.", "line": 5, "edits": [{"line": 5, "text": "            return [seen[target - x], i]"}, {"line": 99, "text": "x"}]})
+    r = api.post("/api/questions/two-sum/coach", json={"language": "python", "code": code, "want": "auto"}).json()
+    assert [f["line"] for f in r["fixes"]] == [5] and r["fixes"][0]["old"] == "            return [i, i]"
+    p = {"language": "python", "code": code, "beat": 0}
+    assert api.post("/api/questions/two-sum/prove", json=p | {"fixes": r["fixes"]}).json() == {"ok": True, "passed": 64, "total": 64}
+    assert not api.post("/api/questions/two-sum/prove", json=p | {"fixes": [{"line": 5, "text": "            return ["}]}).json()["ok"]

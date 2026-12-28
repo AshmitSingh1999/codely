@@ -1,21 +1,52 @@
-# Prep Forge
+# Codely
 
-A coding-interview study app that runs on your own computer. It plans each day, teaches questions by pattern, and gives you an editor that
-shows what your code is doing while you write it, with Claude beside you for hints. Python or C++; you choose.
+**Practise coding interviews with an editor that shows what your code does while you write it, and Claude beside you when you get stuck.**
+Python or C++. Runs on your own computer.
 
-![The editor, the live picture and Claude's comments](docs/editor.png)
+![Typing a bug, seeing it in the live picture, and fixing it with Tab](docs/demo.gif)
 
-| Pattern maps: how questions relate, what they test, where people slip | Dry runs of tested solutions that quiz you on the next step |
+## What it does
+
+### See your code run while you write it
+
+Pause for a moment and your code runs on a small input. Every variable, array, grid, tree, linked list and recursive call is drawn, and you can step through
+it line by line. Unfinished code works too: the picture goes up to the line where it stops or crashes, and your answer is shown next to the correct one.
+
+![A binary tree and the call stack, drawn from the code on the left](docs/live-tree.png)
+
+### Claude finds the mistake in your logic, with a fix that has been tested
+
+Once your code gives an answer, it is run against the question's tests by itself. If one fails, Claude reads the failing case and explains the mistake in a comment
+under the line it is about. The suggested fix is run against the tests first, and you see it only if more of them pass. Press **Tab** to accept it.
+
+![Claude explains a mistake and offers a fix that passes 64 of 64 tests](docs/logic-fix.png)
+
+- It corrects your approach. It does not write unfinished code for you.
+- Ask for a hint or type a question at any time. **Keep** turns a comment into a real one in your code.
+- Switch comments off to practise under interview conditions.
+
+### Syntax errors fixed as you type
+
+<img src="docs/syntax-fix.png" width="480" alt="A missing semicolon with the corrected line and a Fix it button">
+
+Missing semicolons, colons and brackets, `=` for `==`, mistyped names: the corrected line appears about a second after you stop typing. This uses the compiler, not Claude.
+
+### Dry runs that quiz you
+
+170 questions have solutions in both languages with recorded dry runs. Turn on **Quiz me** and it stops to ask what happens next. Try your own input too.
+
+![A dry run asking for the next value in the table](docs/dry-run.png)
+
+### Patterns, and a plan for every day
+
+| Maps of how questions relate, what they test and where people slip | A plan for each day, with reviews when you are about to forget |
 |---|---|
-| ![Pattern map](docs/map.png) | ![Dry run in quiz mode](docs/dry-run.png) |
+| ![Pattern map](docs/map.png) | ![Today's plan](docs/today.png) |
 
-- **Write and see.** Pause for a moment and your half-finished code runs on a small input. Every variable, array, tree and list is drawn, step by step,
-  up to the line where it stops or crashes.
-- **Run tests.** 170 questions come with hand-written cases plus 60 random ones. For any other question, paste the examples from its page and they become
-  your tests, stored only on your computer.
-- **Mistakes fixed at once.** Syntax errors are marked under a second after you type them, with the corrected line and a “Fix it” button (Ctrl or Cmd + `.`).
-- **Claude while you write.** A short comment under the line it is about when you pause, a hint when you ask, answers about your own code. It never writes the solution. Turn it off
-  for interview conditions.
+### Light on your Claude usage
+
+Tests, syntax fixes and the live picture run on your computer and use no Claude at all. Claude is asked only when those cannot help, for example when a test fails, and
+not again once everything passes. In our trial a comment took about 2 seconds and 1,500 to 2,200 tokens.
 
 ## Install
 
@@ -23,8 +54,8 @@ You need two things: [Docker Desktop](https://www.docker.com/products/docker-des
 This works on macOS, Windows and Linux. Open a terminal (PowerShell on Windows) and run:
 
 ```
-git clone https://github.com/AshmitSingh1999/prep-forge.git
-cd prep-forge
+git clone https://github.com/AshmitSingh1999/codely.git
+cd codely
 docker compose up -d
 ```
 
@@ -35,7 +66,7 @@ No Git? On the GitHub page choose **Code > Download ZIP**, unzip it, open a term
 
 ### Everyday commands
 
-Run these inside the `prep-forge` folder.
+Run these inside the project folder.
 
 | To | Run |
 |---|---|
@@ -67,6 +98,15 @@ Everything else works without this.
 Your progress and code stay on your computer; only what you use Claude for is sent to it. The app has no login, so it accepts connections only from the
 computer it runs on. Code you write runs as a normal program, inside the container if you use Docker, so paste only code you trust.
 
+### LeetCode's own tests
+
+They are not included: LeetCode's terms forbid copying its content, and its full tests are not public. The 170 guided questions have their own hand-written and random
+tests. For any other question, copy the examples from its page and paste them under **Your tests**; they stay on your computer.
+
+### You installed this when it was called Prep Forge?
+
+Stay in your existing folder and run `git pull`, then `docker compose up -d --build`. Do not clone it again: Docker ties your progress to the folder's name.
+
 ## Run it without Docker
 
 ```
@@ -74,6 +114,7 @@ computer it runs on. Code you write runs as a normal program, inside the contain
 ```
 
 Needs Python 3.12+ and Node 20.9+, on macOS or Linux, plus the `claude` command, logged in, for the Claude features.
+To write C++ you also need a compiler: run `xcode-select --install` on a Mac, or install `g++` on Linux. The Docker version includes one.
 Progress is in `data/prep.db`. This is separate from the Docker copy, so pick one way and stay with it.
 
 ## What is where

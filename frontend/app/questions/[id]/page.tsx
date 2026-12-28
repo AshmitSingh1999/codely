@@ -6,10 +6,10 @@ import { Player } from "@/components/player";
 import { Workbench } from "@/components/workbench";
 import { useLang, useSettings } from "@/components/shell";
 import { Code, Diff, Load, Md, Note, Points } from "@/components/ui";
-import { call, day, Guide, Lang, MyTest, Q, useApi } from "@/lib/api";
+import { call, day, Draft, Guide, Lang, MyTest, Q, useApi } from "@/lib/api";
 
 type Attempt = { id: number; date: string; minutes: number; outcome: string; mistake: string | null; note: string };
-type Full = Q & { starters: Record<Lang, string>; drafts: Partial<Record<Lang, string>>; tests: MyTest[]; content: Guide | null; note_mine: string; review: { due: string; interval: number } | null; attempts: Attempt[]; spot: string | null; action: string | null; premium: number };
+type Full = Q & { starters: Record<Lang, string>; drafts: Partial<Record<Lang, Draft>>; tests: MyTest[]; content: Guide | null; note_mine: string; review: { due: string; interval: number } | null; attempts: Attempt[]; spot: string | null; action: string | null; premium: number };
 type Clock = { start: number | null; acc: number };
 const LIMIT: Record<string, number> = { Easy: 20, Medium: 35, Hard: 50 };
 const OUT = { cold: "Solved it alone", hint: "Needed a hint", failed: "Could not solve it" };
@@ -49,6 +49,8 @@ function Practice({ q, onLogged }: { q: Full; onLogged: () => void }) {
     } catch (e) { setErr((e as Error).message); }
   };
   const lang = useLang();
+  const [drafts, setDrafts] = useState(q.drafts); // kept here so that switching language and back finds what you wrote
+  const onDraft = useCallback((l: Lang, d: Draft) => setDrafts((x) => ({ ...x, [l]: d })), []);
   const [tab, setTab] = useState(1);
   const idx = g ? Math.min(tab, g.approaches.length - 1) : 0;
   return (
@@ -58,7 +60,7 @@ function Practice({ q, onLogged }: { q: Full; onLogged: () => void }) {
           <a className="btn" href={q.url} target="_blank" rel="noreferrer">Read the full question ↗</a>
           <span className="dim">{m >= limit ? `Past the ${limit}-minute target. Stop and read the solution.` : m >= limit / 2 ? "Stuck? Take a hint now rather than burning the rest of the time." : `Aim for ${limit} minutes.`}</span></div>
         {!!q.premium && <p className="dim">This one needs LeetCode Premium. {q.note}</p>}
-        <Workbench key={lang} q={q} lang={lang} minutes={m} onStart={() => { if (!clock.running && !clock.ms) clock.toggle(); }} onHelped={onHelped} />
+        <Workbench key={lang} q={q} kept={drafts[lang]} onDraft={onDraft} lang={lang} minutes={m} onStart={() => { if (!clock.running && !clock.ms) clock.toggle(); }} onHelped={onHelped} />
       <section className="panel practice">
         {g?.verified && <div className="hints">{g.hints.slice(0, hints).map((h, i) => <div key={i} className="hint"><b>Hint {i + 1}</b><Md>{h}</Md></div>)}
           <div className="row">{hints < 3 && <button onClick={() => setHints(hints + 1)}>Show hint {hints + 1} of 3</button>}{!open && <button onClick={() => setOpen(true)}>Show the solution</button>}</div></div>}

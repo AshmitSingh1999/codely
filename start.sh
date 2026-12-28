@@ -1,10 +1,10 @@
 #!/bin/bash
-# Starts Prep Forge on this computer only: http://localhost:3210
+# Starts Codely on this computer only: http://localhost:3210
 set -e
 cd "$(dirname "$0")"
 export API_PORT=8321
 for p in 3210 $API_PORT; do
-  if lsof -nP -iTCP:$p -sTCP:LISTEN >/dev/null 2>&1; then echo "Port $p is already in use. Is Prep Forge already running at http://localhost:3210 ?"; exit 1; fi
+  if lsof -nP -iTCP:$p -sTCP:LISTEN >/dev/null 2>&1; then echo "Port $p is already in use. Is Codely already running at http://localhost:3210 ?"; exit 1; fi
 done
 [ -x backend/.venv/bin/python ] || python3 -m venv backend/.venv
 [ backend/.venv/installed -nt backend/requirements.txt ] || { backend/.venv/bin/pip install -q -r backend/requirements.txt && touch backend/.venv/installed; }

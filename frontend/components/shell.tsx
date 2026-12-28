@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, Code2, Flame, Gauge, Layers, Search, Settings2, Sun } from "lucide-react";
+import { CalendarDays, Code2, Braces, Gauge, Layers, Search, Settings2, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useState } from "react";
@@ -12,7 +12,7 @@ export const useLang = (): Lang => useSettings().s.language ?? "python";
 const NAV: [string, [string, string][]][] = [["Plan", [["/", "Today"], ["/plan", "Plan"], ["/progress", "Progress"]]], ["Practise", [["/patterns", "Patterns"], ["/questions", "Questions"]]], ["More", [["/research", "Research"], ["/settings", "Settings"]]]];
 
 const ICON: Record<string, typeof Sun> = { "/": Sun, "/plan": CalendarDays, "/progress": Gauge, "/patterns": Layers, "/questions": Code2, "/research": Search, "/settings": Settings2 };
-const Brand = () => <><span className="mark"><Flame size={17} aria-hidden="true" /></span>Prep Forge</>;
+const Brand = () => <><span className="mark"><Braces size={17} aria-hidden="true" /></span>Codely</>;
 
 export function LangPicker({ value, onPick }: { value: Lang | null; onPick: (l: Lang) => void }) {
   return (
