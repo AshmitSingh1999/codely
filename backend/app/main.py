@@ -9,6 +9,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 import openpyxl
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -451,7 +452,13 @@ def dashboard():
 @app.get("/api/export.xlsx")
 def export():
     wb = openpyxl.Workbook()
-    safe = lambda v: "'" + v if isinstance(v, str) and v[:1] in "=+-@" and len(v) > 1 else v  # user text must not become a formula
+
+    def safe(v):
+        if not isinstance(v, str):
+            return v
+        v = ILLEGAL_CHARACTERS_RE.sub("", v)  # control characters from pasted text would break the file
+        return "'" + v if v[:1] in "=+-@" and len(v) > 1 else v  # user text must not become a formula
+
     with db.session() as con:
         sheets = {
             "Questions": """SELECT q.lc 'LC #',q.title Problem,q.topic Topic,p.name Pattern,q.difficulty Difficulty,q.section 'Set',
@@ -600,10 +607,12 @@ def new_mock():
             AND q.section!='Not in plan' AND q.id NOT IN (SELECT question_id FROM attempts) AND q.id NOT IN (SELECT q1 FROM mocks)
             AND q.id NOT IN (SELECT q2 FROM mocks) AND q.id NOT IN (SELECT ref FROM queue WHERE kind='question' AND priority!=4)
             ORDER BY (SELECT COUNT(*) FROM queue k WHERE k.kind='lesson' AND k.ref=q.pattern_id AND k.status='done') DESC, RANDOM()""")
+        if len(qs) < 2:
+            raise HTTPException(409, "You have seen every Medium question outside your plan. Pick two from Questions and time yourself.")
         a = qs[0]
         b = next((q for q in qs[1:] if q["topic"] != a["topic"]), qs[1])
-        d = db.one(con, """SELECT ref FROM queue WHERE kind='hld_design' AND ref NOT IN (SELECT design FROM mocks)
-                           ORDER BY status='done' DESC, seq LIMIT 1""")
+        d = db.one(con, """SELECT ref FROM queue q WHERE kind='hld_design'
+                           ORDER BY (SELECT COUNT(*) FROM mocks m WHERE m.design=q.ref), status='done' DESC, seq LIMIT 1""")
         con.execute("INSERT INTO mocks(date,q1,q2,design) VALUES(?,?,?,?)", (today().isoformat(), a["id"], b["id"], d["ref"]))
     return mocks()[0]
 

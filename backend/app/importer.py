@@ -104,6 +104,7 @@ def build_dsa_queue(con):
     """Lesson then picks, tier by tier, then every other planned question (priority 4: after the month).
     Rebuildable: keeps the status of existing rows, and the place of anything you added (priority 9)."""
     seq, keep, rows = 0, [], []
+    tried = {r["question_id"] for r in db.rows(con, "SELECT question_id FROM reviews")}  # already in the review cycle
     pats = db.rows(con, "SELECT * FROM patterns WHERE in_sheet=1 ORDER BY tier, seq")
     for p in pats:
         prio = "ABC".index(p["tier"]) + 1
@@ -121,9 +122,9 @@ def build_dsa_queue(con):
     for kind, ref, title, mins, pr in rows:
         seq += 1
         keep.append((kind, ref))
-        con.execute("""INSERT INTO queue(track,kind,ref,title,minutes,priority,seq) VALUES('dsa',?,?,?,?,?,?)
+        con.execute("""INSERT INTO queue(track,kind,ref,title,minutes,priority,seq,status) VALUES('dsa',?,?,?,?,?,?,?)
                        ON CONFLICT(kind,ref) DO UPDATE SET priority=excluded.priority, seq=excluded.seq WHERE priority!=9""",
-                    (kind, ref, title, mins, pr, seq))
+                    (kind, ref, title, mins, pr, seq, "done" if kind == "question" and ref in tried else "todo"))
     for r in db.rows(con, "SELECT id,kind,ref FROM queue WHERE track='dsa' AND status='todo' AND priority<9"):
         if (r["kind"], r["ref"]) not in keep:
             con.execute("DELETE FROM queue WHERE id=?", (r["id"],))

@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from . import db, importer
 
 START, END = date(2026, 12, 29), date(2027, 1, 27)
-LATER_DAYS = 150  # safety stop for the forecast after the target date
+LATER_DAYS = 1500  # safety stop for the forecast after the target date
 REVIEW_MIN = 10  # recall the approach and re-code the key part, not a full re-solve
 MOCK_MIN = 150
 DEFAULT_HOURS = 7.0
@@ -85,6 +85,10 @@ def build_day(d, hours, start, due, dsa_q, design_q):
         total -= MOCK_MIN
     dsa = total if light else total * dsa_share(d, start)
     design = 0 if light else total - dsa
+    # On short days a design session may never fit its share, so every third day it goes first (and may fill the day).
+    big = next((q["minutes"] for q in design_q if not q["not_before"] or q["not_before"] <= d.isoformat()), 0)
+    if not light and big > design and total > 0 and day_number(d, start) % 3 == 0:
+        dsa, design = max(0, total - big), big
     # Reviews first, but they may not swallow the whole day.
     n = int(dsa * (1 if light else 0.5) // REVIEW_MIN)
     now, later = due[:n], due[n:]
@@ -161,7 +165,7 @@ def forecast(con, today):
         d += timedelta(days=1)
     if unfit is None:
         unfit = _month(dsa_q + design_q) if today <= end else []
-    return {"calendar": cal, "later": later, "unfit": unfit, "unfit_minutes": sum(q["minutes"] for q in unfit)}
+    return {"calendar": cal, "later": later, "unplanned": len(dsa_q) + len(design_q), "unfit": unfit, "unfit_minutes": sum(q["minutes"] for q in unfit)}
 
 
 def _month(items):

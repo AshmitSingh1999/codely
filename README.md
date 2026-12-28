@@ -35,6 +35,7 @@ Run these inside the `prep-forge` folder.
 | Stop (progress is kept) | `docker compose down` |
 | Get the latest version | `git pull` and then `docker compose up -d --build` |
 | Back up your progress | `docker compose cp app:/app/data/prep.db prep-backup.db` |
+| Restore a backup | `docker compose cp prep-backup.db app:/app/data/prep.db` and then `docker compose exec -u root app chown prep:prep /app/data/prep.db` |
 | See what went wrong | `docker compose logs` |
 | Delete everything, **including your progress** | `docker compose down -v` |
 
@@ -79,8 +80,10 @@ Progress is in `data/prep.db`. This is separate from the Docker copy, so pick on
 
 ## Checks
 
+For changing the code. Run `./start.sh` once first; it creates the Python environment these use.
+
 ```
-cd backend && .venv/bin/python -m pytest -q        # app
+(cd backend && .venv/bin/python -m pytest -q)      # app
 backend/.venv/bin/python pipeline/verify.py        # question guides (needs clang++)
 backend/.venv/bin/python pipeline/verify_lessons.py  # pattern and design lessons
 backend/.venv/bin/python pipeline/verify_cards.py    # question cards on the maps

@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
-export async function call<T = unknown>(path: string, method = "GET", body?: unknown): Promise<T> {
+export async function call<T = unknown>(path: string, method = "GET", body?: unknown, closing = false): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(`/api${path}`, { method, headers: { "X-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    r = await fetch(`/api${path}`, { method, keepalive: closing, headers: { "X-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
   } catch {
     throw new Error("The app's server is not responding. Check that start.sh or Docker is still running.");
   }

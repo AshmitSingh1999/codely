@@ -179,13 +179,16 @@ function cell(name: string, was: Json | undefined, is: Json): { name: string; an
 /** What the current line will change: a single table cell first, then the first plain value that differs once it has run. */
 function question(steps: Step[], i: number): { name: string; answer: string } | null {
   const a = steps[i], b = steps[i + 1];
-  if (!b || a.d !== b.d || a.f !== b.f) return null;
+  if (!b || a.r !== undefined || a.d !== b.d || a.f !== b.f) return null; // after a return, the next step belongs to another call
   for (const [k, v] of Object.entries(b.v)) { const c = cell(k, a.v[k], v); if (c) return c; }
   for (const [k, v] of Object.entries(b.v)) if ((v === null || typeof v !== "object") && !eq(a.v[k], v) && !(v === null && !(k in a.v))) return { name: k, answer: plain(v) };
   return null;
 }
 const same = (x: string, y: string) => {
-  const n = (s: string) => { const t = s.trim().replace(/^(["'])(.*)\1$/, "$2").toLowerCase(); return ({ none: "null", nullptr: "null", inf: "∞", infinity: "∞", "-inf": "-∞" } as Record<string, string>)[t] ?? t; };
+  const n = (s: string) => {
+    const t = s.trim().replace(/^(["'])(.*)\1$/, "$2"), word = ({ true: "true", false: "false", null: "null", none: "null", nullptr: "null", inf: "∞", infinity: "∞", "-inf": "-∞", "-infinity": "-∞" } as Record<string, string>)[t.toLowerCase()];
+    return word ?? (t !== "" && Number.isFinite(Number(t)) ? String(Number(t)) : t);
+  };
   return n(x) === n(y);
 };
 
@@ -256,8 +259,8 @@ export function Player({ qid, guide, index }: { qid: string; guide: Guide; index
       </div>
       {quiz && <div className="quiz" aria-live="polite">{q ? <form onSubmit={(e) => { e.preventDefault(); if (answered) go(at + 1); else check(); }}>
           <label>After the highlighted line runs, what is <code>{q.name}</code>? <input key={at} autoFocus value={guess} readOnly={!!answered} onChange={(e) => setGuess(e.target.value)} autoComplete="off" spellCheck={false} /></label>
-          {!answered ? <><button disabled={!guess.trim()}>Check</button><button type="button" className="link" onClick={() => check(true)}>Show me</button></>
-            : <><span className={answered.right ? "good" : "bad"}>{answered.right ? "Correct." : <>{answered.shown ? "It is" : "Not quite. It is"} <code>{q.answer}</code>.</>}</span><button>Next step</button></>}</form>
+          {!answered ? <><button>Check</button><button key="show" type="button" className="link" onClick={() => check(true)}>Show me</button></>
+            : <><span className={answered.right ? "good" : "bad"}>{answered.right ? "Correct." : <>{answered.shown ? "It is" : "Not quite. It is"} <code>{q.answer}</code>.</>}</span><button key="next">Next step</button></>}</form>
         : <span className="dim">{at >= last ? "End of the dry run." : "Nothing to predict on this line. Press Next."}</span>}<span className="num dim">{score.right} of {score.asked} right</span></div>}
       <div className="split">
         <Code code={ap[lang]} lang={lang} active={active} follow />

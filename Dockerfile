@@ -21,6 +21,7 @@ RUN pip install --no-cache-dir --root-user-action=ignore -r backend/requirements
 COPY backend/app backend/app
 COPY content content
 COPY docker/run.sh docker/run.sh
+RUN sed -i 's/\r$//' docker/run.sh
 COPY --from=web /web/.next/standalone web
 COPY --from=web /web/.next/static web/.next/static
 COPY --from=web /web/public web/public

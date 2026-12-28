@@ -138,8 +138,8 @@ def test_interview_pack(api, monkeypatch, tmp_path):
     (tmp_path / "crew/agents").mkdir(parents=True)
     (tmp_path / "crew/agents/interview-coach.md").write_text("---\nname: x\n---\n\nCOACH RULES")
     (tmp_path / "plugins/installed_plugins.json").write_text(json.dumps({"plugins": {"crewdeck@crewdeck": [{"installPath": str(tmp_path / "crew")}]}}))
-    seen = {}
-    monkeypatch.setattr(agent, "ask", lambda prompt, *a, **k: seen.setdefault("p", prompt) and {"summary": "ok"})
+    seen = []
+    monkeypatch.setattr(agent, "ask", lambda prompt, schema, web: seen.append((web, prompt)) or {"summary": "ok"})
     assert api.post("/api/interview", json={"company": " ", "role": "SDE-3"}).status_code == 400
     api.post("/api/interview", json={"company": "Acme", "role": "SDE-3", "background": "built a queue"})
     for _ in range(200):
@@ -147,4 +147,18 @@ def test_interview_pack(api, monkeypatch, tmp_path):
             break
         time.sleep(0.01)
     assert j["status"] == "done" and j["param"] == "Acme, SDE-3"
-    assert "COACH RULES" in seen["p"] and "name: x" not in seen["p"] and "built a queue" in seen["p"]
+    (web1, research), (web2, prepare) = seen
+    assert web1 and not web2 and "built a queue" not in research  # the session with web access never sees the resume
+    assert "COACH RULES" in prepare and "name: x" not in prepare and "built a queue" in prepare
+
+
+def test_mocks_never_run_out_of_designs(api):
+    for _ in range(17):
+        m = api.post("/api/mocks").json()
+        api.put(f"/api/mocks/{m['id']}", json={"answers": {}, "finish": True})
+    assert m["design"]
+
+
+def test_export_survives_control_characters(api):
+    api.put("/api/notes/question/two-sum", json={"body": "pasted\x0bfrom a pdf"})
+    assert api.get("/api/export.xlsx").status_code == 200

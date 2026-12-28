@@ -117,7 +117,11 @@ export function Note({ kind, id, initial, label, rows = 5, placeholder, onSaved 
     }, 600);
     return () => clearTimeout(t);
   }, [v, path, onSaved]);
-  useEffect(() => () => { if (latest.current !== saved.current) void call(path, "PUT", { body: latest.current }).catch(() => {}); }, [path]);
+  useEffect(() => { // Save the last words when leaving the page or closing the tab.
+    const flush = () => { if (latest.current !== saved.current) void call(path, "PUT", { body: latest.current }, true).catch(() => {}); };
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, [path]);
   return (
     <label className="note"><span>{label} <em className={state.startsWith("Not") ? "error" : "dim"} role="status">{state}</em></span>
       <textarea rows={rows} value={v} placeholder={placeholder} onChange={(e) => setV(e.target.value)} />

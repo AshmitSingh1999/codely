@@ -6,7 +6,7 @@ import { call, day, href, hrs, KIND, Pace, QueueItem, useApi } from "@/lib/api";
 import { PaceLine } from "../page";
 
 type Day = { date: string; number: number; light: boolean; minutes: number; items: { track: string; kind: string; ref: string; title: string; minutes: number }[] };
-type Plan = { calendar: Day[]; later: Day[]; unfit_minutes: number; proposal: QueueItem[]; dropped: QueueItem[]; pace: Pace; today: string };
+type Plan = { calendar: Day[]; later: Day[]; unplanned: number; unfit_minutes: number; proposal: QueueItem[]; dropped: QueueItem[]; pace: Pace; today: string };
 
 const LOAD: [string, string][] = [["review", "Reviews"], ["dsa", "Coding"], ["hld", "System design"], ["lld", "Low-level design"], ["mock", "Mocks and stories"]];
 const lane = (i: { kind: string; track: string }) => (i.kind === "review" ? "review" : i.track === "behavioral" ? "mock" : i.track);
@@ -41,6 +41,7 @@ export default function PlanPage() {
         <button disabled={!drop.length} onClick={() => act("/plan/drop", drop.map((x) => x.id))}>Drop {drop.length} items</button></details>}
       {p.later.length > 0 && <details open={!p.calendar.length}><summary>After {day(p.pace.end)}: the rest of your tracker, {p.later.length} more days to {day(p.later[p.later.length - 1].date)}</summary>
         <p className="dim">Everything that did not fit, then every remaining planned question. If you finish early, these move up on their own.</p><Cal days={p.later} today={p.today} /></details>}
+      {p.unplanned > 0 && <p className="warn">{p.unplanned} more items are too far away to schedule at your current hours.</p>}
       {p.dropped.length > 0 && <details><summary>{p.dropped.length} dropped items</summary><div className="picklist">{p.dropped.map((x) => <div key={x.id}><span className={`kind ${x.track}`}>{KIND[x.kind]}</span><Link href={href(x)}>{x.title}</Link><button onClick={() => act("/plan/restore", [x.id])}>Restore</button></div>)}</div>
         <button onClick={() => act("/plan/restore", p.dropped.map((x) => x.id))}>Restore all</button></details>}
     </>

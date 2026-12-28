@@ -93,7 +93,11 @@ function Board({ scope, id, data, onReset }: { scope: string; id: string; data: 
     return () => clearTimeout(t);
   }, [clean, path]);
   const skip = useRef(false);
-  useEffect(() => () => { if (!skip.current && latest.current !== saved.current) void call(path, "PUT", { data: JSON.parse(latest.current) }).catch(() => {}); }, [path]);
+  useEffect(() => { // Save the last edits when leaving the page or closing the tab.
+    const flush = () => { if (!skip.current && latest.current !== saved.current) void call(path, "PUT", { data: JSON.parse(latest.current) }, true).catch(() => {}); };
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, [path]);
 
   const add = useCallback((x: number, y: number) => setNodes((ns) => [...ns.map((n) => ({ ...n, selected: false })), { id: `note:${crypto.randomUUID()}`, type: "note", position: screenToFlowPosition({ x, y }), data: { text: "" }, selected: true }]), [setNodes, screenToFlowPosition]);
   const n = nodes.find((x) => x.selected), e = edges.find((x) => x.selected), q = n?.type === "q" ? (n.data as QData).q : undefined;
