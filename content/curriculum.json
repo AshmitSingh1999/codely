@@ -1,0 +1,45 @@
+{
+ "note": "Curated from common public lists plus judgement. No source gives a reliable ranking of the most-asked questions.",
+ "sources": [
+  "https://www.designgurus.io/answers/detail/common-system-design-interview-questions-for-senior-software-roles",
+  "https://www.tryexponent.com/blog/system-design-interview-guide",
+  "https://www.educative.io/blog/senior-software-engineer-system-design-interview-questions",
+  "https://dev.to/the_lazy_coder/most-frequently-asked-low-level-design-interview-questions-for-software-engineers-3p40",
+  "https://www.educative.io/blog/low-level-design-interview-questions-for-system-design-roles"
+ ],
+ "hld_block": [
+  ["answer-framework", "How to run a 45-minute design round"], ["estimation", "Back-of-envelope estimation"],
+  ["api-and-protocols", "API design: REST, gRPC, WebSocket, SSE"], ["load-balancing", "Load balancing and stateless scaling"],
+  ["caching", "Caching: placement, invalidation, stampedes"], ["databases", "Choosing storage: SQL, key-value, document, wide-column"],
+  ["indexing", "Indexes: B-tree, LSM, inverted, geospatial"], ["replication-sharding", "Replication, sharding and hot keys"],
+  ["consistency", "Consistency, CAP and transactions across services"], ["queues-streams", "Queues, streams and delivery guarantees"],
+  ["resilience", "Resilience: timeouts, retries, idempotency, backpressure"], ["observability", "Observability, rollout and cost"]
+ ],
+ "hld_design": [
+  ["url-shortener", "Design a URL shortener"], ["rate-limiter", "Design a distributed rate limiter"],
+  ["news-feed", "Design a news feed"], ["chat", "Design a chat system (WhatsApp)"],
+  ["notification-system", "Design a notification system"], ["ticket-booking", "Design ticket booking (Ticketmaster)"],
+  ["ride-hailing", "Design ride hailing (Uber)"], ["video-streaming", "Design video streaming (YouTube)"],
+  ["file-sync", "Design file storage and sync (Dropbox)"], ["typeahead", "Design search autocomplete"],
+  ["web-crawler", "Design a web crawler"], ["payment-system", "Design a payment system"],
+  ["job-scheduler", "Design a distributed job scheduler"], ["ad-click-aggregator", "Design an ad-click aggregator"],
+  ["llm-chat-service", "Design an LLM chat service"]
+ ],
+ "lld_lesson": [
+  ["solid", "SOLID and composition over inheritance"], ["creational-patterns", "Factory, Builder and Singleton"],
+  ["behavioural-patterns", "Strategy, Observer, State and Command"], ["structural-patterns", "Decorator, Adapter, Facade and Composite"],
+  ["concurrency", "Concurrency: locks, conditions, thread pools"], ["machine-coding-method", "How to run a machine-coding round"]
+ ],
+ "lld_problem": [
+  ["parking-lot", "Parking lot"], ["lru-cache-lld", "LRU cache with pluggable eviction"], ["rate-limiter-lld", "Rate limiter library"],
+  ["elevator", "Elevator system"], ["splitwise", "Splitwise: expense sharing"], ["vending-machine", "Vending machine"],
+  ["tic-tac-toe", "Tic-tac-toe, extensible board game"], ["movie-booking", "Movie booking with seat locks"],
+  ["logger", "Logging framework"], ["pub-sub", "In-memory pub/sub queue"], ["task-scheduler-lld", "Concurrent task scheduler"],
+  ["snake-ladder", "Snakes and ladders"]
+ ],
+ "story": [
+  ["impact", "Biggest impact you delivered"], ["conflict", "Disagreement with a peer or manager"], ["failure", "A failure and what changed after"],
+  ["ambiguity", "Leading through unclear requirements"], ["technical-decision", "A hard technical trade-off you owned"],
+  ["mentoring", "Growing another engineer"], ["incident", "Handling a production incident"], ["influence", "Influencing without authority"]
+ ]
+}

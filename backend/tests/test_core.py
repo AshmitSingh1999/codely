@@ -1,0 +1,74 @@
+from datetime import date, timedelta
+
+import pytest
+
+from app import db, importer, planner, reviews
+
+D1, END = planner.START, planner.END
+
+
+def test_import_is_idempotent_and_keeps_progress(con):
+    con.execute("UPDATE queue SET status='done' WHERE id=2")
+    before = db.one(con, "SELECT COUNT(*) n FROM queue")["n"]
+    importer.run(con, db.ROOT / "data" / "tracker.xlsx")
+    assert db.one(con, "SELECT COUNT(*) n FROM queue")["n"] == before
+    assert db.one(con, "SELECT status FROM queue WHERE id=2")["status"] == "done"
+    assert db.one(con, "SELECT COUNT(*) n FROM questions")["n"] == 753
+
+
+def test_tiers_and_picks(con):
+    assert {r["tier"]: r["n"] for r in db.rows(con, "SELECT tier,COUNT(*) n FROM patterns WHERE in_sheet=1 GROUP BY 1")} == {"A": 45, "B": 40, "C": 28}
+    assert db.one(con, "SELECT COUNT(*) n FROM picks k JOIN questions q ON q.id=k.question_id WHERE k.role='hard' AND q.difficulty!='Hard'")["n"] == 0
+
+
+def test_month_stays_inside_the_hour_budget(con):
+    f = planner.forecast(con, D1)
+    assert len(f["calendar"]) == 30
+    assert all(day["minutes"] <= 7 * 60 for day in f["calendar"])
+    assert [d["number"] for d in f["calendar"] if d["light"]] == [7, 14, 21, 28]
+    placed = [(i["kind"], i["ref"]) for d in f["calendar"] for i in d["items"] if i["kind"] not in ("review", "mock")]
+    assert len(placed) == len(set(placed))
+    total = db.one(con, "SELECT COUNT(*) n FROM queue WHERE status='todo'")["n"]
+    assert len(placed) + len(f["unfit"]) == total
+
+
+def test_phase_split(con):
+    cal = planner.forecast(con, D1)["calendar"]
+    dsa = lambda d: sum(i["minutes"] for i in d["items"] if i["track"] == "dsa")
+    assert dsa(cal[1]) > 4.5 * 60
+    assert dsa(cal[15]) <= 3 * 60 + 60
+
+
+def test_drops_are_only_proposed(con):
+    p = planner.drop_proposal(con, D1)
+    assert p and db.one(con, "SELECT COUNT(*) n FROM queue WHERE status='dropped'")["n"] == 0
+    dsa = [q for q in p if q["track"] == "dsa"]
+    assert [q["priority"] for q in dsa] == sorted((q["priority"] for q in dsa), reverse=True)
+    before = planner.forecast(con, D1)["unfit_minutes"]
+    planner.drop(con, [q["id"] for q in p])
+    assert planner.forecast(con, D1)["unfit_minutes"] <= max(60, before * 0.1)
+    planner.restore(con, [q["id"] for q in p])
+    assert db.one(con, "SELECT COUNT(*) n FROM queue WHERE status='dropped'")["n"] == 0
+
+
+def test_replanning_moves_unfinished_work_forward(con):
+    first = planner.check_in(con, D1, 7)["items"]
+    planner.complete(con, first[0]["kind"], first[0]["ref"], D1)
+    nxt = planner.check_in(con, D1 + timedelta(days=1), 3)
+    assert nxt["items"][0]["ref"] == first[1]["ref"]
+    assert sum(i["minutes"] for i in nxt["items"]) <= 180
+    again = planner.check_in(con, D1, 2)["items"]
+    assert again[0]["done"] == 1 and sum(i["minutes"] for i in again) <= 120
+
+
+def test_due_reviews_come_first(con):
+    reviews.record(con, "two-sum", "Easy", "failed", 30, D1, END)
+    items = planner.check_in(con, D1 + timedelta(days=1), 7)["items"]
+    assert (items[0]["kind"], items[0]["ref"]) == ("review", "two-sum")
+
+
+@pytest.mark.parametrize("prev,outcome,mins,want", [
+    (None, "cold", 20, 3), (None, "hint", 20, 3), (None, "failed", 20, 1), (3, "cold", 20, 8), (3, "cold", 50, 4),
+    (3, "hint", 20, 3), (8, "failed", 20, 1), (8, "cold", 20, 14), (1, "cold", 20, 2)])
+def test_intervals(prev, outcome, mins, want):
+    assert reviews.next_interval(prev, outcome, mins, "Medium", D1, END) == want
