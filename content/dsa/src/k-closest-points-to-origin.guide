@@ -1,0 +1,101 @@
+=== meta
+{"entry": "kClosest", "sample": [[[3, 3], [1, -2], [5, 0], [-1, 1], [0, 4], [2, 2]], 3], "compare": "sorted"}
+=== summary
+Given points in the plane, return the k that lie nearest to (0, 0), in any order. The input is chosen so that the set of k points is unique.
+=== spot
+"The k smallest by some score, in any order" means you need a selection, not a full ranking. A heap that never grows past k holds exactly the current candidates.
+=== hints
+- To decide which of two points is nearer, do you need the actual distance, or would something cheaper give the same order?
+- You only care about the best k. While scanning, a new point matters only if it beats the worst point you are keeping. Which structure shows you that worst point immediately?
+- Keep a heap of at most k points with the farthest on top, scored by x² + y². Add each point, and whenever there are more than k, remove the top. What remains at the end is the answer.
+=== mistakes
+- Taking square roots. It is slower, brings in rounding, and does not change the order.
+- Using a min-heap of size k. Removing its top throws away the nearest point instead of the farthest.
+- Forgetting to negate in Python, where `heapq` only provides a min-heap.
+=== followups
+- Average O(n): quickselect on the squared distance, at the price of reordering the input.
+- Points arrive as a stream: the heap of size k works unchanged and can answer at any time.
+- Nearest to an arbitrary point, with many queries on the same set: build a k-d tree or a grid index.
+- k values closest to x in a sorted array (LC 658): the order allows binary search instead of a heap.
+=== cases
+[[[1, 3], [-2, 2]], 1] => [[-2, 2]]
+[[[3, 3], [5, -1], [-2, 4]], 2] => [[3, 3], [-2, 4]]
+[[[0, 0]], 1] => [[0, 0]]
+[[[1, 0], [0, 1], [5, 5]], 2] => [[1, 0], [0, 1]]
+[[[2, 2], [2, 2], [9, 9]], 2] => [[2, 2], [2, 2]]
+[[[10000, 10000], [-10000, 9999]], 1] => [[-10000, 9999]]
+=== gen
+```python
+def gen(rng):
+    while True:
+        points = [[rng.randint(-8, 8), rng.randint(-8, 8)] for _ in range(rng.randint(1, 12))]
+        k = rng.randint(1, len(points))
+        dist = sorted(x * x + y * y for x, y in points)
+        if k == len(points) or dist[k - 1] < dist[k]:
+            return [points, k]
+```
+=== approach | Brute force: sort by distance | O(n log n) | O(n)
+Compute every squared distance, sort, and take the first k. Correct and short, but it also orders all the points that are not returned.
+```python
+def kClosest(points, k):
+    scored = []  #@a
+    for x, y in points:  #@b
+        scored.append((x * x + y * y, x, y))  #@c
+    scored.sort()  #@d
+    result = []  #@e
+    for i in range(k):  #@f
+        result.append([scored[i][1], scored[i][2]])  #@g
+    return result  #@h
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> kClosest(vector<vector<int>>& points, int k) {
+        vector<tuple<int, int, int>> scored;  //@a
+        for (auto& p : points)  //@b
+            scored.push_back({p[0] * p[0] + p[1] * p[1], p[0], p[1]});  //@c
+        sort(scored.begin(), scored.end());  //@d
+        vector<vector<int>> result;  //@e
+        for (int i = 0; i < k; i++)  //@f
+            result.push_back({get<1>(scored[i]), get<2>(scored[i])});  //@g
+        return result;  //@h
+    }
+};
+```
+=== approach | Max-heap of size k | O(n log k) | O(k)
+Keep the k nearest points so far with the farthest of them on top. A point that gets pushed out has k nearer points, so it can never return. In Python the distance is stored negated to turn the min-heap into a max-heap.
+```python
+def kClosest(points, k):
+    heap = []  #@a
+    for x, y in points:  #@b
+        dist = x * x + y * y  #@c
+        heappush(heap, (-dist, x, y))  #@d
+        if len(heap) > k:  #@e
+            heappop(heap)  #@f
+    result = []  #@g
+    while heap:  #@h
+        _, x, y = heappop(heap)  #@i
+        result.append([x, y])  #@j
+    return result  #@k
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> kClosest(vector<vector<int>>& points, int k) {
+        priority_queue<tuple<int, int, int>> heap;  //@a
+        for (auto& p : points) {  //@b
+            int dist = p[0] * p[0] + p[1] * p[1];  //@c
+            heap.push({dist, p[0], p[1]});  //@d
+            if ((int)heap.size() > k)  //@e
+                heap.pop();  //@f
+        }
+        vector<vector<int>> result;  //@g
+        while (!heap.empty()) {  //@h
+            auto [dist, x, y] = heap.top();  //@i
+            heap.pop();  //@i
+            result.push_back({x, y});  //@j
+        }
+        return result;  //@k
+    }
+};
+```

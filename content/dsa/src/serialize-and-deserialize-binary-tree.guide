@@ -1,0 +1,219 @@
+=== meta
+{"entry": "run", "cpp_entry": "Driver::run", "sample": [[5, null, -2, 7]], "types": ["tree"], "ret": "tree"}
+=== summary
+Design a pair of functions: one turns a binary tree into a string, the other rebuilds exactly the same tree from that string. The text format is up to you. Values can repeat and can be negative.
+=== spot
+You must save a structure and restore it, so the output has to capture shape as well as values. A single walk that also writes a marker for every missing child holds enough information, and reading it back in the same order repeats the walk.
+=== hints
+- Write only the values in preorder. Can you find two different trees that give the same text? What information is lost?
+- Write a special marker wherever a child is missing. Then one walk describes exactly one tree, and the reader always knows whether a subtree is present or empty.
+- To write, record the node, then its left subtree, then its right subtree, with a marker for "nothing here". To read, take the next token: a marker means an empty subtree; otherwise create the node, read its left subtree, then its right one, continuing in the same token stream.
+=== mistakes
+- Leaving out the markers and relying on preorder plus inorder. That fails as soon as values repeat.
+- Joining values without a separator. Then 1 followed by 23 looks the same as 12 followed by 3.
+- Assuming one character per value, which breaks for negative and multi-digit numbers.
+- Restarting from the front of the tokens in each recursive call. All calls must share one reading position.
+=== followups
+- The tree is a search tree (LC 449): preorder values alone are enough, because value bounds show where each subtree ends.
+- Nodes with any number of children (LC 428): write the child count after each value.
+- A very deep tree can overflow the call stack: use the level-order version or an explicit stack.
+- Make it compact: store shape as bits and values in a fixed-width or variable-length binary form.
+=== cases
+[[1, 2, 3, null, null, 4, 5]] => [1, 2, 3, null, null, 4, 5]
+[[]] => []
+[[-12]] => [-12]
+[[1, 1, null, 1, null, 1]] => [1, 1, null, 1, null, 1]
+[[3, null, 3, null, 3]] => [3, null, 3, null, 3]
+[[10, -200, 1000, null, 7, null, 0]] => [10, -200, 1000, null, 7, null, 0]
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(0, 11)
+    if n == 0:
+        return [[]]
+    vals = [rng.choice([rng.randint(-3, 3), rng.randint(-1000, 1000)]) for _ in range(n)]
+    tree, i, waiting = [vals[0]], 1, 1
+    while i < n:
+        for side in range(2):
+            forced = waiting == 1 and side == 1
+            if i < n and (forced or rng.random() < 0.6):
+                tree.append(vals[i])
+                i += 1
+                waiting += 1
+            else:
+                tree.append(None)
+        waiting -= 1
+    while tree[-1] is None:
+        tree.pop()
+    return [tree]
+```
+=== driver
+```python
+def run(root):
+    data = Codec().serialize(root)
+    if not isinstance(data, str):
+        raise TypeError("serialize must return a string")
+    return Codec().deserialize(data)
+```
+```cpp
+class Driver {
+public:
+    TreeNode* run(TreeNode* root) {
+        Codec writer, reader;
+        string data = writer.serialize(root);
+        return reader.deserialize(data);
+    }
+};
+```
+=== approach | Level order with a queue | O(n) | O(n)
+There is no slower version worth learning here, so this is a different valid approach first. Write the tree level by level, with `#` for each missing child. The reader keeps a queue of nodes whose children have not been read yet and takes two tokens for each. It needs no recursion, but the reader is longer.
+```python
+class Codec:
+    def serialize(self, root):
+        tokens = []  #@a
+        queue = deque([root])  #@b
+        while queue:  #@c
+            node = queue.popleft()  #@d
+            if node is None:  #@e
+                tokens.append("#")  #@f
+                continue  #@g
+            tokens.append(str(node.val))  #@h
+            queue.append(node.left)  #@i
+            queue.append(node.right)  #@j
+        return ",".join(tokens)  #@k
+
+    def deserialize(self, data):
+        tokens = deque(data.split(","))  #@l
+        first = tokens.popleft()  #@m
+        if first == "#":  #@n
+            return None  #@o
+        root = TreeNode(int(first))  #@p
+        queue = deque([root])  #@q
+        while queue:  #@r
+            node = queue.popleft()  #@s
+            left = tokens.popleft()  #@t
+            if left != "#":  #@u
+                node.left = TreeNode(int(left))  #@v
+                queue.append(node.left)  #@w
+            right = tokens.popleft()  #@x
+            if right != "#":  #@y
+                node.right = TreeNode(int(right))  #@z
+                queue.append(node.right)  #@aa
+        return root  #@ab
+```
+```cpp
+class Codec {
+    string nextToken(stringstream& tokens) {
+        string token;
+        getline(tokens, token, ',');
+        return token;
+    }
+public:
+    string serialize(TreeNode* root) {
+        string text;  //@a
+        queue<TreeNode*> waiting;  //@b
+        waiting.push(root);  //@b
+        while (!waiting.empty()) {  //@c
+            TreeNode* node = waiting.front();  //@d
+            waiting.pop();  //@d
+            if (node == nullptr) {  //@e
+                text += "#,";  //@f
+                continue;  //@g
+            }
+            text += to_string(node->val) + ",";  //@h
+            waiting.push(node->left);  //@i
+            waiting.push(node->right);  //@j
+        }
+        return text;  //@k
+    }
+    TreeNode* deserialize(string data) {
+        stringstream tokens(data);  //@l
+        string first = nextToken(tokens);  //@m
+        if (first == "#")  //@n
+            return nullptr;  //@o
+        TreeNode* root = new TreeNode(stoi(first));  //@p
+        queue<TreeNode*> waiting;  //@q
+        waiting.push(root);  //@q
+        while (!waiting.empty()) {  //@r
+            TreeNode* node = waiting.front();  //@s
+            waiting.pop();  //@s
+            string left = nextToken(tokens);  //@t
+            if (left != "#") {  //@u
+                node->left = new TreeNode(stoi(left));  //@v
+                waiting.push(node->left);  //@w
+            }
+            string right = nextToken(tokens);  //@x
+            if (right != "#") {  //@y
+                node->right = new TreeNode(stoi(right));  //@z
+                waiting.push(node->right);  //@aa
+            }
+        }
+        return root;  //@ab
+    }
+};
+```
+=== approach | Preorder with markers for missing children | O(n) | O(n)
+Same cost, but writer and reader become short mirror images of each other. The reader never needs to know where a subtree ends: the markers make each recursive call stop by itself, leaving the tokens at the start of the next subtree.
+```python
+class Codec:
+    def serialize(self, root):
+        tokens = []  #@a
+
+        def write(node):  #@b
+            if node is None:  #@c
+                tokens.append("#")  #@d
+                return  #@e
+            tokens.append(str(node.val))  #@f
+            write(node.left)  #@g
+            write(node.right)  #@h
+
+        write(root)  #@i
+        return ",".join(tokens)  #@j
+
+    def deserialize(self, data):
+        tokens = deque(data.split(","))  #@k
+
+        def read():  #@l
+            token = tokens.popleft()  #@m
+            if token == "#":  #@n
+                return None  #@o
+            node = TreeNode(int(token))  #@p
+            node.left = read()  #@q
+            node.right = read()  #@r
+            return node  #@s
+
+        return read()  #@t
+```
+```cpp
+class Codec {
+    void write(TreeNode* node, string& text) {  //@b
+        if (node == nullptr) {  //@c
+            text += "#,";  //@d
+            return;  //@e
+        }
+        text += to_string(node->val) + ",";  //@f
+        write(node->left, text);  //@g
+        write(node->right, text);  //@h
+    }
+    TreeNode* read(stringstream& tokens) {  //@l
+        string token;  //@m
+        getline(tokens, token, ',');  //@m
+        if (token == "#")  //@n
+            return nullptr;  //@o
+        TreeNode* node = new TreeNode(stoi(token));  //@p
+        node->left = read(tokens);  //@q
+        node->right = read(tokens);  //@r
+        return node;  //@s
+    }
+public:
+    string serialize(TreeNode* root) {
+        string text;  //@a
+        write(root, text);  //@i
+        return text;  //@j
+    }
+    TreeNode* deserialize(string data) {
+        stringstream tokens(data);  //@k
+        return read(tokens);  //@t
+    }
+};
+```

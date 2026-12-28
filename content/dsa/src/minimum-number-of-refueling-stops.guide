@@ -1,0 +1,113 @@
+=== meta
+{"entry": "minRefuelStops", "sample": [120, 25, [[10, 30], [20, 10], [45, 60], [50, 15], [80, 20]]], "view": {"reach": ["stops"]}}
+=== summary
+A car drives along a line to a target and burns one unit of fuel per unit of distance. Stations at known positions each hold a fixed amount of fuel, and the tank has no limit. Return the fewest stops needed to arrive, or -1 if it is impossible. Arriving at a station or at the target with exactly zero fuel is fine.
+=== spot
+You want the fewest picks, and each pick should bring as much as possible, but only among options already within reach. "Best option among those unlocked so far" is a greedy algorithm with a max-heap.
+=== hints
+- Forget where you stop. With a given total amount of fuel, how far can you get, and which stations have you driven past by then?
+- Passing a station gives you the right to use its fuel later. Pretend you decide only when the tank runs dry: which of the passed stations would you wish you had stopped at?
+- Keep the farthest reachable position. Add the fuel of every station up to that position to a max-heap. While the target is out of reach, take the largest amount from the heap, extend the reach and count one stop. If the heap is empty and the target is still too far, the answer is -1.
+=== mistakes
+- Stopping at every station, or at the last one before running dry. Neither gives the fewest stops.
+- Choosing the biggest station overall, even if it is not reachable yet.
+- Forgetting the stretch after the last station: the loop must run until the target is reached, not until the stations are used up.
+- Overflow in C++: the total fuel can exceed the range of a 32-bit int.
+=== followups
+- Fewest jumps to the end of an array (LC 45): the same idea of extending the reach, with no heap needed.
+- Bricks and ladders (LC 1642): also a decision made afterwards, with a heap of the climbs so far.
+- The tank has a maximum size: fuel can no longer be collected afterwards without limit, so this greedy fails.
+- Return which stations were used: store the index together with the fuel in the heap.
+=== cases
+[1, 1, []] => 0
+[100, 1, [[10, 100]]] => -1
+[100, 10, [[10, 60], [20, 30], [30, 30], [60, 40]]] => 2
+[120, 25, [[10, 30], [20, 10], [45, 60], [50, 15], [80, 20]]] => 3
+[50, 10, [[10, 20], [30, 5]]] => -1
+[1000000000, 1000000000, [[5, 1000000000]]] => 0
+[1000000000, 999999999, [[7, 1000000000], [9, 1000000000]]] => 1
+=== gen
+```python
+def gen(rng):
+    target = rng.randint(2, 60)
+    spots = sorted(rng.sample(range(1, target), rng.randint(0, min(9, target - 1))))
+    return [target, rng.randint(1, 25), [[p, rng.randint(1, 20)] for p in spots]]
+```
+=== approach | Farthest reach for each number of stops | O(n²) | O(n)
+Let `reach[s]` be the farthest position possible with s stops among the stations seen so far. For each station, any `reach[s]` that gets there can be extended to `reach[s + 1]`. Go through s downwards so that one station is not used twice. For n = 500 this passes, but it computes the best reach for every number of stops.
+```python
+def minRefuelStops(target, startFuel, stations):
+    reach = [0] * (len(stations) + 1)  #@a
+    reach[0] = startFuel  #@b
+    for i in range(len(stations)):  #@c
+        position, fuel = stations[i]  #@d
+        for stops in range(i, -1, -1):  #@e
+            if reach[stops] >= position:  #@f
+                reach[stops + 1] = max(reach[stops + 1], reach[stops] + fuel)  #@g
+    for stops in range(len(reach)):  #@h
+        if reach[stops] >= target:  #@i
+            return stops  #@j
+    return -1  #@k
+```
+```cpp
+class Solution {
+public:
+    int minRefuelStops(int target, int startFuel, vector<vector<int>>& stations) {
+        vector<long long> reach(stations.size() + 1, 0);  //@a
+        reach[0] = startFuel;  //@b
+        for (int i = 0; i < (int)stations.size(); i++) {  //@c
+            int position = stations[i][0], fuel = stations[i][1];  //@d
+            for (int stops = i; stops >= 0; stops--) {  //@e
+                if (reach[stops] >= position)  //@f
+                    reach[stops + 1] = max(reach[stops + 1], reach[stops] + fuel);  //@g
+            }
+        }
+        for (int stops = 0; stops < (int)reach.size(); stops++) {  //@h
+            if (reach[stops] >= target)  //@i
+                return stops;  //@j
+        }
+        return -1;  //@k
+    }
+};
+```
+=== approach | Greedy with a heap of passed stations | O(n log n) | O(n)
+Drive as far as the fuel allows and remember every station you pass. When you are stuck, refuel in hindsight at the best of them. Taking the largest amount reaches at least as far as any other choice with the same number of stops, so it never costs an extra one.
+```python
+def minRefuelStops(target, startFuel, stations):
+    passed = []  #@a
+    farthest = startFuel  #@b
+    count = 0  #@c
+    i = 0  #@d
+    while farthest < target:  #@e
+        while i < len(stations) and stations[i][0] <= farthest:  #@f
+            heappush(passed, -stations[i][1])  #@g
+            i += 1  #@h
+        if not passed:  #@i
+            return -1  #@j
+        farthest += -heappop(passed)  #@k
+        count += 1  #@l
+    return count  #@m
+```
+```cpp
+class Solution {
+public:
+    int minRefuelStops(int target, int startFuel, vector<vector<int>>& stations) {
+        priority_queue<int> passed;  //@a
+        long long farthest = startFuel;  //@b
+        int count = 0;  //@c
+        size_t i = 0;  //@d
+        while (farthest < target) {  //@e
+            while (i < stations.size() && stations[i][0] <= farthest) {  //@f
+                passed.push(stations[i][1]);  //@g
+                i++;  //@h
+            }
+            if (passed.empty())  //@i
+                return -1;  //@j
+            farthest += passed.top();  //@k
+            passed.pop();  //@k
+            count++;  //@l
+        }
+        return count;  //@m
+    }
+};
+```

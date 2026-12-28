@@ -65,6 +65,14 @@ function Tree({ root, marks }: { root: TNode; marks: Record<number, string[]> })
   );
 }
 
+/** Trees held directly, in a list or queue, or in an object's fields. */
+const treesIn = (v: Json): (TNode | null)[] => {
+  if (Array.isArray(v)) return v.flatMap(treesIn);
+  const t = tag(v), o = v as Tagged;
+  if (t === "tree") return [o.root as unknown as TNode | null];
+  if (t === "tuple" || t === "deque") return (o.v as Json[]).flatMap(treesIn);
+  return t === "obj" ? (o.v as [string, Json][]).flatMap(([, x]) => treesIn(x)) : [];
+};
 const ids = (n: TNode | null, out: number[] = []): number[] => { if (n) { out.push(n[0]); ids(n[2], out); ids(n[3], out); } return out; };
 
 function Links({ vars }: { vars: [string, LinkVal][] }) {
@@ -136,7 +144,7 @@ function State({ steps, i, view }: { steps: Step[]; i: number; view: Guide["view
   const entries = Object.entries(s.v);
   const links = entries.filter(([, v]) => tag(v) === "link") as unknown as [string, LinkVal][];
   const trees = entries.filter(([, v]) => tag(v) === "tree").map(([k, v]) => [k, (v as Tagged).root as unknown as TNode | null] as const);
-  const outer = callers.flatMap((c) => Object.values(c.v)).filter((v) => tag(v) === "tree").map((v) => (v as Tagged).root as unknown as TNode | null);
+  const outer = [...callers, s].flatMap((c) => Object.values(c.v)).flatMap(treesIn);
   const drawn: TNode[] = [], covered = new Set<number>(), marks: Record<number, string[]> = {};
   for (const t of [...trees.map((x) => x[1]), ...outer].filter((t): t is TNode => !!t).sort((a, b) => ids(b).length - ids(a).length)) {
     if (!covered.has(t[0])) { drawn.push(t); ids(t).forEach((n) => covered.add(n)); }

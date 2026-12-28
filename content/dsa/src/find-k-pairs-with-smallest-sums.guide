@@ -1,0 +1,111 @@
+=== meta
+{"entry": "kSmallestPairs", "sample": [[1, 4, 9], [2, 3, 8], 5], "view": {"nums1": ["i"], "nums2": ["j"]}}
+=== summary
+Two sorted arrays are given. A pair takes one element from each. Return k pairs with the smallest sums; when sums are equal, any choice between them is fine. There are at least k pairs in total.
+=== spot
+Fix an element of the first array: its pairs, read along the second array, form a list sorted by sum. Taking the k smallest from many sorted lists is a k-way merge, which means a heap with one candidate per list.
+=== hints
+- Which pair has the smallest sum of all? After you take it, which pairs could possibly be second?
+- Think of one row per element of the first array, holding its sums with the second array. Every row is sorted, so only the first unused pair of each row can be next.
+- Put the first pair of each row into a min-heap ordered by sum; more than k rows are never needed. Repeat k times: take the smallest pair out, add it to the answer, and put the next pair of the same row in.
+=== mistakes
+- Moving one pointer in each array as in a merge. After (0, 0), both (0, 1) and (1, 0) are candidates, and the one not taken is still needed later.
+- Pushing both neighbours (i + 1, j) and (i, j + 1) without a visited set. The same pair then enters the heap twice.
+- Building all pairs first. With 10⁵ elements in each array that is 10¹⁰ pairs.
+=== followups
+- k-th smallest value in a matrix with sorted rows and columns (LC 378): the same merge, or a binary search on the value.
+- Only the k-th smallest sum, for a very large k: binary search on the sum and count pairs with two pointers, independent of k.
+- k smallest sums with one element from each of many rows (LC 1439): merge the rows two at a time and keep only k sums.
+=== cases
+[[1, 7, 11], [2, 4, 6], 3] => [[1, 2], [1, 4], [1, 6]]
+[[1, 1, 2], [1, 2, 3], 2] => [[1, 1], [1, 1]]
+[[5], [-3], 1] => [[5, -3]]
+[[1, 2], [3], 2] => [[1, 3], [2, 3]]
+[[-10, -4, 0], [-1, 6], 6] => [[-10, -1], [-4, -1], [-10, 6], [0, -1], [-4, 6], [0, 6]]
+[[1000000000], [1000000000], 1] => [[1000000000, 1000000000]]
+=== gen
+```python
+def gen(rng):
+    a = sorted(rng.randint(-8, 12) for _ in range(rng.randint(1, 7)))
+    b = sorted(rng.randint(-8, 12) for _ in range(rng.randint(1, 7)))
+    return [a, b, rng.randint(1, len(a) * len(b))]
+```
+=== check
+```python
+def check(args, got, want):
+    nums1, nums2, k = args
+    if not isinstance(got, list) or len(got) != k:
+        return False
+    for pair in got:
+        if not isinstance(pair, list) or len(pair) != 2:
+            return False
+        if got.count(pair) > nums1.count(pair[0]) * nums2.count(pair[1]):
+            return False
+    best = sorted(a + b for a in nums1 for b in nums2)[:k]
+    return sorted(a + b for a, b in got) == best
+```
+=== approach | Brute force: build and sort all pairs | O(m · n · log(m · n)) | O(m · n)
+Create every pair with its sum, sort, and keep the first k. It ignores that both arrays are already sorted. Here m and n are the lengths of the two arrays.
+```python
+def kSmallestPairs(nums1, nums2, k):
+    pairs = []  #@a
+    for a in nums1:  #@b
+        for b in nums2:  #@c
+            pairs.append((a + b, a, b))  #@d
+    pairs.sort()  #@e
+    result = []  #@f
+    for index in range(k):  #@g
+        result.append([pairs[index][1], pairs[index][2]])  #@h
+    return result  #@i
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> kSmallestPairs(vector<int>& nums1, vector<int>& nums2, int k) {
+        vector<tuple<int, int, int>> pairs;  //@a
+        for (int a : nums1)  //@b
+            for (int b : nums2)  //@c
+                pairs.push_back({a + b, a, b});  //@d
+        sort(pairs.begin(), pairs.end());  //@e
+        vector<vector<int>> result;  //@f
+        for (int index = 0; index < k; index++)  //@g
+            result.push_back({get<1>(pairs[index]), get<2>(pairs[index])});  //@h
+        return result;  //@i
+    }
+};
+```
+=== approach | Merge the sorted rows with a heap | O(k log min(k, m)) | O(min(k, m))
+The heap holds the next unused pair of each row, so its top is the smallest pair not yet taken. Removing a pair exposes exactly one new candidate, its right neighbour in the same row, so no pair can enter twice. The answer list is not counted as extra space.
+```python
+def kSmallestPairs(nums1, nums2, k):
+    heap = []  #@a
+    for i in range(min(k, len(nums1))):  #@b
+        heappush(heap, (nums1[i] + nums2[0], i, 0))  #@c
+    result = []  #@d
+    while heap and len(result) < k:  #@e
+        total, i, j = heappop(heap)  #@f
+        result.append([nums1[i], nums2[j]])  #@g
+        if j + 1 < len(nums2):  #@h
+            heappush(heap, (nums1[i] + nums2[j + 1], i, j + 1))  #@i
+    return result  #@j
+```
+```cpp
+class Solution {
+public:
+    vector<vector<int>> kSmallestPairs(vector<int>& nums1, vector<int>& nums2, int k) {
+        using Entry = tuple<int, int, int>;
+        priority_queue<Entry, vector<Entry>, greater<Entry>> heap;  //@a
+        for (int i = 0; i < min(k, (int)nums1.size()); i++)  //@b
+            heap.push({nums1[i] + nums2[0], i, 0});  //@c
+        vector<vector<int>> result;  //@d
+        while (!heap.empty() && (int)result.size() < k) {  //@e
+            auto [total, i, j] = heap.top();  //@f
+            heap.pop();  //@f
+            result.push_back({nums1[i], nums2[j]});  //@g
+            if (j + 1 < (int)nums2.size())  //@h
+                heap.push({nums1[i] + nums2[j + 1], i, j + 1});  //@i
+        }
+        return result;  //@j
+    }
+};
+```

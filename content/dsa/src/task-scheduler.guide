@@ -1,0 +1,118 @@
+=== meta
+{"entry": "leastInterval", "sample": [["A", "B", "A", "C", "B", "A", "B"], 2]}
+=== summary
+Each task takes one time slot and is named by a letter. Between two runs of the same letter at least n other slots must pass, filled with other tasks or left idle. You choose the order. Return the smallest number of slots that finishes everything.
+=== spot
+Only the number of copies of each letter matters, because the order is free. The letter with the most copies is the bottleneck. "Always run the most frequent task that is ready" is a greedy choice for a heap, and since only the length is asked for, counting is enough.
+=== hints
+- Take the letter that occurs most often. How many slots does it need on its own, including the forced gaps between its copies?
+- Those gaps are free space for all other tasks. Idle time appears only if there are too few other tasks to fill them. What happens at the end if several letters share the highest count?
+- Let `most` be the highest count and `ties` the number of letters that have it. The bottleneck needs `most - 1` blocks of `n + 1` slots, plus one final slot per tied letter. If the tasks do not fit into that frame, no idling is needed and the length is simply the number of tasks. The answer is the larger of the two.
+=== mistakes
+- Returning the frame formula alone. With many different letters it is smaller than the number of tasks.
+- Forgetting the tied letters, which each need a place after the last full block.
+- Reading n as the distance between two equal tasks. It is the number of slots in between, so a block has n + 1 slots.
+- In the simulation, letting a task run again one slot early or late. A task run at time t is ready again at t + n + 1.
+=== followups
+- Return an actual schedule: use the heap simulation and record which letter runs in each slot.
+- The order of the tasks is fixed (LC 2365): no greedy choice left; remember the last day of each type in a map.
+- Rearrange a string so that equal letters are at least k apart (LC 358): the same simulation, but idling means failure.
+- Tasks with different lengths or dependencies: the counting argument breaks. It becomes a real scheduling problem, where priority rules are only approximations in general.
+=== cases
+[["A", "A", "A", "B", "B", "B"], 2] => 8
+[["A", "C", "A", "B", "D", "B"], 1] => 6
+[["A", "A", "A", "B", "B", "B"], 3] => 10
+[["A", "A", "A"], 0] => 3
+[["Z"], 5] => 1
+[["A", "A", "B", "B", "C", "C", "D", "D"], 2] => 8
+=== gen
+```python
+def gen(rng):
+    letters = "ABCDEF"[:rng.randint(1, 6)]
+    return [[rng.choice(letters) for _ in range(rng.randint(1, 14))], rng.randint(0, 5)]
+```
+=== approach | Simulate with a heap and a cooling queue | O(slots used) | O(1)
+In every slot, run the ready task with the most copies left. A task that was just run waits in a queue until its cooldown ends. This is a different valid approach rather than a naive one: it is slower because it walks through idle slots, but it can also produce the schedule. With at most 26 letters, the heap and queue have constant size.
+```python
+def leastInterval(tasks, n):
+    counts = {}  #@a
+    for task in tasks:  #@b
+        counts[task] = counts.get(task, 0) + 1  #@c
+    heap = [-count for count in counts.values()]  #@d
+    heapify(heap)  #@e
+    cooling = deque()  #@f
+    time = 0  #@g
+    while heap or cooling:  #@h
+        time += 1  #@i
+        if cooling and cooling[0][0] == time:  #@j
+            heappush(heap, -cooling.popleft()[1])  #@k
+        if heap:  #@l
+            left = -heappop(heap) - 1  #@m
+            if left > 0:  #@n
+                cooling.append((time + n + 1, left))  #@o
+    return time  #@p
+```
+```cpp
+class Solution {
+public:
+    int leastInterval(vector<char>& tasks, int n) {
+        unordered_map<char, int> counts;  //@a
+        for (char task : tasks)  //@b
+            counts[task]++;  //@c
+        priority_queue<int> heap;  //@d
+        for (auto& [task, count] : counts)  //@d
+            heap.push(count);  //@d,e
+        queue<pair<int, int>> cooling;  //@f
+        int time = 0;  //@g
+        while (!heap.empty() || !cooling.empty()) {  //@h
+            time++;  //@i
+            if (!cooling.empty() && cooling.front().first == time) {  //@j
+                heap.push(cooling.front().second);  //@k
+                cooling.pop();  //@k
+            }
+            if (!heap.empty()) {  //@l
+                int left = heap.top() - 1;  //@m
+                heap.pop();  //@m
+                if (left > 0)  //@n
+                    cooling.push({time + n + 1, left});  //@o
+            }
+        }
+        return time;  //@p
+    }
+};
+```
+=== approach | Count the frame around the most frequent task | O(tasks) | O(1)
+The most frequent letter fixes a frame of blocks, each n + 1 slots long. The other tasks fill the holes in that frame. If they overflow it, blocks can simply be made longer without breaking any cooldown, so nothing is idle. The map holds at most 26 letters.
+```python
+def leastInterval(tasks, n):
+    counts = {}  #@a
+    for task in tasks:  #@b
+        counts[task] = counts.get(task, 0) + 1  #@c
+    most = max(counts.values())  #@d
+    ties = 0  #@e
+    for count in counts.values():  #@f
+        if count == most:  #@g
+            ties += 1  #@h
+    frame = (most - 1) * (n + 1) + ties  #@i
+    return max(len(tasks), frame)  #@j
+```
+```cpp
+class Solution {
+public:
+    int leastInterval(vector<char>& tasks, int n) {
+        unordered_map<char, int> counts;  //@a
+        for (char task : tasks)  //@b
+            counts[task]++;  //@c
+        int most = 0;  //@d
+        for (auto& [task, count] : counts)  //@d
+            most = max(most, count);  //@d
+        int ties = 0;  //@e
+        for (auto& [task, count] : counts) {  //@f
+            if (count == most)  //@g
+                ties++;  //@h
+        }
+        int frame = (most - 1) * (n + 1) + ties;  //@i
+        return max((int)tasks.size(), frame);  //@j
+    }
+};
+```

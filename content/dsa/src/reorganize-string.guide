@@ -1,0 +1,143 @@
+=== meta
+{"entry": "reorganizeString", "sample": ["abbcbab"], "view": {"slots": ["i"]}}
+=== summary
+Rearrange the letters of a string so that no two neighbours are equal, and return any such arrangement. If there is none, return the empty string.
+=== spot
+Equal items must be kept apart and the order is free, so only the letter counts matter. The most frequent letter decides whether a solution exists, and handling it first is the greedy choice.
+=== hints
+- Suppose one letter appears very often. In a string of length n, how many places can it take without touching itself?
+- If no letter exceeds that limit, a solution always exists. The danger is leaving copies of the most frequent letter for the end, so deal with that letter first.
+- Count the letters and return empty if the highest count is more than half of the length, rounded up. Otherwise fill the positions 0, 2, 4, ... beginning with the most frequent letter, then continue with the other letters. When the even positions run out, go on with 1, 3, 5, ...
+=== mistakes
+- Using n / 2 rounded down as the limit. For odd lengths a letter may take one more place, as in "aba".
+- Filling the even positions in arbitrary letter order. If the most frequent letter is split between the end and the start, its copies can end up next to each other.
+- In the heap version, pushing the letter you just used back immediately. It may be picked again in the next step.
+=== followups
+- Equal letters must be at least k apart (LC 358): heap plus a queue of cooling letters; the two-position trick no longer works directly.
+- The same with numbers (LC 1054, Distant Barcodes), where a solution is guaranteed.
+- Return the alphabetically smallest arrangement: at each position take the smallest letter that differs from the previous one and still leaves a solvable rest.
+=== cases
+["aab"] => "aba"
+["aaab"] => ""
+["z"] => "z"
+["zz"] => ""
+["aabb"] => "abab"
+["aaabbc"] => "ababac"
+=== gen
+```python
+def gen(rng):
+    letters = "abcde"[:rng.randint(1, 5)]
+    s = [rng.choice(letters) for _ in range(rng.randint(1, 12))]
+    if rng.random() < 0.4:
+        s = [rng.choice(["a", c]) for c in s]
+    return ["".join(s)]
+```
+=== check
+```python
+def check(args, got, want):
+    s = args[0]
+    if not isinstance(got, str):
+        return False
+    possible = max(s.count(c) for c in s) <= (len(s) + 1) // 2
+    if not possible:
+        return got == ""
+    return sorted(got) == sorted(s) and all(a != b for a, b in zip(got, got[1:]))
+```
+=== approach | Max-heap, holding back the last letter | O(n log m) for m distinct letters | O(n)
+Trying permutations is hopeless, so this is a different valid approach rather than a naive one. Always append the letter with the most copies left, but keep it out of the heap for one step so that it cannot be chosen twice in a row. If copies are still held back when the heap is empty, there is no solution.
+```python
+def reorganizeString(s):
+    counts = {}  #@a
+    for ch in s:  #@b
+        counts[ch] = counts.get(ch, 0) + 1  #@c
+    heap = []  #@d
+    for ch, count in counts.items():  #@e
+        heappush(heap, (-count, ch))  #@f
+    result = []  #@g
+    held_left, held = 0, ""  #@h
+    while heap:  #@i
+        neg_count, ch = heappop(heap)  #@j
+        result.append(ch)  #@k
+        if held_left > 0:  #@l
+            heappush(heap, (-held_left, held))  #@m
+        held_left, held = -neg_count - 1, ch  #@n
+    if held_left > 0:  #@o
+        return ""  #@p
+    return "".join(result)  #@q
+```
+```cpp
+class Solution {
+public:
+    string reorganizeString(string s) {
+        unordered_map<char, int> counts;  //@a
+        for (char ch : s)  //@b
+            counts[ch]++;  //@c
+        priority_queue<pair<int, char>> heap;  //@d
+        for (auto& [ch, count] : counts)  //@e
+            heap.push({count, ch});  //@f
+        string result;  //@g
+        int heldLeft = 0;  //@h
+        char held = ' ';  //@h
+        while (!heap.empty()) {  //@i
+            auto [count, ch] = heap.top();  //@j
+            heap.pop();  //@j
+            result += ch;  //@k
+            if (heldLeft > 0)  //@l
+                heap.push({heldLeft, held});  //@m
+            heldLeft = count - 1;  //@n
+            held = ch;  //@n
+        }
+        if (heldLeft > 0)  //@o
+            return "";  //@p
+        return result;  //@q
+    }
+};
+```
+=== approach | Fill even positions, then odd ones | O(n) | O(n)
+Positions two apart never touch. Starting with the most frequent letter puts its copies on 0, 2, 4, ... without wrapping around. Any later letter that wraps from the last even positions to position 1 has too few copies to meet itself. Sorting the distinct letters is constant work for a fixed alphabet; only the first one really has to be the most frequent.
+```python
+def reorganizeString(s):
+    counts = {}  #@a
+    for ch in s:  #@b
+        counts[ch] = counts.get(ch, 0) + 1  #@c
+    order = sorted(counts, key=counts.get, reverse=True)  #@d
+    if counts[order[0]] > (len(s) + 1) // 2:  #@e
+        return ""  #@f
+    slots = [""] * len(s)  #@g
+    i = 0  #@h
+    for ch in order:  #@i
+        for _ in range(counts[ch]):  #@j
+            if i >= len(s):  #@k
+                i = 1  #@l
+            slots[i] = ch  #@m
+            i += 2  #@n
+    return "".join(slots)  #@o
+```
+```cpp
+class Solution {
+public:
+    string reorganizeString(string s) {
+        unordered_map<char, int> counts;  //@a
+        for (char ch : s)  //@b
+            counts[ch]++;  //@c
+        string order;  //@d
+        for (auto& [ch, count] : counts)  //@d
+            order += ch;  //@d
+        sort(order.begin(), order.end(), [&](char a, char b) { return counts[a] > counts[b]; });  //@d
+        int n = s.size();
+        if (counts[order[0]] > (n + 1) / 2)  //@e
+            return "";  //@f
+        string slots(n, ' ');  //@g
+        int i = 0;  //@h
+        for (char ch : order) {  //@i
+            for (int copy = 0; copy < counts[ch]; copy++) {  //@j
+                if (i >= n)  //@k
+                    i = 1;  //@l
+                slots[i] = ch;  //@m
+                i += 2;  //@n
+            }
+        }
+        return slots;  //@o
+    }
+};
+```

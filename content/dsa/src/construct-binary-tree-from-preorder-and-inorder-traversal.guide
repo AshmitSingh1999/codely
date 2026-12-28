@@ -1,0 +1,117 @@
+=== meta
+{"entry": "buildTree", "sample": [[8, 3, 6, 5, 9], [3, 5, 6, 8, 9]], "ret": "tree", "view": {"preorder": ["next_root"], "inorder": ["lo", "mid", "hi"]}}
+=== summary
+You get the preorder and inorder walks of the same binary tree, with all values distinct. Rebuild the tree.
+=== spot
+Each walk gives one half of the information: preorder says who the root is, inorder says what lies left and right of it. Splitting on the root and repeating for both parts is divide and conquer. The repeated question "where is this value in the inorder walk?" calls for a hash map.
+=== hints
+- Which value of the preorder walk is certainly the root? Once you find it in the inorder walk, what do the values on either side of it tell you?
+- Both sides are smaller versions of the same problem. Finding the root by scanning costs O(n) each time, so prepare a lookup from value to inorder position.
+- Move through preorder one value at a time; each value is the root of the next subtree to build. Handle a range of the inorder walk: an empty range means no node. Otherwise create the root, split the range at its position, and build the left part completely before the right part.
+=== mistakes
+- Building the right subtree before the left one while reading preorder from front to back. Preorder lists the whole left subtree first, so the values land in the wrong places.
+- Scanning the inorder walk for every root. A chain-shaped tree then costs O(n²).
+- Off-by-one errors when slicing preorder: the left part has as many values as lie left of the root in the inorder walk.
+=== followups
+- Inorder and postorder instead (LC 106): read postorder from the back and build the right subtree first.
+- Preorder and postorder (LC 889): the tree is not always unique, because a single child could be on either side.
+- Values may repeat: the position of the root is ambiguous, so the tree can no longer be determined.
+- Only the preorder walk of a search tree (LC 1008): value bounds replace the inorder walk.
+=== cases
+[[3, 9, 20, 15, 7], [9, 3, 15, 20, 7]] => [3, 9, 20, null, null, 15, 7]
+[[-1], [-1]] => [-1]
+[[1, 2, 3], [3, 2, 1]] => [1, 2, null, 3]
+[[1, 2, 3], [1, 2, 3]] => [1, null, 2, null, 3]
+[[8, 3, 6, 5, 9], [3, 5, 6, 8, 9]] => [8, 3, 9, null, 6, null, null, 5]
+=== gen
+```python
+def gen(rng):
+    n = rng.randint(1, 12)
+    inorder = rng.sample(range(-30, 31), n)
+    preorder = []
+
+    def split(part):
+        if part:
+            at = rng.randrange(len(part))
+            preorder.append(part[at])
+            split(part[:at])
+            split(part[at + 1:])
+
+    split(inorder)
+    return [preorder, inorder]
+```
+=== approach | Search and slice | O(n²) worst case | O(n²) worst case
+The first preorder value is the root. Find it in the inorder walk, cut both arrays into a left and a right part, and recurse. Searching and copying cost O(n) per node; when the tree is a chain, that adds up to O(n²) time, and the copies alive on the stack to O(n²) space.
+```python
+def buildTree(preorder, inorder):
+    if not preorder:  #@a
+        return None  #@b
+    root = TreeNode(preorder[0])  #@c
+    mid = inorder.index(preorder[0])  #@d
+    root.left = buildTree(preorder[1:mid + 1], inorder[:mid])  #@e
+    root.right = buildTree(preorder[mid + 1:], inorder[mid + 1:])  #@f
+    return root  #@g
+```
+```cpp
+class Solution {
+public:
+    TreeNode* buildTree(vector<int>& preorder, vector<int>& inorder) {
+        if (preorder.empty())  //@a
+            return nullptr;  //@b
+        TreeNode* root = new TreeNode(preorder[0]);  //@c
+        int mid = find(inorder.begin(), inorder.end(), preorder[0]) - inorder.begin();  //@d
+        vector<int> leftPre(preorder.begin() + 1, preorder.begin() + mid + 1);  //@e
+        vector<int> leftIn(inorder.begin(), inorder.begin() + mid);  //@e
+        root->left = buildTree(leftPre, leftIn);  //@e
+        vector<int> rightPre(preorder.begin() + mid + 1, preorder.end());  //@f
+        vector<int> rightIn(inorder.begin() + mid + 1, inorder.end());  //@f
+        root->right = buildTree(rightPre, rightIn);  //@f
+        return root;  //@g
+    }
+};
+```
+=== approach | Position map and a moving preorder pointer | O(n) | O(n)
+Look up each root's inorder position in a map and pass index ranges instead of copies. Because the left subtree is built first, the next unused preorder value is always the root that is needed next.
+```python
+def buildTree(preorder, inorder):
+    position = {}  #@a
+    for i, value in enumerate(inorder):  #@b
+        position[value] = i  #@c
+    next_root = 0  #@d
+
+    def build(lo, hi):  #@e
+        nonlocal next_root
+        if lo > hi:  #@f
+            return None  #@g
+        node = TreeNode(preorder[next_root])  #@h
+        next_root += 1  #@i
+        mid = position[node.val]  #@j
+        node.left = build(lo, mid - 1)  #@k
+        node.right = build(mid + 1, hi)  #@l
+        return node  #@m
+
+    return build(0, len(inorder) - 1)  #@n
+```
+```cpp
+class Solution {
+    unordered_map<int, int> position;  //@a
+    int nextRoot = 0;  //@d
+
+    TreeNode* build(vector<int>& preorder, int lo, int hi) {  //@e
+        if (lo > hi)  //@f
+            return nullptr;  //@g
+        TreeNode* node = new TreeNode(preorder[nextRoot]);  //@h
+        nextRoot++;  //@i
+        int mid = position[node->val];  //@j
+        node->left = build(preorder, lo, mid - 1);  //@k
+        node->right = build(preorder, mid + 1, hi);  //@l
+        return node;  //@m
+    }
+public:
+    TreeNode* buildTree(vector<int>& preorder, vector<int>& inorder) {
+        for (int i = 0; i < (int)inorder.size(); i++)  //@b
+            position[inorder[i]] = i;  //@c
+        return build(preorder, 0, (int)inorder.size() - 1);  //@n
+    }
+};
+```

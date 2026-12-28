@@ -1,0 +1,119 @@
+=== meta
+{"entry": "sortedArrayToBST", "sample": [[-8, -2, 1, 4, 9, 12]], "ret": "tree", "view": {"nums": ["lo", "mid", "hi"]}}
+=== summary
+Turn a strictly increasing array into a binary search tree in which the two subtrees of every node differ in height by at most one. Several trees can be valid; any of them is accepted.
+=== spot
+Sorted order is exactly the inorder walk of a search tree. "Balanced" means splitting the elements evenly at every node, which points to divide and conquer on the middle element.
+=== hints
+- If you choose one element as the root, which elements must go left and which must go right? What does that say about the sizes of the two subtrees?
+- The middle element makes the two sides differ by at most one element. Each side is again a sorted array, so it is the same problem on a smaller range.
+- Write a function that builds the tree for a range of positions. An empty range gives no node. Otherwise the middle position becomes the node, and the parts before and after it become its left and right subtrees.
+=== mistakes
+- Inserting the elements one by one from left to right. That gives a chain, not a balanced tree.
+- Mixing range conventions, for example treating the right end as included in one place and excluded in another. This loses elements or never ends.
+- Copying slices at every level without mentioning the cost, which is O(n log n) in total.
+=== followups
+- The input is a sorted linked list (LC 109): build in inorder while moving one list pointer, still O(n).
+- Rebalance an existing search tree (LC 1382): inorder walk to an array, then this algorithm.
+- Why is the result balanced? Sizes differ by at most one at every node, and the height of a tree built this way depends only on its size and never decreases as the size grows.
+=== cases
+[[-10, -3, 0, 5, 9]] => [0, -10, 5, null, -3, null, 9]
+[[1, 3]] => [1, null, 3]
+[[7]] => [7]
+[[1, 2, 3]] => [2, 1, 3]
+[[1, 2, 3, 4, 5, 6, 7]] => [4, 2, 6, 1, 3, 5, 7]
+=== gen
+```python
+def gen(rng):
+    return [sorted(rng.sample(range(-40, 41), rng.randint(1, 20)))]
+```
+=== check
+```python
+def check(args, got, want):
+    if not isinstance(got, list) or not got or got[0] is None:
+        return False
+    left, right, waiting, i = {}, {}, [0], 1
+    for node in waiting:
+        for side in (left, right):
+            if i < len(got):
+                if got[i] is not None:
+                    side[node] = i
+                    waiting.append(i)
+                i += 1
+    if i < len(got):
+        return False
+    order, balanced = [], [True]
+
+    def height(node):
+        if node is None:
+            return 0
+        a = height(left.get(node))
+        order.append(got[node])
+        b = height(right.get(node))
+        if abs(a - b) > 1:
+            balanced[0] = False
+        return 1 + max(a, b)
+
+    height(0)
+    return balanced[0] and order == args[0]
+```
+=== approach | Recursion on array slices | O(n log n) | O(n)
+Take the middle element as the root and recurse on copies of the two halves. The idea is already the right one; only the copying is wasteful, because every level of the tree copies nearly the whole array again.
+```python
+def sortedArrayToBST(nums):
+    if not nums:  #@a
+        return None  #@b
+    mid = (len(nums) - 1) // 2  #@c
+    root = TreeNode(nums[mid])  #@d
+    root.left = sortedArrayToBST(nums[:mid])  #@e
+    root.right = sortedArrayToBST(nums[mid + 1:])  #@f
+    return root  #@g
+```
+```cpp
+class Solution {
+public:
+    TreeNode* sortedArrayToBST(vector<int>& nums) {
+        if (nums.empty())  //@a
+            return nullptr;  //@b
+        int mid = ((int)nums.size() - 1) / 2;  //@c
+        TreeNode* root = new TreeNode(nums[mid]);  //@d
+        vector<int> before(nums.begin(), nums.begin() + mid);  //@e
+        root->left = sortedArrayToBST(before);  //@e
+        vector<int> after(nums.begin() + mid + 1, nums.end());  //@f
+        root->right = sortedArrayToBST(after);  //@f
+        return root;  //@g
+    }
+};
+```
+=== approach | Recursion on index ranges | O(n) | O(log n) stack
+Same split, but pass the first and last position instead of copying. Each element becomes a node once, and each call does constant work. The recursion is only as deep as the balanced tree. The result itself is not counted as extra space.
+```python
+def sortedArrayToBST(nums):
+    def build(lo, hi):  #@a
+        if lo > hi:  #@b
+            return None  #@c
+        mid = (lo + hi) // 2  #@d
+        node = TreeNode(nums[mid])  #@e
+        node.left = build(lo, mid - 1)  #@f
+        node.right = build(mid + 1, hi)  #@g
+        return node  #@h
+
+    return build(0, len(nums) - 1)  #@i
+```
+```cpp
+class Solution {
+    TreeNode* build(vector<int>& nums, int lo, int hi) {  //@a
+        if (lo > hi)  //@b
+            return nullptr;  //@c
+        int mid = lo + (hi - lo) / 2;  //@d
+        TreeNode* node = new TreeNode(nums[mid]);  //@e
+        node->left = build(nums, lo, mid - 1);  //@f
+        node->right = build(nums, mid + 1, hi);  //@g
+        return node;  //@h
+    }
+public:
+    TreeNode* sortedArrayToBST(vector<int>& nums) {
+        return build(nums, 0, (int)nums.size() - 1);  //@i
+    }
+};
+```
