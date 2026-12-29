@@ -291,3 +291,9 @@ Listed in the approved plan; none was objected to.
 | Check my logic against the solution and suggest fixes for my mistakes | Code that returns an answer is run against the question's tests by itself. If one fails, Claude gets the failing case and proposes the smallest correction to that approach, shown only if more tests pass with it. This replaces "never writes the solution": it corrects mistakes, but still does not write unfinished code. |
 | Tab to fix; faster; less usage | Tab applies the fixes on screen. A `claude` process waits ready, prompts are shorter, C++ headers are precompiled, and Claude is not called when the local checks are enough. |
 | Rename to Codely, no brown | New name, icon and a blue-violet theme. Data files and Docker volumes keep their names so nobody loses progress. |
+
+## Structure and documentation (29 Dec 2026)
+
+| Asked for | What was done |
+|---|---|
+| Make sure the code follows an architecture, and document it clearly | The code did not have one yet: a single file held all 35 endpoints. The backend is now split into `core`, `study`, `engine`, `ai` and `api`, and the editor page into one hook per concern. The app works as before, except that asking for a hint no longer clears a question you are typing. Tests keep the layers and the endpoint list true. `ARCHITECTURE.md`, `CONTRIBUTING.md` and `docs/API.md` are new, and `./check.sh` runs every check. |

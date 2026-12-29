@@ -117,26 +117,18 @@ Needs Python 3.12+ and Node 20.9+, on macOS or Linux, plus the `claude` command,
 To write C++ you also need a compiler: run `xcode-select --install` on a Mac, or install `g++` on Linux. The Docker version includes one.
 Progress is in `data/prep.db`. This is separate from the Docker copy, so pick one way and stay with it.
 
-## What is where
+## How it is built
 
-| Path | What |
+Next.js for the interface, FastAPI and SQLite behind it, and your own `claude` command for the comments.
+
+| Read | For |
 |---|---|
-| `brainstorming/` | Original brief, every design decision, tracker inventory, research on common prep problems |
-| `backend/app/` | FastAPI: importer, planner, reviews, editor engine (`judge.py`, `cpptrace.py`), Claude CLI wrapper |
-| `frontend/` | Next.js interface |
-| `content/` | Tracker workbook, question guides, pattern lessons, map cards |
-| `Dockerfile`, `compose.yaml`, `docker/` | The Docker setup |
-| `pipeline/` | Content formats (`FORMAT.md`) and the checks every guide must pass |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | The parts, how they work together, why, and where to change what |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Setting up, checking and sending a change |
+| [docs/API.md](docs/API.md) | Every endpoint |
+| [pipeline/FORMAT.md](pipeline/FORMAT.md) | How question guides, lessons and map cards are written |
+| [brainstorming/](brainstorming/01-decision-log.md) | The original brief, the decisions, and the research behind them |
 
-## Checks
-
-For changing the code. Run `./start.sh` once first; it creates the Python environment these use.
-
-```
-(cd backend && .venv/bin/python -m pytest -q)      # app
-backend/.venv/bin/python pipeline/verify.py        # question guides (needs clang++)
-backend/.venv/bin/python pipeline/verify_lessons.py  # pattern lessons
-backend/.venv/bin/python pipeline/verify_cards.py    # question cards on the maps
-```
+To check a change, run `./start.sh` once and then `./check.sh`.
 
 Pattern tiers are a judgement, not measured frequency. A guide is shown as tested only if its Python and C++ solutions pass the hand-written cases and agree with its first approach on 200 random ones.
