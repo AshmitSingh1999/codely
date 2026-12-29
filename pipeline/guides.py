@@ -1,4 +1,5 @@
 """Parses .guide source files. See pipeline/FORMAT.md."""
+
 import json
 import re
 
@@ -16,7 +17,7 @@ def strip_marks(code):
         m = MARK.search(ln)
         if m:
             marks[i] = m.group(1).split(",")
-            ln = ln[:m.start()]
+            ln = ln[: m.start()]
         lines.append(ln)
     return "\n".join(lines) + "\n", marks
 
@@ -61,8 +62,17 @@ def parse(text, slug):
             for ln, ms in cm.items():
                 for m in ms:
                     back.setdefault(m, []).append(ln)
-            g["approaches"].append({"name": rest[0], "time": rest[1], "space": rest[2], "idea": idea, "python": py, "cpp": cpp,
-                                    "map": {str(ln): sorted({c for m in ms for c in back.get(m, [])}) for ln, ms in pm.items()}})
+            g["approaches"].append(
+                {
+                    "name": rest[0],
+                    "time": rest[1],
+                    "space": rest[2],
+                    "idea": idea,
+                    "python": py,
+                    "cpp": cpp,
+                    "map": {str(ln): sorted({c for m in ms for c in back.get(m, [])}) for ln, ms in pm.items()},
+                }
+            )
         else:
             raise GuideError(f"unknown section {key!r}")
     for k in ("entry", "summary", "spot", "hints", "mistakes", "followups", "cases", "gen", "sample"):

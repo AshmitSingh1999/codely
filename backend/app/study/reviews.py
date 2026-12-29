@@ -4,6 +4,7 @@ First attempt: 3 days (1 if failed). After that a cold, on-time solve stretches 
 solve stretches it less, a hinted solve repeats it, and a failure resets it to 1 day. Gaps stay at or
 under 14 days until the target date, so everything is seen again before interviews start.
 """
+
 from datetime import date, timedelta
 
 TARGET = {"Easy": 20, "Medium": 35, "Hard": 50}
@@ -27,7 +28,9 @@ def record(con, qid, difficulty, outcome, minutes, today: date, end: date):
     iv = next_interval(r[0] if r else None, outcome, minutes, difficulty, today, end)
     streak = (r[1] if r else 0) + 1 if outcome == "cold" else 0
     due = (today + timedelta(days=iv)).isoformat()
-    con.execute("""INSERT INTO reviews VALUES(?,?,?,?) ON CONFLICT(question_id)
+    con.execute(
+        """INSERT INTO reviews VALUES(?,?,?,?) ON CONFLICT(question_id)
                    DO UPDATE SET interval=excluded.interval,due=excluded.due,streak=excluded.streak""",
-                (qid, iv, due, streak))
+        (qid, iv, due, streak),
+    )
     return {"interval": iv, "due": due}

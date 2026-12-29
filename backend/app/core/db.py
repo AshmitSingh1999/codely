@@ -1,10 +1,11 @@
-"""SQLite access. One file, stdlib only."""
+"""SQLite access: the schema, connections and small query helpers. One file, standard library only."""
+
 import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 CONTENT = ROOT / "content"
 
 SCHEMA = """
@@ -90,4 +91,6 @@ def get_setting(con, key, default=None):
 
 
 def set_setting(con, key, value):
-    con.execute("INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, str(value)))
+    con.execute(
+        "INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, str(value))
+    )

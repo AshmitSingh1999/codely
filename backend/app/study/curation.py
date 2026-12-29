@@ -6,9 +6,17 @@ starting point: the app lets you move a pattern between tiers.
 Each entry: (topic, pattern, [basics], hard-or-None). Questions are LeetCode numbers, except KNAP
 (0/1 Knapsack, which is not on LeetCode). List order is study order.
 """
+
 KNAP = "0/1 Knapsack"
-AH, SW, BS, SQ, LL, TR, HP = ("Arrays & Hashing", "Sliding Window & Two Pointers", "Binary Search",
-                              "Stack & Queue", "Linked List", "Trees", "Heaps")
+AH, SW, BS, SQ, LL, TR, HP = (
+    "Arrays & Hashing",
+    "Sliding Window & Two Pointers",
+    "Binary Search",
+    "Stack & Queue",
+    "Linked List",
+    "Trees",
+    "Heaps",
+)
 IV, BT, GR, DP, TI = "Intervals", "Backtracking", "Graphs", "Dynamic Programming", "Tries"
 GD, ST, BM, RC, DC, SG = "Greedy", "Strings", "Bit & Math", "Recursion", "Divide & Conquer", "Segment Tree"
 
@@ -61,24 +69,44 @@ TIER_A = [
 ]
 
 TIER_B = [
-    (AH, "Same signature, same group", [49]), (AH, "Prefix and suffix totals", [238]),
-    (AH, "Matrix walks and in-place edits", [54]), (AH, "Reverse and swap in place", [31]),
-    (AH, "Combine structures for O(1)", [380]), (AH, "Sort with a custom key", [179]),
-    (SW, "Read and write pointers", [75]), (SW, "Fixed-size window", [438]),
-    (SW, "Monotonic deque", [239]), (SW, "Count valid windows", [713]),
-    (BS, "Search a sorted matrix", [74]), (SQ, "Evaluate expressions", [227]),
-    (SQ, "Monotonic stack: drop to improve", [402]), (LL, "Dummy head: merge and build", [2]),
-    (LL, "Rewire extra pointers", [138]), (TR, "Traversal with a stack", [94]),
-    (TR, "Compare or mirror trees", [101]), (TR, "Column order with coordinates", [987]),
-    (HP, "Two heaps for the median", [295]), (HP, "Heap design with lazy deletion", [355]),
-    (IV, "Sort by end, keep the most", [435]), (GD, "Track the best so far", [121]),
-    (GD, "Furthest reach", [55]), (GD, "Running balance", [134]),
-    (GD, "Group by count or last position", [763]), (GD, "Sort, then take greedily", [1353]),
-    (RC, "Recurse on a smaller copy", [50]), (DC, "Merge sort", [912]),
-    (BT, "Permutations: used set", [46]), (BT, "Grid path with undo", [79]),
-    (GR, "Graph DFS with a visited set", [133]), (GR, "Two-colouring", [785]),
-    (TI, "Trie with grid search", [212]), (DP, "Partition DP: choose the last piece", [139]),
-    (DP, "Palindrome DP: expand or shrink", [5]), (DP, "State machine DP", [309]),
-    (DP, "Tree DP: take or skip a node", [337]), (ST, "Scan and rebuild", [151]),
-    (ST, "Parse and format to exact rules", [8]), (BM, "XOR cancels pairs", [136]),
+    (AH, "Same signature, same group", [49]),
+    (AH, "Prefix and suffix totals", [238]),
+    (AH, "Matrix walks and in-place edits", [54]),
+    (AH, "Reverse and swap in place", [31]),
+    (AH, "Combine structures for O(1)", [380]),
+    (AH, "Sort with a custom key", [179]),
+    (SW, "Read and write pointers", [75]),
+    (SW, "Fixed-size window", [438]),
+    (SW, "Monotonic deque", [239]),
+    (SW, "Count valid windows", [713]),
+    (BS, "Search a sorted matrix", [74]),
+    (SQ, "Evaluate expressions", [227]),
+    (SQ, "Monotonic stack: drop to improve", [402]),
+    (LL, "Dummy head: merge and build", [2]),
+    (LL, "Rewire extra pointers", [138]),
+    (TR, "Traversal with a stack", [94]),
+    (TR, "Compare or mirror trees", [101]),
+    (TR, "Column order with coordinates", [987]),
+    (HP, "Two heaps for the median", [295]),
+    (HP, "Heap design with lazy deletion", [355]),
+    (IV, "Sort by end, keep the most", [435]),
+    (GD, "Track the best so far", [121]),
+    (GD, "Furthest reach", [55]),
+    (GD, "Running balance", [134]),
+    (GD, "Group by count or last position", [763]),
+    (GD, "Sort, then take greedily", [1353]),
+    (RC, "Recurse on a smaller copy", [50]),
+    (DC, "Merge sort", [912]),
+    (BT, "Permutations: used set", [46]),
+    (BT, "Grid path with undo", [79]),
+    (GR, "Graph DFS with a visited set", [133]),
+    (GR, "Two-colouring", [785]),
+    (TI, "Trie with grid search", [212]),
+    (DP, "Partition DP: choose the last piece", [139]),
+    (DP, "Palindrome DP: expand or shrink", [5]),
+    (DP, "State machine DP", [309]),
+    (DP, "Tree DP: take or skip a node", [337]),
+    (ST, "Scan and rebuild", [151]),
+    (ST, "Parse and format to exact rules", [8]),
+    (BM, "XOR cancels pairs", [136]),
 ]

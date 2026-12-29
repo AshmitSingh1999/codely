@@ -1,5 +1,19 @@
 """Child process: runs one stored solution on JSON inputs. Launched by tracer.py with python -I."""
-import collections, heapq, bisect, functools, io, itertools, json, math, operator, random, resource, string, sys, typing  # noqa: E401,F401
+
+import bisect
+import collections  # noqa: E401,F401
+import functools
+import heapq
+import io
+import itertools
+import json
+import math
+import operator
+import random
+import resource
+import string
+import sys
+import typing
 
 FILE = "<solution>"
 MAX_ITEMS = 64
@@ -77,8 +91,10 @@ def out(v):
 
 def snap(v, ids, depth=0):
     """Variable -> JSON for the player. Nodes get stable ids so pointers can be drawn."""
+
     def nid(o):
         return ids.setdefault(id(o), len(ids) + 1)
+
     if v is None or isinstance(v, (bool, int, str)):
         return v
     if isinstance(v, float):
@@ -94,8 +110,10 @@ def snap(v, ids, depth=0):
             v = v.next
         return {"$": "link", "nodes": nodes, "cycle": seen.get(id(v)) if v else None}
     if isinstance(v, TreeNode):
+
         def walk(n, d):
             return None if n is None or d > 8 else [nid(n), go(n.val), walk(n.left, d + 1), walk(n.right, d + 1)]
+
         return {"$": "tree", "root": walk(v, 0)}
     if isinstance(v, list):
         return [go(x) for x in v[:MAX_ITEMS]]
@@ -112,8 +130,12 @@ def snap(v, ids, depth=0):
     if isinstance(v, collections.deque):
         return {"$": "deque", "v": [go(x) for x in list(v)[:MAX_ITEMS]]}
     if hasattr(v, "__dict__") and not callable(v) and type(v).__module__ == "solution":
-        return {"$": "obj", "id": nid(v), "name": type(v).__name__,
-                "v": [[k, go(x)] for k, x in vars(v).items()] if depth < 2 else []}
+        return {
+            "$": "obj",
+            "id": nid(v),
+            "name": type(v).__name__,
+            "v": [[k, go(x)] for k, x in vars(v).items()] if depth < 2 else [],
+        }
     return None if callable(v) else str(v)[:60]
 
 
@@ -130,10 +152,28 @@ def main():
     if job.get("user"):
         sys.stdout = said  # print() in your code must not mix with the results
     sys.setrecursionlimit(6000)
-    ns = {"__name__": "solution", "ListNode": ListNode, "TreeNode": TreeNode, "collections": collections, "heapq": heapq,
-          "bisect": bisect, "functools": functools, "itertools": itertools, "math": math, "random": random, "string": string}
-    for mod, names in ((collections, "deque defaultdict Counter OrderedDict"), (heapq, "heappush heappop heapify heapreplace heappushpop"),
-                       (bisect, "bisect_left bisect_right"), (functools, "lru_cache cache cmp_to_key"), (typing, "List Optional Dict Set Tuple Deque"), (operator, "itemgetter"), (math, "gcd sqrt ceil floor")):
+    ns = {
+        "__name__": "solution",
+        "ListNode": ListNode,
+        "TreeNode": TreeNode,
+        "collections": collections,
+        "heapq": heapq,
+        "bisect": bisect,
+        "functools": functools,
+        "itertools": itertools,
+        "math": math,
+        "random": random,
+        "string": string,
+    }
+    for mod, names in (
+        (collections, "deque defaultdict Counter OrderedDict"),
+        (heapq, "heappush heappop heapify heapreplace heappushpop"),
+        (bisect, "bisect_left bisect_right"),
+        (functools, "lru_cache cache cmp_to_key"),
+        (typing, "List Optional Dict Set Tuple Deque"),
+        (operator, "itemgetter"),
+        (math, "gcd sqrt ceil floor"),
+    ):
         ns.update({n: getattr(mod, n) for n in names.split()})
     ns["inf"] = math.inf
     exec(compile(job["code"], FILE, "exec"), ns)
@@ -162,9 +202,18 @@ def main():
         for c in job["cases"]:
             try:
                 r = call(json.loads(json.dumps(c)))
-                print(json.dumps({"r": [] if r is None and job.get("ret") in ("list", "tree") else r}, default=str), file=emit, flush=True)
+                print(
+                    json.dumps({"r": [] if r is None and job.get("ret") in ("list", "tree") else r}, default=str),
+                    file=emit,
+                    flush=True,
+                )
             except Exception as e:
-                print(json.dumps({"error": f"{type(e).__name__}: {e}", "line": where(e), "printed": said.getvalue()[:4000]}), file=emit)
+                print(
+                    json.dumps(
+                        {"error": f"{type(e).__name__}: {e}", "line": where(e), "printed": said.getvalue()[:4000]}
+                    ),
+                    file=emit,
+                )
                 return
         print(json.dumps({"end": True, "printed": said.getvalue()[:4000]}), file=emit)
         return
@@ -213,13 +262,27 @@ def main():
         for s in steps:  # an empty Solution object says nothing
             if isinstance(s["v"].get("self"), dict) and not s["v"]["self"].get("v"):
                 del s["v"]["self"]
-        print(json.dumps({"steps": steps, "result": result, "truncated": truncated, "error": error, "line": line, "printed": said.getvalue()[:4000]}, default=str), file=emit)
+        print(
+            json.dumps(
+                {
+                    "steps": steps,
+                    "result": result,
+                    "truncated": truncated,
+                    "error": error,
+                    "line": line,
+                    "printed": said.getvalue()[:4000],
+                },
+                default=str,
+            ),
+            file=emit,
+        )
         return
     print(json.dumps({"steps": steps, "result": result, "truncated": truncated}))
 
 
 def where(e):
     import traceback
+
     return next((f.lineno for f in reversed(traceback.extract_tb(e.__traceback__)) if f.filename == FILE), None)
 
 

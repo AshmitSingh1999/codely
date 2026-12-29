@@ -1,0 +1,3 @@
+# For working on the code: everything the app needs, plus the linter.
+-r requirements.txt
+ruff==0.17.8

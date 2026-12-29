@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import db, importer  # noqa: E402
+from app.core import db  # noqa: E402
+from app.study import importer  # noqa: E402
 
 
 @pytest.fixture(scope="session")
