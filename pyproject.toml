@@ -1,0 +1,19 @@
+# Formatting and lint rules for the Python code. Run them through ./check.sh
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["content"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = [
+  "E501",  # the formatter decides line length; long SQL and prompts stay whole
+  "E731",  # short named lambdas
+  "E402",  # tests and pipeline scripts set sys.path first
+  "B904",
+  "B905",
+  "UP031",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "guides"]

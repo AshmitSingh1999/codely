@@ -1,9 +1,11 @@
 """Prints the related questions (at most 10) the app shows for a pattern."""
+
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
-from app import catalog, db  # noqa: E402
+from app.core import db
+from app.study import catalog  # noqa: E402
 
 con = db.connect()
 for pid in sys.argv[1:]:

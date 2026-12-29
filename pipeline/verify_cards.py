@@ -1,11 +1,13 @@
 """Checks the question cards shown on the maps: complete, short, and not copied from one question to another."""
+
 import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
-from app import catalog, db  # noqa: E402
+from app.core import db
+from app.study import catalog  # noqa: E402
 
 
 def check(con, pid):

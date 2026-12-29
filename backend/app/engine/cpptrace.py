@@ -1,6 +1,7 @@
 """Reads C++ with a real parser: adds a recorder call before every statement, finds the entry point, and makes empty starters.
 
 Nothing is ever inserted on a new line, so line numbers in messages and steps are the ones in the editor."""
+
 import re
 
 import tree_sitter_cpp
@@ -36,13 +37,19 @@ def leaf(n):
     inner = n.child_by_field_name("declarator")
     if inner:
         return leaf(inner)
-    return leaf(n.named_children[0]) if n.type in ("reference_declarator", "parenthesized_declarator") and n.named_children else []
+    return (
+        leaf(n.named_children[0])
+        if n.type in ("reference_declarator", "parenthesized_declarator") and n.named_children
+        else []
+    )
 
 
 def func(n):
     """The function_declarator inside pointers and references, or None."""
     while n is not None and n.type != "function_declarator":
-        n = n.child_by_field_name("declarator") or (n.named_children[-1] if n.type == "reference_declarator" and n.named_children else None)
+        n = n.child_by_field_name("declarator") or (
+            n.named_children[-1] if n.type == "reference_declarator" and n.named_children else None
+        )
     return n
 
 
@@ -56,14 +63,19 @@ def fixed(n):
     return any(c.type == "type_qualifier" and txt(c) in ("const", "constexpr") for c in n.children)
 
 
-TOKEN = re.compile(r'''//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[A-Za-z_]\w*|(?m:^[ \t]*\#(?:\\\n|[^\n])*)''', re.S)
+TOKEN = re.compile(
+    r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[A-Za-z_]\w*|(?m:^[ \t]*\#(?:\\\n|[^\n])*)""", re.S
+)
 
 
 def expand(code):
     """Writes out macros that hide a loop or a condition, such as rep(i, n), so that the parser sees them. Lines stay where they are."""
     macros = {}
     for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)(\(([^)]*)\))?((?:\\\n|[^\n])*)", code, re.M):
-        macros[m[1]] = ([p.strip() for p in m[3].split(",")] if m[2] else None, re.sub(r"\\\n", " ", m[4]).split("//")[0].strip())
+        macros[m[1]] = (
+            [p.strip() for p in m[3].split(",")] if m[2] else None,
+            re.sub(r"\\\n", " ", m[4]).split("//")[0].strip(),
+        )
     flow = {k for k, (_, b) in macros.items() if re.search(r"\b(for|if|while|else|do|switch)\b", b)}
     while more := {k for k, (_, b) in macros.items() if k not in flow and words(b) & flow}:
         flow |= more
@@ -77,7 +89,7 @@ def expand(code):
             end, args = m.end(), []
             if ps is not None:
                 k = end + len(code[end:]) - len(code[end:].lstrip())
-                if code[k:k + 1] != "(":
+                if code[k : k + 1] != "(":
                     continue
                 depth, at = 0, k + 1
                 for j in range(k, len(code)):
@@ -94,8 +106,8 @@ def expand(code):
                 if depth or len(args) != len(ps):
                     continue
                 put = {p: " ".join(a.split()) for p, a in zip(ps, args)}
-                body = re.sub(r"[A-Za-z_]\w*", lambda w: put.get(w[0], w[0]), body)
-            out += [code[i:m.start()], body, "\n" * code.count("\n", m.start(), end)]
+                body = re.sub(r"[A-Za-z_]\w*", lambda w, put=put: put.get(w[0], w[0]), body)
+            out += [code[i : m.start()], body, "\n" * code.count("\n", m.start(), end)]
             i, hit = end, True
         code = "".join(out) + code[i:]
         if not hit or len(code) > 200_000:
@@ -114,7 +126,13 @@ def late(d):
     if not sizes or d is None or d.type != "identifier" or all(s is None or s.type == "number_literal" for s in sizes):
         return None
     x = txt(d)
-    return "" if len(sizes) > 2 else f"hz::arr(&{x}[0],sizeof {x}/sizeof {x}[0])" if len(sizes) == 1 else f"hz::grid(&{x}[0][0],sizeof {x}/sizeof {x}[0],sizeof {x}[0]/sizeof {x}[0][0])"
+    return (
+        ""
+        if len(sizes) > 2
+        else f"hz::arr(&{x}[0],sizeof {x}/sizeof {x}[0])"
+        if len(sizes) == 1
+        else f"hz::grid(&{x}[0][0],sizeof {x}/sizeof {x}[0],sizeof {x}[0]/sizeof {x}[0][0])"
+    )
 
 
 class Recorder:
@@ -139,7 +157,11 @@ class Recorder:
     def top(self, n, scope):
         """File, namespace or class level."""
         for c in n.named_children:
-            if c.type == "declaration" and not fixed(c) and not any(func(d) for d in c.children_by_field_name("declarator")):
+            if (
+                c.type == "declaration"
+                and not fixed(c)
+                and not any(func(d) for d in c.children_by_field_name("declarator"))
+            ):
                 for d in c.children_by_field_name("declarator"):
                     scope.update({x: x for x in leaf(d)})
             elif c.type in CLASSES:
@@ -147,15 +169,23 @@ class Recorder:
             elif c.type == "function_definition":
                 self.function(c, scope, {})
             elif c.type in ("namespace_definition", "declaration_list", "template_declaration", "field_declaration"):
-                self.top(c, dict(scope) if c.type == "namespace_definition" and c.child_by_field_name("name") else scope)
+                self.top(
+                    c, dict(scope) if c.type == "namespace_definition" and c.child_by_field_name("name") else scope
+                )
 
     def klass(self, c, scope):
         body = c.child_by_field_name("body")
         name = c.child_by_field_name("name")
         if not body or not name:
             return
-        fields = [x for f in body.named_children if f.type == "field_declaration" and not fixed(f) for d in f.children_by_field_name("declarator")
-                  if not func(d) for x in leaf(d)]
+        fields = [
+            x
+            for f in body.named_children
+            if f.type == "field_declaration" and not fixed(f)
+            for d in f.children_by_field_name("declarator")
+            if not func(d)
+            for x in leaf(d)
+        ]
         mine = {f: f"this->{f}" for f in fields}
         for f in body.named_children:
             if f.type == "function_definition":
@@ -166,7 +196,10 @@ class Recorder:
             elif f.type == "field_declaration" and (t := f.child_by_field_name("type")) and t.type in CLASSES:
                 self.klass(t, scope)
         calls = "".join(f'hz_w("{f}",this->{f});' for f in fields)
-        self.put(body.end_byte - 1, f' public: static const char* hz_name(){{return "{txt(name)}";}} template<class HZW> void hz_fields(HZW&& hz_w) const {{{calls}}} ')
+        self.put(
+            body.end_byte - 1,
+            f' public: static const char* hz_name(){{return "{txt(name)}";}} template<class HZW> void hz_fields(HZW&& hz_w) const {{{calls}}} ',
+        )
 
     def function(self, n, scope, fields):
         fd, body = func(n.child_by_field_name("declarator")), n.child_by_field_name("body")
@@ -219,7 +252,18 @@ class Recorder:
 
     def stmt(self, n, scope, ret):
         k, line, at = n.type, n.start_point[0] + 1, n.start_byte
-        if k in ("comment", "using_declaration", "type_definition", "alias_declaration", "static_assert_declaration", *CLASSES) or txt(n) == ";":
+        if (
+            k
+            in (
+                "comment",
+                "using_declaration",
+                "type_definition",
+                "alias_declaration",
+                "static_assert_declaration",
+                *CLASSES,
+            )
+            or txt(n) == ";"
+        ):
             return
         if k == "compound_statement":
             self.block(n, scope, ret)
@@ -292,14 +336,18 @@ class Recorder:
                 names = [x for x in scope if scope[x] and not scope[x].startswith("hz::")]
                 move = "unique_ptr" in ret and v.type == "identifier"
                 self.put(v.start_byte, f"hz::ret<{ret}>(" + "std::move(" * move)
-                self.put(v.end_byte, ")" * move + f',{line},[&]{{return hz::vars("{",".join(names)}"{"".join("," + scope[x] for x in names)});}})')
+                self.put(
+                    v.end_byte,
+                    ")" * move
+                    + f',{line},[&]{{return hz::vars("{",".join(names)}"{"".join("," + scope[x] for x in names)});}})',
+                )
         elif k in ("expression_statement", "break_statement", "continue_statement", "throw_statement"):
             self.step(at, line, scope)
             self.lambdas(n, scope)
 
     def lambdas(self, n, scope):
         """Record inside lambdas too, except one-line comparators."""
-        for x in (n.named_children if n is not None else []):
+        for x in n.named_children if n is not None else []:
             if x.type != "lambda_expression":
                 self.lambdas(x, scope)
                 continue
@@ -318,11 +366,20 @@ class Recorder:
                     names.append(name)
             everything = any(c.type == "lambda_default_capture" for c in walk(cap))
             this = everything or "this" in txt(cap)
-            seen = {k: v for k, v in scope.items() if (v.startswith("this->") and this) or (not v.startswith(("this->", "hz::")) and (everything or k in names))} | made
+            seen = {
+                k: v
+                for k, v in scope.items()
+                if (v.startswith("this->") and this)
+                or (not v.startswith(("this->", "hz::")) and (everything or k in names))
+            } | made
             d = x.child_by_field_name("declarator")
             tail = next((c for c in walk(d) if c.type == "trailing_return_type"), None) if d else None
             p = x.parent
-            name = (leaf(p.child_by_field_name("declarator")) or ["lambda"])[0] if p.type == "init_declarator" else "lambda"
+            name = (
+                (leaf(p.child_by_field_name("declarator")) or ["lambda"])[0]
+                if p.type == "init_declarator"
+                else "lambda"
+            )
             self.body(body, {**seen, **{q: q for q in params(d)}}, name, txt(tail)[2:].strip() if tail else None)
 
     def result(self):
@@ -350,18 +407,28 @@ def pointers(code):
         k = n.child_by_field_name("indices")
         k = k.named_children[0] if k is not None and k.named_children else None
         return txt(k) if k is not None and k.type == "identifier" else None
+
     for n in walk(parse(expand(code))):
         if n.type == "subscript_expression":
             a = n.child_by_field_name("argument")
             if a.type == "identifier":
                 add(txt(a), index(n))
-            elif a.type == "subscript_expression" and a.child_by_field_name("argument").type == "identifier" and index(a) and index(n):
+            elif (
+                a.type == "subscript_expression"
+                and a.child_by_field_name("argument").type == "identifier"
+                and index(a)
+                and index(n)
+            ):
                 add(txt(a.child_by_field_name("argument")), [index(a), index(n)])
     return out
 
 
 def _classes(root):
-    return [c for c in root.named_children if c.type in CLASSES and c.child_by_field_name("body") and c.child_by_field_name("name")]
+    return [
+        c
+        for c in root.named_children
+        if c.type in CLASSES and c.child_by_field_name("body") and c.child_by_field_name("name")
+    ]
 
 
 def _methods(c):
@@ -386,8 +453,11 @@ def entry(code):
 
 
 def _head(f):
-    body, init = f.child_by_field_name("body"), next((c for c in f.named_children if c.type == "field_initializer_list"), None)
-    return f.text[:(init or body).start_byte - f.start_byte].decode().strip()
+    body, init = (
+        f.child_by_field_name("body"),
+        next((c for c in f.named_children if c.type == "field_initializer_list"), None),
+    )
+    return f.text[: (init or body).start_byte - f.start_byte].decode().strip()
 
 
 def starter(code, used):
@@ -401,7 +471,9 @@ def starter(code, used):
         if all(m == name for m, _ in ms):
             out.append(txt(c) + ";")
             continue
-        out.append(f"class {name} {{\npublic:\n" + "\n\n".join(f"    {_head(f)} {{\n        \n    }}" for _, f in ms) + "\n};")
+        out.append(
+            f"class {name} {{\npublic:\n" + "\n\n".join(f"    {_head(f)} {{\n        \n    }}" for _, f in ms) + "\n};"
+        )
     return "\n\n".join(out) + "\n"
 
 

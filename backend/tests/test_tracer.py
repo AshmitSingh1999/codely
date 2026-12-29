@@ -2,11 +2,13 @@ import sys
 
 import pytest
 
-from app import db, tracer
+from app.core import db
+from app.engine import tracer
 
 sys.path.insert(0, str(db.ROOT / "pipeline"))
-import guides  # noqa: E402
 import verify  # noqa: E402
+
+import guides  # noqa: E402
 
 SRC = (db.ROOT / "content/dsa/src/two-sum.guide").read_text()
 
@@ -30,12 +32,15 @@ def test_steps_are_snapshots():
     assert [s["v"]["a"] for s in t["steps"]] == [[], [1], [1, 2], [1, 2]]
 
 
-@pytest.mark.parametrize("old,new,msg", [
-    ("        seen[x] = i  #@f", "        seen[x] = 0  #@f", "expected|disagrees"),
-    ("return {seen[need], i};", "return {i, seen[need]};", "C\\+\\+"),
-    ("            seen[nums[i]] = i;  //@f", "            seen[nums[i]] = i;", "no C\\+\\+ line"),
-    ("return {};  //@g", "return {}  //@g", "does not compile"),
-])
+@pytest.mark.parametrize(
+    "old,new,msg",
+    [
+        ("        seen[x] = i  #@f", "        seen[x] = 0  #@f", "expected|disagrees"),
+        ("return {seen[need], i};", "return {i, seen[need]};", "C\\+\\+"),
+        ("            seen[nums[i]] = i;  //@f", "            seen[nums[i]] = i;", "no C\\+\\+ line"),
+        ("return {};  //@g", "return {}  //@g", "does not compile"),
+    ],
+)
 def test_gate_rejects_bad_guides(old, new, msg):
     assert old in SRC
     with pytest.raises(guides.GuideError, match=msg):

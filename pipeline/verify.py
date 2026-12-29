@@ -4,6 +4,7 @@ Builds content/dsa/<slug>.json from content/dsa/src/<slug>.guide. The first appr
 (brute force). A guide that fails any check is written with verified=false and the reason, and the
 app does not present its code as correct.
 """
+
 import json
 import random
 import subprocess
@@ -14,9 +15,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
-from app import tracer  # noqa: E402
-from app.judge import close, same  # noqa: E402
 import guides  # noqa: E402
+from app.engine import tracer  # noqa: E402
+from app.engine.compare import close, same  # noqa: E402
 
 SRC, OUT = ROOT / "content" / "dsa" / "src", ROOT / "content" / "dsa"
 RANDOM_CASES = 200
@@ -25,13 +26,31 @@ RANDOM_CASES = 200
 def run_cpp(g, ap, cases, tmp):
     src, exe = Path(tmp) / "a.cpp", Path(tmp) / "a"
     entry = g.get("cpp_entry", f"Solution::{g['entry']}")
-    src.write_text(f'#include "{ROOT}/backend/app/cpp/harness.hpp"\n{ap["cpp"]}\n{g.get("cpp_driver") or ""}\n'
-                   f"int main() {{ hz::loop(&{entry}, 0); }}\n")
-    c = subprocess.run(["clang++", "-std=c++20", "-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined",
-                        "-I", str(ROOT / "backend/app/cpp/compat"), "-o", str(exe), str(src)], capture_output=True, text=True)
+    src.write_text(
+        f'#include "{ROOT}/backend/app/engine/cpp/harness.hpp"\n{ap["cpp"]}\n{g.get("cpp_driver") or ""}\n'
+        f"int main() {{ hz::loop(&{entry}, 0); }}\n"
+    )
+    c = subprocess.run(
+        [
+            "clang++",
+            "-std=c++20",
+            "-O1",
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=undefined",
+            "-I",
+            str(ROOT / "backend/app/engine/cpp/compat"),
+            "-o",
+            str(exe),
+            str(src),
+        ],
+        capture_output=True,
+        text=True,
+    )
     if c.returncode:
         raise guides.GuideError("C++ does not compile: " + "\n".join(c.stderr.splitlines()[:6]))
-    r = subprocess.run([str(exe)], input="\n".join(json.dumps(x) for x in cases), capture_output=True, text=True, timeout=60)
+    r = subprocess.run(
+        [str(exe)], input="\n".join(json.dumps(x) for x in cases), capture_output=True, text=True, timeout=60
+    )
     if r.returncode:
         raise guides.GuideError("C++ crashed: " + r.stderr.strip()[:400])
     return [json.loads(x) for x in r.stdout.splitlines()]
@@ -53,14 +72,18 @@ def verify(g):
         ref = ref or py
         for args, got, want in zip(cases, py, ref):
             if not same(g, args, got, want):
-                raise guides.GuideError(f"{ap['name']} (Python) disagrees with brute force on {json.dumps(args)[:200]}: {got} vs {want}")
+                raise guides.GuideError(
+                    f"{ap['name']} (Python) disagrees with brute force on {json.dumps(args)[:200]}: {got} vs {want}"
+                )
         with tempfile.TemporaryDirectory() as tmp:
             cpp = run_cpp(g, ap, cases, tmp)
         if len(cpp) != len(cases):
             raise guides.GuideError(f"{ap['name']} (C++) answered {len(cpp)} of {len(cases)} cases")
         for args, got, want in zip(cases, cpp, py):
             if not same(g, args, got, want):
-                raise guides.GuideError(f"{ap['name']} (C++) disagrees with Python on {json.dumps(args)[:200]}: {got} vs {want}")
+                raise guides.GuideError(
+                    f"{ap['name']} (C++) disagrees with Python on {json.dumps(args)[:200]}: {got} vs {want}"
+                )
         t = tracer.trace(g, ap, g["sample"])
         want = tracer.run(g, ap, [g["sample"]])[0]
         if not t["steps"] or t["truncated"]:
@@ -70,7 +93,10 @@ def verify(g):
         gaps = sorted({s["l"] for s in t["steps"]} - {int(k) for k, v in ap["map"].items() if v})
         if gaps:
             lines = ap["python"].split("\n")
-            raise guides.GuideError(f"{ap['name']}: no C++ line mapped for Python " + "; ".join(f"{n}: {lines[n-1].strip()}" for n in gaps))
+            raise guides.GuideError(
+                f"{ap['name']}: no C++ line mapped for Python "
+                + "; ".join(f"{n}: {lines[n - 1].strip()}" for n in gaps)
+            )
         ap["trace"] = t
     g["tested"] = {"hand": len(hand), "random": len(rnd)}
 

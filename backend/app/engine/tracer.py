@@ -1,4 +1,5 @@
 """Runs stored solutions in a separate process with CPU, wall-clock and step limits."""
+
 import json
 import subprocess
 import sys
@@ -15,8 +16,14 @@ class RunError(Exception):
 def _go(job, timeout):
     job["cpu"] = int(timeout) + 1
     try:
-        p = subprocess.run([sys.executable, "-I", str(RUNNER)], input=json.dumps(job), capture_output=True, text=True,
-                           timeout=timeout, env={})
+        p = subprocess.run(
+            [sys.executable, "-I", str(RUNNER)],
+            input=json.dumps(job),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env={},
+        )
     except subprocess.TimeoutExpired:
         raise RunError(f"Stopped after {timeout} seconds. Try a smaller input.") from None
     if p.returncode or not p.stdout:
@@ -28,8 +35,17 @@ def _go(job, timeout):
 
 
 def _job(guide, approach, mode, cases):
-    return {"mode": mode, "code": approach["python"], "driver": guide.get("py_driver"), "entry": guide["entry"],
-            "types": guide.get("types"), "ret": guide.get("ret"), "inplace": guide.get("inplace"), "cases": cases, "cap": STEP_CAP}
+    return {
+        "mode": mode,
+        "code": approach["python"],
+        "driver": guide.get("py_driver"),
+        "entry": guide["entry"],
+        "types": guide.get("types"),
+        "ret": guide.get("ret"),
+        "inplace": guide.get("inplace"),
+        "cases": cases,
+        "cap": STEP_CAP,
+    }
 
 
 def run(guide, approach, cases, timeout=30):
